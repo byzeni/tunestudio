@@ -8,9 +8,9 @@ export const PRODUCT_NAME = "Tune Studio";
 export const APP_ID = "org.tuneperfect.studio";
 
 /** The GitHub repository whose releases the app updates from. */
-export const REPOSITORY = "ZerNico/tunestudio";
+export const REPOSITORY = "byzeni/tunestudio";
 
-export const COPYRIGHT = `© ${new Date().getFullYear()} Nico Franke`;
+export const COPYRIGHT = `© ${new Date().getFullYear()} Nina Franke`;
 
 /** The window background, painted before the renderer's first frame to avoid a white flash. */
 export const BACKGROUND_COLOR = "#101214";

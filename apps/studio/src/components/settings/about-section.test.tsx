@@ -47,7 +47,7 @@ describe("AboutSection", () => {
 
     await user.click(screen.getByRole("button", { name: "Read the license" }));
     const dialog = await screen.findByRole("dialog", { name: "MIT license" });
-    expect(dialog).toHaveTextContent("Copyright (c) 2026 Nico Franke");
+    expect(dialog).toHaveTextContent("Copyright (c) 2026 Nina Franke");
   });
 
   // Runs first among the list's tests: the notices are fetched once and kept after that.
