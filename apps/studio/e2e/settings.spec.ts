@@ -90,7 +90,7 @@ test("About lists the app's license and the open source licenses from the build"
   await expect(about.getByTestId("about-version")).toHaveText(/^Version \d+\.\d+\.\d+/);
 
   await about.getByRole("button", { name: "Read the license" }).click();
-  await expect(page.getByRole("dialog", { name: "MIT license" })).toContainText("Copyright (c) 2026 Nico Franke");
+  await expect(page.getByRole("dialog", { name: "MIT license" })).toContainText("Copyright (c) 2026 Nina Franke");
   await page.keyboard.press("Escape");
 
   await about.getByRole("button", { name: "Show licenses" }).click();

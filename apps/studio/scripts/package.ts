@@ -65,7 +65,7 @@ function stage() {
     productName: PRODUCT_NAME,
     version,
     description: packageJson.description,
-    author: { name: "Nico Franke" },
+    author: { name: "Nina Franke" },
     main: "dist-electron/main.cjs",
     // Electron's app ID on Linux (Wayland), matching the installed .desktop file (`syncDesktopName`).
     desktopName: "tunestudio.desktop",
