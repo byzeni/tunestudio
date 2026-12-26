@@ -18,7 +18,7 @@ fs.mkdirSync(outDir, { recursive: true });
 
 async function startVite(): Promise<{ url: string; process: ChildProcess }> {
   const url = `http://localhost:${DEV_SERVER_PORT}`;
-  const vite = spawn("bunx", ["vite"], { cwd: appDir, stdio: "ignore" });
+  const vite = spawn("bunx", ["vp", "dev"], { cwd: appDir, stdio: "ignore" });
   for (let attempt = 0; attempt < 100; attempt++) {
     try {
       await fetch(url);

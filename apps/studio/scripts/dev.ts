@@ -49,9 +49,9 @@ if (native.status !== 0) {
   process.exit(native.status || 1);
 }
 
-// Vite's own binary, not `bun run dev:vite`: killing a package-manager wrapper can leave
+// Vite+'s own binary, not `bun run dev:vite`: killing a package-manager wrapper can leave
 // the server behind.
-const vite = spawn(path.join(root, "node_modules/.bin/vite"), {
+const vite = spawn(path.join(root, "node_modules/.bin/vp"), ["dev"], {
   cwd: root,
   stdio: "inherit",
   shell: process.platform === "win32",

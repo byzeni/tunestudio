@@ -10,8 +10,8 @@ import { collect, findPackage, toNotices } from "./collect.ts";
 function generatedModulePackage(id: string): string | null {
   const icons = /~icons\/([^/]+)\//.exec(id);
   if (icons) return `@iconify-json/${icons[1]}`;
-  if (id.startsWith("\0vite/")) return "vite";
-  if (id.startsWith("\0rolldown/")) return "rolldown";
+  // Vite+ ships Vite and Rolldown in one package (aliased to `vite`), with both licenses in its LICENSE.
+  if (id.startsWith("\0vite/") || id.startsWith("\0rolldown/")) return "vite";
   return null;
 }
 
@@ -67,7 +67,7 @@ export function licensesPlugin(): Plugin {
         for (const [id, module] of Object.entries(item.modules)) {
           if (module.renderedLength === 0) continue;
           const generated = generatedModulePackage(id);
-          if (generated) addPackage(generated, generated === "rolldown" ? findPackage("vite", root)! : root);
+          if (generated) addPackage(generated, root);
           else if (path.isAbsolute(id)) files.add(id.replace(/\?.*$/, ""));
         }
       }
