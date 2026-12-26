@@ -1,0 +1,119 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      recover_tag:
+        description: "Optional: build and upload the files of an existing draft again (vX.Y.Z)"
+        type: string
+        required: false
+
+# Release Please keeps a release pull request up to date. Merging it creates the tag and a draft release. Tags made with
+# GITHUB_TOKEN don't start other workflows, so the installers are built in this same one.
+# Not named after the workflow: ci.yaml's group is, and would cancel this run.
+concurrency:
+  group: tunestudio-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yaml
+
+  prepare:
+    name: Prepare release
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      tag: ${{ steps.target.outputs.tag }}
+    steps:
+      - name: Update the release pull request, or release a merged one
+        if: inputs.recover_tag == ''
+        id: please
+        uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      - name: Find the draft to build for
+        id: target
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.recover_tag || steps.please.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          if [[ -n $TAG ]]; then
+            [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            [[ $(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft) == true ]]
+            # Only what is on main gets the signing key's signature.
+            gh api "repos/$GITHUB_REPOSITORY/compare/$TAG...$GITHUB_SHA" --jq .status | grep -Ex 'identical|ahead'
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  build-app:
+    name: Build app
+    needs: prepare
+    if: needs.prepare.outputs.tag != ''
+    uses: ./.github/workflows/build-app.yaml
+    with:
+      tag: ${{ needs.prepare.outputs.tag }}
+
+  upload:
+    name: Sign and upload
+    needs: [prepare, build-app]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+
+      - name: Download installers
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          pattern: tunestudio-*
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          # No cache: other jobs can write it, and this one has the signing key.
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The app's updater reads the published release's latest.json and trusts it only with this key's signature
+      # (apps/studio/electron/updates/). This is the only job that has the key.
+      - name: Sign the update feed
+        env:
+          TUNESTUDIO_UPDATE_KEY: ${{ secrets.TUNESTUDIO_UPDATE_KEY }}
+        run: node apps/studio/scripts/update-manifest.ts artifacts "$TAG"
+
+      # The release stays a draft: publishing it by hand is what offers it to every installed copy.
+      - name: Upload the files to the draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: find artifacts -type f -print0 | xargs -0 gh release upload "$TAG" --clobber

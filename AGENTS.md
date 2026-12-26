@@ -18,7 +18,6 @@ pnpm typecheck    # every tsconfig
 pnpm test         # Vitest in every package (no build needed; once: `pnpm exec playwright install chromium` in apps/studio)
 pnpm check        # lint, format, types, unused code and tests
 pnpm test:e2e     # build, then the Playwright Electron end-to-end tests
-pnpm run release 0.2.0  # on a clean main: set the app's version, commit and tag v0.2.0 (see Releasing)
 ```
 
 ## Universal Conventions
@@ -97,19 +96,20 @@ rg -n '^  "[a-z]+\.[a-zA-Z]+":' apps/studio/electron/rpc/handlers   # find RPC h
 
 ## CI and Releasing
 
-- **CI** (`.github/workflows/ci.yaml`, on pull requests and pushes to main, Linux only): lint, format check, typecheck
+- **CI** (`.github/workflows/ci.yaml`, on pull requests, and on main before releasing, Linux only): lint, format check, typecheck
   unused code (Knip) and Vitest's `unit`, `ui`, `browser` and `electron` projects. No e2e or packaging there: both need the release build of the
   native addon (Rust, whisper.cpp), which only the release build makes. `training.yaml` runs the training project's
   ruff and fast tests, only when `training/` or the app's generated charting tables change
-- **Releasing**: `pnpm run release 0.2.0` on an up-to-date, clean main sets `apps/studio/package.json`'s version (the
-  one the app shows), commits "chore(release): v0.2.0" and tags `v0.2.0`; then `git push origin main v0.2.0`. The tag
-  starts `draft-release.yaml`: `build-app.yaml` packages macOS Apple Silicon (dmg, and the `.app.tar.gz` updates
-  install), Windows x64 (installer) and Linux x64 (AppImage) on their own runners, then the release job signs the
-  update feed (`latest.json`, `latest.json.sig`, with the `TUNESTUDIO_UPDATE_KEY` secret, which only that job gets) and
-  a draft GitHub release gets the files and a changelog of the commits since the previous tag, grouped by type
-  (`build`, `docs`, `style` and the release commit left out, see Commits). Check the draft and publish it by hand:
-  publishing is what offers it to every installed copy (the app reads the latest published release's feed). A tag
-  that doesn't match the version fails the build
+- **Releasing**: Release Please (`release.yaml`, on every push to main, after CI) keeps a release pull request with the
+  next version and the changelog, worked out from the commits since the last release (`feat` raises the minor version,
+  `fix` the patch, and a breaking change the minor one until 1.0). Merging it sets `apps/studio/package.json`'s version (the one the app
+  shows), tags it and makes a draft GitHub release. In the same run `build-app.yaml` packages macOS Apple Silicon (dmg,
+  and the `.app.tar.gz` updates install), Windows x64 (installer) and Linux x64 (AppImage) on their own runners, then
+  the upload job signs the update feed (`latest.json`, `latest.json.sig`, with the `TUNESTUDIO_UPDATE_KEY` secret,
+  which only that job gets) and adds everything to the draft. Check the draft and publish it by hand: publishing is
+  what offers it to every installed copy (the app reads the latest published release's feed). If a build fails, run
+  Release by hand with `recover_tag` set to the draft's tag. Never edit the version, `CHANGELOG.md` or
+  `.release-please-manifest.json` yourself
 - **Dry run**: `gh workflow run build-app.yaml --ref <branch>` (or Actions → Build app → Run workflow) packages all
   three as the run's artifacts (kept 7 days), without a release
 - Packaging checks what it made (`apps/studio/scripts/check-package.ts`): the addon and its GPU libraries, the
@@ -121,8 +121,9 @@ rg -n '^  "[a-z]+\.[a-zA-Z]+":' apps/studio/electron/rpc/handlers   # find RPC h
 - **Conventional Commits**: `type(scope): summary`, the summary lowercase and in the imperative, no period, e.g.
   `fix(editor): keep the selection when undoing a split` or `feat(import): read P3 duets`
 - **Types**: `feat` (something users can do or see that's new), `fix` (a bug users hit), `perf`, `refactor`, `test`,
-  `docs`, `build` (packaging, dependencies, the native build), `ci` (workflows), `chore` (everything else). The release
-  notes group commits by type and leave out `build`, `docs` and `style`, so pick the type for what users notice
+  `docs`, `build` (packaging, dependencies, the native build), `ci` (workflows), `chore` (everything else). The type
+  decides the next version, and the release notes list only `feat`, `fix`, `perf` and `revert`, so pick it for what users
+  notice
 - **Scope** (optional): the area, e.g. `editor`, `import`, `export`, `usdb`, `native`, `transcribe`, `mac`, `windows`
 - **Breaking changes**: `feat!:` plus a `BREAKING CHANGE:` footer saying what changed
 - The body (optional) says why, wrapped at 72 characters
