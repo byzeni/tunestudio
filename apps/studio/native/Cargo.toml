@@ -44,3 +44,5 @@ opt-level = 3
 
 [profile.release]
 lto = true
+# Stripping what Xcode 27's linker writes leaves a symbol table macOS refuses to load ("mis-aligned LINKEDIT").
+strip = false
