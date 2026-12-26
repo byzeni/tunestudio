@@ -1,7 +1,7 @@
 /**
  * Screenshots of the start screen, the song import and the project screen, for design review:
  *   node e2e/shots.ts [prod|dev]   (prod: run `pnpm build` first; dev: starts Vite itself)
- * Images land in `<repo>/.local/shots/<mode>/` (gitignored). Runs under Node, since
+ * Images land in `<repo>/.local/shots/<mode>/` (gitignored).
  * Dialogs are stubbed; nothing shows.
  */
 import { spawn } from "node:child_process";
@@ -21,7 +21,11 @@ fs.mkdirSync(outDir, { recursive: true });
 
 async function startVite(): Promise<{ url: string; process: ChildProcess }> {
   const url = `http://localhost:${DEV_SERVER_PORT}`;
-  const vite = spawn(path.join(appDir, "node_modules/.bin/vp"), ["dev"], { cwd: appDir, stdio: "ignore" });
+  // Through Node rather than the `.bin` shim, which Windows only starts in a shell (and killing that leaves Vite).
+  const vite = spawn(process.execPath, [path.join(appDir, "node_modules/vite-plus/bin/vp"), "dev"], {
+    cwd: appDir,
+    stdio: "ignore",
+  });
   for (let attempt = 0; attempt < 100; attempt++) {
     try {
       await fetch(url);

@@ -59,12 +59,10 @@ if (native.status !== 0) {
   process.exit(native.status || 1);
 }
 
-// Vite+'s own binary, not `pnpm dev:vite`: killing a package-manager wrapper can leave
-// the server behind.
-const vite = spawn(path.join(root, "node_modules/.bin/vp"), ["dev"], {
+// Vite+ itself, not `pnpm dev:vite` or a shell: killing a wrapper can leave the server behind.
+const vite = spawn(process.execPath, [path.join(root, "node_modules/vite-plus/bin/vp"), "dev"], {
   cwd: root,
   stdio: "inherit",
-  shell: process.platform === "win32",
 });
 vite.on("exit", (code, signal) => {
   shutdown(code || 1, `Vite exited (${signal ?? `code ${code}`}), stopping the dev loop.`);
