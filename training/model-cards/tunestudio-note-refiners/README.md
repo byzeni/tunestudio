@@ -24,15 +24,15 @@ transcribed from a vocal stem and pick its golden notes, the way human UltraStar
 - `golden.onnx`: golden notes (double points). Input `features` `[notes, 50]`; outputs `label` and `probabilities`
   `[notes, 2]`, the second how likely a charter makes the note golden. Tune Studio marks about as many golden notes
   as those probabilities add up to, the most likely first, starting each golden group on a syllable and spreading
-  them over the song. On the songs used to test the pipeline, its golden notes match the charter's at F1 0.183
-  (one to one, by onset or overlap), where two charters of one song agree at about 0.17.
+  them over the song. On 118 songs it wasn't trained on, its golden notes match the charter's at F1 0.183 (one to
+  one, by onset or overlap); two charters of one song agree at about 0.17.
 
 The features are computed by Tune Studio from the pitch track, the note transcription and the neighbouring notes.
 The refiners were trained on Tune Studio's own transcriptions of about 2,600 songs, the golden-note model on
 2,302 of them, against those songs' hand-made UltraStar charts (none of the songs used to test the pipeline).
 
 The ONNX files give the same decisions as the scikit-learn models: the refiners on all 1,229,604 notes of the
-training data, the golden-note model on all 118 test songs (the same golden notes in every song).
+training data, the golden-note model on those 118 songs (the same golden notes in every song).
 
 ## License
 
