@@ -13,7 +13,7 @@ import {
   PermissionDenied,
   quoted,
 } from "../errors";
-import { orDiskFull, type ProjectDb, type Queryable } from "./database";
+import { orDiskFull, type ProjectDb, type ProjectTx, type Queryable } from "./database";
 import { analysis, MEDIA_ROLES, MEDIA_SOURCES, media, mediaChunks, song } from "./schema";
 
 /** Media is stored in chunks of this many bytes; only a file's last chunk is shorter. */
@@ -185,14 +185,14 @@ export function withMediaLock<A, E, R>(db: ProjectDb, effect: Effect.Effect<A, E
 }
 
 /**
- * `effect` as one transaction, nested ones inside it included (as savepoints): typed failures stay as they are, the
+ * `use` as one transaction, nested ones inside it included (as savepoints): typed failures stay as they are, the
  * database's own become a full disk or a defect.
  */
 export function inTransaction<A, E, R>(
   db: ProjectDb,
-  effect: Effect.Effect<A, E, R>,
+  use: (tx: ProjectTx) => Effect.Effect<A, E, R>,
 ): Effect.Effect<A, E | DiskFull, R> {
-  return db.transaction(() => effect).pipe(Effect.catchTag("SqlError", (error) => orDiskFull(Effect.fail(error))));
+  return db.transaction(use).pipe(Effect.catchTag("SqlError", (error) => orDiskFull(Effect.fail(error))));
 }
 
 /**
@@ -205,8 +205,7 @@ export function putRole(
   role: MediaRole,
   input: Omit<MediaInput, "role"> | null,
 ): Effect.Effect<MediaRow | null, FileError, FileSystem.FileSystem> {
-  return inTransaction(
-    db,
+  return inTransaction(db, () =>
     Effect.gen(function* () {
       const added = input ? yield* writeMedia(db, { ...input, role }) : null;
       yield* db

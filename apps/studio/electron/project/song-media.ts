@@ -83,8 +83,7 @@ export function separateSong(
           });
         }
         // One transaction: a failure or a crash between the two leaves the old pair, never one of each.
-        yield* inTransaction(
-          session.db,
+        yield* inTransaction(session.db, () =>
           Effect.forEach(
             ["vocals", "instrumental"] as const,
             (role) =>

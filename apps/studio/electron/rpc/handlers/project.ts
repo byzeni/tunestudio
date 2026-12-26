@@ -8,6 +8,7 @@ import { syllabify } from "../../charting/syllables";
 import { setArtwork } from "../../project/artwork";
 import { applyChartChanges } from "../../project/chart-changes";
 import { readEditorChart } from "../../project/editor-chart";
+import { inTransaction } from "../../project/media";
 import { overviewAfterMediaChange, projectOverview } from "../../project/overview";
 import { sungPitch } from "../../project/pitch";
 import { Projects } from "../../project/projects";
@@ -93,22 +94,20 @@ export const projectHandlers = {
   "project.applyChanges": (input) =>
     withProject(input.id, (session) =>
       // A save that started finishes even if its window closes meanwhile: stopped halfway, it would roll back.
-      session.db
-        .transaction((tx) =>
-          Effect.gen(function* () {
-            const remember = yield* versionBeforeEdit(tx, session, {
-              label: input.label,
-              rows: input.changes.length,
-              keep: input.keepVersion,
-            });
-            yield* applyChartChanges(tx, input.changes);
-            return remember;
-          }),
-        )
-        .pipe(
-          Effect.map((remember) => remember()),
-          Effect.uninterruptible,
-        ),
+      inTransaction(session.db, (tx) =>
+        Effect.gen(function* () {
+          const remember = yield* versionBeforeEdit(tx, session, {
+            label: input.label,
+            rows: input.changes.length,
+            keep: input.keepVersion,
+          });
+          yield* applyChartChanges(tx, input.changes);
+          return remember;
+        }),
+      ).pipe(
+        Effect.map((remember) => remember()),
+        Effect.uninterruptible,
+      ),
     ),
   "project.autoPitch": (input) =>
     progressStream((onProgress) =>
@@ -122,12 +121,10 @@ export const projectHandlers = {
   "project.versions": (input) => withProject(input.id, (session) => listVersions(session.db)),
   "project.saveVersion": (input) =>
     withProject(input.id, (session) =>
-      session.db
-        .transaction((tx) => keepVersion(tx, input.name, "named"))
-        .pipe(
-          // A named version is always stored.
-          Effect.map((version) => version!),
-        ),
+      inTransaction(session.db, (tx) => keepVersion(tx, input.name, "named")).pipe(
+        // A named version is always stored.
+        Effect.map((version) => version!),
+      ),
     ),
   "project.readVersion": (input) => withProject(input.id, (session) => readVersion(session.db, input.version)),
   "project.renameVersion": (input) =>

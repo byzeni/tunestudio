@@ -134,8 +134,7 @@ describe("media chunks", () => {
         fs.writeFileSync(vocals, syntheticBytes(10, 1));
         const old = yield* putRole(db, "vocals", { path: vocals, fileName: "Old [VOC].m4a", source: "imported" });
         const error = yield* Effect.flip(
-          inTransaction(
-            db,
+          inTransaction(db, () =>
             Effect.andThen(
               putRole(db, "vocals", { path: vocals, fileName: "New [VOC].m4a", source: "generated" }),
               putRole(db, "instrumental", { path: path.join(dir, "gone.m4a"), fileName: "x.m4a", source: "generated" }),
