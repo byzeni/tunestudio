@@ -58,7 +58,10 @@ export function ToggleGroup(props: ToggleGroupProps) {
 
 export type ToggleGroupItemProps = ComponentProps<typeof TogglePrimitive> & VariantProps<typeof toggleVariants>;
 
-/** A toggle in a `ToggleGroup`, styled by the group's variant and size. */
+/**
+ * A toggle in a `ToggleGroup`, styled by the group's variant and size. Joined ones round the first and last button, not
+ * the first and last child: a tooltip renders in place, after the button it names.
+ */
 export function ToggleGroupItem(props: ToggleGroupItemProps) {
   const context = useContext(ToggleGroupContext);
   const rest = omit(props, "class", "variant", "size");
@@ -66,7 +69,7 @@ export function ToggleGroupItem(props: ToggleGroupItemProps) {
     <TogglePrimitive
       class={(state) =>
         cn(
-          "shrink-0 group-data-[spacing=0]/toggle-group:rounded-none group-data-[spacing=0]/toggle-group:px-2 focus:z-10 focus-visible:z-10 group-data-[spacing=0]/toggle-group:data-[orientation=horizontal]:first:rounded-l-lg group-data-[spacing=0]/toggle-group:data-[orientation=horizontal]:last:rounded-r-lg",
+          "shrink-0 group-data-[spacing=0]/toggle-group:rounded-none group-data-[spacing=0]/toggle-group:px-2 focus:z-10 focus-visible:z-10 group-data-[spacing=0]/toggle-group:data-[orientation=horizontal]:first-of-type:rounded-l-lg group-data-[spacing=0]/toggle-group:data-[orientation=horizontal]:last-of-type:rounded-r-lg",
           toggleVariants({ variant: context.variant || props.variant, size: context.size || props.size }),
           stateClass(props.class, state),
         )
