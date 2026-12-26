@@ -4,6 +4,7 @@ import { createAgent } from "@ui-sdk/solid/agent";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Dialog, DialogContent } from "~/components/ui/dialog";
+import { Toaster } from "~/components/ui/toast";
 import { chartInputsKey } from "~/lib/chart-inputs";
 import { ChartFailed, DiskFull, ListeningFailed, LyricsUnavailable, VideoUnavailable } from "~/lib/errors";
 import type {
@@ -113,18 +114,21 @@ function setup() {
   const onOpened = vi.fn();
   const onClose = vi.fn();
   const view = render(() => (
-    <Dialog open>
-      <DialogContent>
-        <YoutubeFlow
-          videoId="dQw4w9WgXcQ"
-          url="https://youtu.be/dQw4w9WgXcQ"
-          open
-          onOpened={onOpened}
-          onClose={onClose}
-          header={(step) => <h2 data-testid="step">{step}</h2>}
-        />
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open>
+        <DialogContent>
+          <YoutubeFlow
+            videoId="dQw4w9WgXcQ"
+            url="https://youtu.be/dQw4w9WgXcQ"
+            open
+            onOpened={onOpened}
+            onClose={onClose}
+            header={(step) => <h2 data-testid="step">{step}</h2>}
+          />
+        </DialogContent>
+      </Dialog>
+      <Toaster />
+    </>
   ));
   return { onOpened, onClose, view, user: userEvent.setup() };
 }
