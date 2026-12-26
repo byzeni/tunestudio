@@ -35,9 +35,10 @@ const native = vi.hoisted(() => ({
     findCovers: vi.fn(),
     findLyrics: vi.fn(),
   },
-  drafts: { discard: vi.fn(), listen: vi.fn(), makeChart: vi.fn(), create: vi.fn() },
+  drafts: { discard: vi.fn(), listen: vi.fn(), makeChart: vi.fn(), create: vi.fn(), exportSong: vi.fn() },
   settings: { get: vi.fn() },
-  dialogs: { chooseProjectLocation: vi.fn(), chooseCoverImage: vi.fn() },
+  dialogs: { chooseProjectLocation: vi.fn(), chooseCoverImage: vi.fn(), chooseExportFolder: vi.fn() },
+  files: { reveal: vi.fn() },
 }));
 vi.mock("~/lib/native/client", () => ({ native }));
 
@@ -108,6 +109,7 @@ async function* steps<R>(progress: Progress[], result: R, gate: Promise<void> = 
 
 function setup() {
   const onOpened = vi.fn();
+  const onClose = vi.fn();
   const view = render(() => (
     <Dialog open>
       <DialogContent>
@@ -116,12 +118,13 @@ function setup() {
           url="https://youtu.be/dQw4w9WgXcQ"
           open
           onOpened={onOpened}
+          onClose={onClose}
           header={(step) => <h2 data-testid="step">{step}</h2>}
         />
       </DialogContent>
     </Dialog>
   ));
-  return { onOpened, view, user: userEvent.setup() };
+  return { onOpened, onClose, view, user: userEvent.setup() };
 }
 
 /** From the lyrics stage through the chart stage to the summary, then "Create project". */
@@ -318,6 +321,7 @@ describe("lyrics stage and saving", () => {
         // Guessed from the lyrics, so the chart was made for them.
         language: "en",
         chart: "made",
+        goldenNotes: true,
         target: "/Music/Rick.tunestudio",
       },
       expect.anything(),
@@ -797,7 +801,10 @@ describe("agents", () => {
 describe("language", () => {
   it("takes the song's language from YouTube, and listens and charts in it", async () => {
     native.youtube.inspect.mockResolvedValue({ ...VIDEO, language: "de" });
-    native.settings.get.mockResolvedValue({ ...DEFAULT_SETTINGS, newProject: { language: "en" } });
+    native.settings.get.mockResolvedValue({
+      ...DEFAULT_SETTINGS,
+      newProject: { ...DEFAULT_SETTINGS.newProject, language: "en" },
+    });
     const { user } = setup();
     await screen.findByTestId("youtube-video");
     await vi.waitFor(() =>
@@ -813,7 +820,10 @@ describe("language", () => {
   });
 
   it("offers the last project's language when YouTube doesn't say, until the user picks another", async () => {
-    native.settings.get.mockResolvedValue({ ...DEFAULT_SETTINGS, newProject: { language: "de" } });
+    native.settings.get.mockResolvedValue({
+      ...DEFAULT_SETTINGS,
+      newProject: { ...DEFAULT_SETTINGS.newProject, language: "de" },
+    });
     native.youtube.findLyrics.mockResolvedValue(LYRICS);
     const { user, onOpened } = setup();
     const select = await screen.findByRole("combobox", { name: "Language of the song" });
@@ -892,7 +902,7 @@ describe("chart and finish stages", () => {
     expect(items.map((item) => item.dataset.state)).toEqual(["done", "done", "done", "active", "waiting", "waiting"]);
     expect(screen.getByTestId("step")).toHaveTextContent("2");
     expect(native.drafts.makeChart).toHaveBeenCalledWith(
-      { draftId: "draft-1", lines: LYRICS.lines, language: "en" },
+      { draftId: "draft-1", lines: LYRICS.lines, source: "lrclib", language: "en" },
       expect.anything(),
     );
     finish();
@@ -909,6 +919,65 @@ describe("chart and finish stages", () => {
     await user.click(screen.getByTestId("flow-next"));
     await screen.findByTestId("finish-summary");
     expect(native.drafts.makeChart).toHaveBeenCalledOnce();
+  });
+
+  it("keeps golden notes as the last project did, and passes the choice on when creating", async () => {
+    native.settings.get.mockResolvedValue({
+      ...DEFAULT_SETTINGS,
+      newProject: { ...DEFAULT_SETTINGS.newProject, goldenNotes: false },
+    });
+    native.youtube.findLyrics.mockResolvedValue(LYRICS);
+    const { user, onOpened } = setup();
+    await toLyrics(user);
+    await user.click(await screen.findByTestId("flow-next"));
+    const golden = await screen.findByRole("checkbox", { name: /Golden notes/ });
+    await vi.waitFor(() => expect(golden).not.toBeChecked());
+    await user.click(golden);
+    expect(golden).toBeChecked();
+    // Leaving the chart empty: there is nothing to keep golden notes in.
+    await user.click(screen.getByTestId("chart-later"));
+    expect(screen.queryByRole("checkbox", { name: /Golden notes/ })).not.toBeInTheDocument();
+    await user.click(screen.getByTestId("chart-make"));
+    await user.click(screen.getByTestId("flow-next"));
+    await screen.findByTestId("finish-summary");
+    await user.click(screen.getByTestId("flow-next"));
+    await vi.waitFor(() => expect(onOpened).toHaveBeenCalled());
+    expect(native.drafts.create).toHaveBeenCalledWith(
+      expect.objectContaining({ chart: "made", goldenNotes: true }),
+      expect.anything(),
+    );
+  });
+
+  it("exports the song folder instead of creating a project, asking before replacing one", async () => {
+    native.youtube.findLyrics.mockResolvedValue(LYRICS);
+    native.dialogs.chooseExportFolder.mockResolvedValue("/Music/Songs");
+    const folder = "/Music/Songs/Rick Astley - Never Gonna Give You Up";
+    native.drafts.exportSong.mockImplementation(async (input) =>
+      steps(
+        [],
+        input.replace
+          ? { status: "exported", folder, files: ["Rick Astley - Never Gonna Give You Up.txt"], warnings: [] }
+          : { status: "exists", folder },
+      ),
+    );
+    const { user, onOpened, onClose } = setup();
+    await toLyrics(user);
+    await user.click(await screen.findByTestId("flow-next"));
+    await user.click(await screen.findByTestId("flow-next"));
+    await screen.findByTestId("finish-summary");
+    await user.click(screen.getByRole("button", { name: "Export song folder…" }));
+    // The folder is there: asked first, nothing replaced yet.
+    await user.click(await screen.findByRole("button", { name: "Replace" }));
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(native.drafts.exportSong.mock.calls.map(([input]) => [input.folder, input.replace])).toEqual([
+      ["/Music/Songs", false],
+      ["/Music/Songs", true],
+    ]);
+    expect(native.drafts.exportSong).toHaveBeenLastCalledWith(
+      expect.objectContaining({ draftId: "draft-1", artist: "Rick Astley", chart: "made", goldenNotes: true }),
+    );
+    expect(native.drafts.create).not.toHaveBeenCalled();
+    expect(onOpened).not.toHaveBeenCalled();
   });
 
   it("makes the chart again after the lyrics changed", async () => {
@@ -1028,6 +1097,7 @@ describe("chart and finish stages", () => {
             url="https://youtu.be/dQw4w9WgXcQ"
             open
             onOpened={() => {}}
+            onClose={() => {}}
             onLockedChange={onLockedChange}
             header={(step) => <h2 data-testid="step">{step}</h2>}
           />

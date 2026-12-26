@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 
 API = "https://lrclib.net/api"
-HEADERS = {"User-Agent": "tunestudio-training/0.1 (https://github.com/ZerNico/tunestudio)"}
+HEADERS = {"User-Agent": "tunestudio-training/0.1 (https://github.com/byzeni/tunestudio)"}
 LINE = re.compile(r"^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$")
 
 

@@ -33,10 +33,15 @@ test("settings are saved right away and kept", async () => {
   await page.getByTestId("video-download").click();
   await expect(page.getByTestId("video-format")).toBeDisabled();
 
+  // New projects get the creator set here.
+  await page.getByTestId("chart-creator").fill("  Lily ");
+  await page.getByTestId("chart-creator").press("Tab");
+
   await page.reload();
   await expect(page.getByTestId("audio-format")).toHaveText("Opus");
   await expect(page.getByTestId("video-download")).not.toBeChecked();
   await expect(page.getByTestId("video-format")).toBeDisabled();
+  await expect(page.getByTestId("chart-creator")).toHaveValue("Lily");
 
   // Home and Recent lead back to the start screen.
   await page.getByTestId("rail-recent").click();
@@ -85,7 +90,7 @@ test("About lists the app's license and the open source licenses from the build"
   await expect(about.getByTestId("about-version")).toHaveText(/^Version \d+\.\d+\.\d+/);
 
   await about.getByRole("button", { name: "Read the license" }).click();
-  await expect(page.getByRole("dialog", { name: "MIT license" })).toContainText("Copyright (c) 2026 Nico Franke");
+  await expect(page.getByRole("dialog", { name: "MIT license" })).toContainText("Copyright (c) 2026 Nina Franke");
   await page.keyboard.press("Escape");
 
   await about.getByRole("button", { name: "Show licenses" }).click();

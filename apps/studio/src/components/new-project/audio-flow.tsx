@@ -177,6 +177,8 @@ export function AudioFlow(props: {
   open: boolean;
   header: (stage: number) => JSX.Element;
   onOpened: (project: OpenedProject) => void;
+  /** The song was exported instead of made a project: the dialog closes. */
+  onClose: () => void;
   /** Whether the dialog may close now: not while the project is saved. */
   onLockedChange?: (locked: boolean) => void;
 }) {
@@ -213,6 +215,7 @@ export function AudioFlow(props: {
     finishStage(project, {
       sourcePicture: "The file's artwork",
       onOpened: (opened) => props.onOpened(opened),
+      onExported: () => props.onClose(),
     }),
   ]);
   const details = () => {

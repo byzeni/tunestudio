@@ -28,7 +28,7 @@ const signed = (text: string, key: KeyObject) => sign(null, Buffer.from(text), k
 const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 
 const INSTALLER = Buffer.from("the new version's AppImage");
-const RELEASES = "https://github.com/ZerNico/tunestudio/releases";
+const RELEASES = "https://github.com/byzeni/tunestudio/releases";
 
 function manifest(version: string, file: Partial<{ size: number; sha256: string }> = {}) {
   return `${JSON.stringify({
@@ -143,7 +143,7 @@ describe("Updates", () => {
       const updates = yield* Updates;
       const update = {
         version: "0.3.0",
-        page: "https://github.com/ZerNico/tunestudio/releases/tag/v0.3.0",
+        page: "https://github.com/byzeni/tunestudio/releases/tag/v0.3.0",
         installable: true,
       };
       expect(yield* updates.announce).toEqual(update);
@@ -160,7 +160,7 @@ describe("Updates", () => {
       yield* updates.download((event) => Effect.sync(() => void progress.push(event)));
       expect(progress.at(-1)).toEqual({ step: "Downloading the update", done: 26, total: 26, unit: "bytes" });
       expect(requested.at(-1)).toBe(
-        "https://github.com/ZerNico/tunestudio/releases/download/v0.3.0/Tune.Studio_0.3.0_x64.AppImage",
+        "https://github.com/byzeni/tunestudio/releases/download/v0.3.0/Tune.Studio_0.3.0_x64.AppImage",
       );
       // Downloaded, but only a restart installs it: quitting the usual way doesn't.
       expect(yield* updates.staged).toBeNull();
