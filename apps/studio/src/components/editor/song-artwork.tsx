@@ -182,6 +182,9 @@ export function CoverDialog(props: {
     <Dialog open={props.open} onOpenChange={(open: boolean) => props.onOpenChange(open)}>
       <DialogContent
         class="w-[min(520px,calc(100vw-32px))]"
+        // The button that opened it is replaced along with the cover (`song-files.tsx`), so look for the one there now:
+        // focus would land on a toast otherwise, which then takes the Esc meant for the details.
+        finalFocus="#change-cover"
         closeLabel="Close the cover dialog"
         data-testid="cover-dialog"
       >

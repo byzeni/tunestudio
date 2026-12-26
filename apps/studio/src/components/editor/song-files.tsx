@@ -258,6 +258,7 @@ export function SongFiles(props: {
         variant="outline"
         size="xs"
         disabled={busy() !== null}
+        id={`change-${role}`}
         aria-label={`${present ? "Change" : "Add"} ${role}`}
         onClick={() => change(role)}
       >
