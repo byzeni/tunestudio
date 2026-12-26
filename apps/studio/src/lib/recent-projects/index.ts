@@ -15,7 +15,7 @@ export function fromEntry(entry: RecentProjectEntry): RecentProject {
     artist: entry.artist,
     path: entry.path,
     lastOpened: entry.lastOpened,
-    ...(entry.cover ? { coverUrl: entry.cover } : {}),
+    ...(entry.cover ? { coverUrl: entry.cover } : null),
   };
 }
 
@@ -26,7 +26,7 @@ export function toEntry(project: RecentProject): RecentProjectEntry {
     title: project.title,
     artist: project.artist,
     lastOpened: project.lastOpened,
-    ...(project.coverUrl ? { cover: project.coverUrl } : {}),
+    ...(project.coverUrl ? { cover: project.coverUrl } : null),
   };
 }
 
@@ -34,7 +34,9 @@ export function toEntry(project: RecentProject): RecentProjectEntry {
  * The recent projects from main, newest first. A plain browser (`bun run dev:vite`) has no
  * main process and no recents.
  */
-export async function loadRecentProjects(): Promise<RecentProject[]> {
-  if (platform === "browser") return [];
+export async function loadRecentProjects(): Promise<Array<RecentProject>> {
+  if (platform === "browser") {
+    return [];
+  }
   return (await native.recents.list()).map(fromEntry);
 }

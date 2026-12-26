@@ -1,7 +1,8 @@
 import path from "node:path";
 
 import { afterEach, describe, expect, it } from "@effect/vitest";
-import { Effect, type Scope } from "effect";
+import { Effect } from "effect";
+import type { Scope } from "effect";
 import { createRoot } from "solid-js";
 
 import { createChartDocument } from "../../src/lib/editor/document";
@@ -12,7 +13,8 @@ import { tempDir } from "../testing";
 import type { ProjectChart } from "../ultrastar/chart-mapping";
 import { writeChart } from "./chart";
 import { applyChartChanges } from "./chart-changes";
-import { createDatabase, type ProjectDb } from "./database";
+import { createDatabase } from "./database";
+import type { ProjectDb } from "./database";
 import { readEditorChart } from "./editor-chart";
 import {
   AUTO_EVERY_MS,
@@ -96,7 +98,7 @@ function withProject<A, E>(run: (db: ProjectDb) => Effect.Effect<A, E, Scope.Sco
 }
 
 /** An edit renaming the first note's syllable, with what the editor would send. */
-function rename(current: EditorChart, lyric: string): ChartChange[] {
+function rename(current: EditorChart, lyric: string): Array<ChartChange> {
   const line = current.singers[0]!.lines[0]!;
   const { id, ...note } = line.notes[0]!;
   return [
@@ -113,7 +115,7 @@ function rename(current: EditorChart, lyric: string): ChartChange[] {
 function applyEdit(
   db: ProjectDb,
   session: object,
-  changes: ChartChange[],
+  changes: Array<ChartChange>,
   at: Date,
   edit: { label?: string; rows?: number; keep?: boolean } = {},
 ) {
@@ -218,8 +220,9 @@ describe("versions", () => {
             applyEdit(db, session, rename(current, lyric), new Date(start + ms), { label, rows: LARGE_EDIT }),
           );
         // Every note moved, one arrow press at a time, even minutes apart: one version.
-        for (let press = 0; press < 5; press++)
+        for (let press = 0; press < 5; press++) {
           yield* large(`Move ${press} `, "Move 212 notes", press * LARGE_EVERY_MS);
+        }
         // Another large edit right after the last one: none.
         yield* large("Pitch ", "Change pitch of 212 notes", 4 * LARGE_EVERY_MS + 1000);
         // A minute after that: one.
@@ -312,8 +315,11 @@ describe("versions", () => {
         process.env.TZ = "Europe/Berlin";
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
-            if (zone === undefined) delete process.env.TZ;
-            else process.env.TZ = zone;
+            if (zone === undefined) {
+              delete process.env.TZ;
+            } else {
+              process.env.TZ = zone;
+            }
           }),
         );
         const hour = 60 * 60_000;
@@ -383,10 +389,10 @@ describe("versions", () => {
       /** Restores `version` in an editor on the project's chart, saving its changes the way the project does. */
       const restore = (version: EditorChart) =>
         Effect.gen(function* () {
-          const saved: ChartChange[][] = [];
+          const saved: Array<Array<ChartChange>> = [];
           const current = yield* readEditorChart(db);
           const doc = createRoot(() =>
-            createChartDocument<number[]>({
+            createChartDocument<Array<number>>({
               chart: current,
               save: async (changes) => void saved.push(changes),
               onFailed: () => {},
@@ -396,7 +402,9 @@ describe("versions", () => {
           );
           doc.edit("Restore version", (tx) => restoreVersion(tx, doc.chart(), version), { keepVersion: true });
           yield* Effect.promise(() => doc.saved());
-          for (const changes of saved) yield* db.transaction((tx) => applyChartChanges(tx, changes));
+          for (const changes of saved) {
+            yield* db.transaction((tx) => applyChartChanges(tx, changes));
+          }
           return yield* readEditorChart(db);
         });
       expect(sameAsVersion(duet, solo)).toBe(false);

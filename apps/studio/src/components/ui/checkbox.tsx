@@ -1,5 +1,6 @@
 import { Checkbox as CheckboxPrimitive, CheckboxIndicator } from "@ui-sdk/solid/checkbox";
-import { omit, type ComponentProps } from "solid-js";
+import { omit } from "solid-js";
+import type { ComponentProps } from "solid-js";
 import CheckIcon from "~icons/lucide/check";
 import MinusIcon from "~icons/lucide/minus";
 

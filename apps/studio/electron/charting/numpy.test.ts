@@ -19,7 +19,7 @@ import {
 } from "./numpy";
 
 interface Case {
-  x: number[];
+  x: Array<number>;
   sum: number;
   mean: number;
   std: number;
@@ -28,15 +28,19 @@ interface Case {
   p25: number;
   p75: number;
   p90: number;
-  cmean: number[];
-  zr: number[];
-  zi: number[];
+  cmean: Array<number>;
+  zr: Array<number>;
+  zi: Array<number>;
 }
 
 describe("numpy", () => {
   it("rounds halves to even and takes floor modulo like Python", () => {
-    for (const [x, rounded] of reference.rounds) expect(pyRound(x!)).toBe(rounded);
-    for (const [a, b, r] of reference.mods) expect(Object.is(floorMod(a!, b!), r) || floorMod(a!, b!) === r).toBe(true);
+    for (const [x, rounded] of reference.rounds) {
+      expect(pyRound(x!)).toBe(rounded);
+    }
+    for (const [a, b, r] of reference.mods) {
+      expect(Object.is(floorMod(a!, b!), r) || floorMod(a!, b!) === r).toBe(true);
+    }
   });
 
   it("sums, averages and takes percentiles bit for bit like NumPy", () => {

@@ -15,7 +15,7 @@ const native = vi.hoisted(() => ({
 vi.mock("~/lib/native/client", () => ({ native }));
 
 /** Tools that are prepared once `gate` resolves. */
-async function* tools(gate: Promise<void>): AsyncGenerator<ToolProgress, ToolStatus[]> {
+async function* tools(gate: Promise<void>): AsyncGenerator<ToolProgress, Array<ToolStatus>> {
   yield { tool: "yt-dlp", phase: "checking" };
   await gate;
   return [];

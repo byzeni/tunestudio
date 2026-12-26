@@ -6,11 +6,13 @@ import {
   ToolbarSeparator as ToolbarSeparatorPrimitive,
 } from "@ui-sdk/solid/toolbar";
 import type { VariantProps } from "class-variance-authority";
-import { createContext, createSignal, omit, Show, useContext, type ComponentProps } from "solid-js";
+import { createContext, createSignal, omit, Show, useContext } from "solid-js";
+import type { ComponentProps } from "solid-js";
 
 import { cn, stateClass } from "~/lib/utils";
 
-import { Button, type buttonVariants } from "./button";
+import { Button } from "./button";
+import type { buttonVariants } from "./button";
 
 const InToolbar = createContext(false);
 
@@ -37,7 +39,9 @@ export function Toolbar(props: ToolbarProps) {
       onFocusIn={() => setPointerFocus(!isFocusFromKeyboard())}
       onKeyDown={(event: KeyboardEvent) => {
         // Skips the toolbar's own focus move; the event still reaches the page's listeners.
-        if (keysToPage() && ROVING_KEYS.has(event.key)) event.preventDefault();
+        if (keysToPage() && ROVING_KEYS.has(event.key)) {
+          event.preventDefault();
+        }
       }}
       {...rest}
     >

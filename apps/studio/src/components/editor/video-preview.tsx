@@ -9,7 +9,8 @@ import XIcon from "~icons/lucide/x";
 
 import { Button } from "~/components/ui/button";
 import { followDrag } from "~/lib/editor/drag";
-import { clampBox, FIRST_BOX, movedBox, resizedBox, type VideoBox } from "~/lib/editor/video-box";
+import { clampBox, FIRST_BOX, movedBox, resizedBox } from "~/lib/editor/video-box";
+import type { VideoBox } from "~/lib/editor/video-box";
 import { syncVideo } from "~/lib/editor/video-sync";
 
 export function VideoPreview(props: {
@@ -29,7 +30,9 @@ export function VideoPreview(props: {
   createEffect(
     () => ({ time: props.time, playing: props.playing, speed: props.speed, offset: props.offset ?? 0, ready: ready() }),
     (state) => {
-      if (video && state.ready) setShown(syncVideo(video, state));
+      if (video && state.ready) {
+        setShown(syncVideo(video, state));
+      }
     },
   );
 
@@ -41,14 +44,18 @@ export function VideoPreview(props: {
   // A smaller editor (a window made smaller, a lane shown) keeps it inside.
   const observer = new ResizeObserver(() => {
     const size = area();
-    if (size) setPlace(clampBox(place(), size));
+    if (size) {
+      setPlace(clampBox(place(), size));
+    }
   });
   onCleanup(() => observer.disconnect());
 
   /** Follows a press: `change` gives the box for how far the pointer went. */
   const follow = (event: PointerEvent, change: (start: VideoBox, dx: number, dy: number) => VideoBox) => {
     const size = area();
-    if (!size || event.button !== 0) return;
+    if (!size || event.button !== 0) {
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     const start = place();
@@ -85,7 +92,7 @@ export function VideoPreview(props: {
         onLoadedMetadata={() => setReady(true)}
         // A seek (scrubbing while paused) skipped the times that came meanwhile: catch up with the playhead.
         onSeeked={() => {
-          if (video && ready())
+          if (video && ready()) {
             setShown(
               syncVideo(video, {
                 time: props.time,
@@ -94,6 +101,7 @@ export function VideoPreview(props: {
                 offset: props.offset ?? 0,
               }),
             );
+          }
         }}
         aria-label="Video"
       />

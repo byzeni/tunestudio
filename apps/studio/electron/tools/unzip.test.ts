@@ -3,16 +3,19 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { tempDir, type ZipEntry, zipOf } from "../testing";
+import { tempDir, zipOf } from "../testing";
+import type { ZipEntry } from "../testing";
 import { isZip, unzip } from "./unzip";
 
-let cleanups: (() => void)[] = [];
+let cleanups: Array<() => void> = [];
 afterEach(() => {
-  for (const cleanup of cleanups.toReversed()) cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    cleanup();
+  }
   cleanups = [];
 });
 
-function unpacked(entries: ZipEntry[]) {
+function unpacked(entries: Array<ZipEntry>) {
   const { dir, cleanup } = tempDir();
   cleanups.push(cleanup);
   const file = path.join(dir, "download.zip");
@@ -69,7 +72,7 @@ describe("unzip", () => {
       await expect(unzip(alias.file, alias.folder)).rejects.toThrow(/^Unsafe (path|link) in the zip file/);
       expect(fs.existsSync(path.join(alias.folder, "..", "c"))).toBe(false);
     }
-    for (const name of ["a:b", "NUL ", "x/com1.txt.", "x\\nul", "app.asar/x"]) {
+    for (const name of ["a:b", "NUL ", "x/com1.txt.", String.raw`x\nul`, "app.asar/x"]) {
       const windowsy = unpacked([{ name, data: "x" }]);
       await expect(unzip(windowsy.file, windowsy.folder)).rejects.toThrow(`Unsafe path in the zip file: ${name}`);
     }
@@ -78,7 +81,7 @@ describe("unzip", () => {
   });
 
   it("refuses damaged, oversized, encrypted and repeated entries", async () => {
-    const cases: [ZipEntry[], string][] = [
+    const cases: Array<[Array<ZipEntry>, string]> = [
       [[{ name: "a", data: "hello", crc: 1234 }], "The zip file is damaged."],
       // Claims 10 bytes but inflates to far more: stopped after 11.
       [[{ name: "a", data: "x".repeat(100_000), size: 10 }], ""],
@@ -105,7 +108,7 @@ describe("unzip", () => {
   });
 
   it("tells a zip file from anything else", () => {
-    expect(isZip(Buffer.from("\x1f\x8b\x08\x00"))).toBe(false);
-    expect(isZip(Buffer.from("PK\x03\x04"))).toBe(true);
+    expect(isZip(Buffer.from("\u001f\u008b\u0008\u0000"))).toBe(false);
+    expect(isZip(Buffer.from("PK\u0003\u0004"))).toBe(true);
   });
 });

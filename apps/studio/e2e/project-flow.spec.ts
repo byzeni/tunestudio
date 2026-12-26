@@ -3,8 +3,10 @@ import path from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { launchStudio, type Studio } from "./app.ts";
-import { answerDialogs, revealedPaths, type SongFixture, songFixture, stubDesktop } from "./fixtures.ts";
+import { launchStudio } from "./app.ts";
+import type { Studio } from "./app.ts";
+import { answerDialogs, revealedPaths, songFixture, stubDesktop } from "./fixtures.ts";
+import type { SongFixture } from "./fixtures.ts";
 
 let studio: Studio;
 let song: SongFixture;
@@ -46,7 +48,9 @@ test("imports a song folder, exports it, and reopens the project from recents", 
   await expect(page.getByTestId("redo")).toBeDisabled();
   // Zoomed all the way out with the playhead at the very end, nothing pokes out of the window (scrollbars would make
   // the view resize back and forth).
-  for (let i = 0; i < 8; i++) await page.getByRole("button", { name: "Zoom out" }).click();
+  for (let i = 0; i < 8; i++) {
+    await page.getByRole("button", { name: "Zoom out" }).click();
+  }
   const ruler = page.getByTestId("time-ruler");
   const box = (await ruler.boundingBox())!;
   await page.mouse.click(box.x + box.width - 1, box.y + box.height / 2);

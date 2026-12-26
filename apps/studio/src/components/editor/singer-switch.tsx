@@ -36,7 +36,7 @@ import { IconButton } from "./icon-button";
 const noteCount = (singer: EditorSinger) => singer.lines.reduce((sum, line) => sum + line.notes.length, 0);
 
 export function SingerSwitch(props: {
-  singers: readonly EditorSinger[];
+  singers: ReadonlyArray<EditorSinger>;
   /** The active singer's index. */
   active: number;
   isHidden: (index: number) => boolean;
@@ -56,17 +56,26 @@ export function SingerSwitch(props: {
   const [removing, setRemoving] = createSignal<EditorSinger | null>(null);
   const other = (singer: EditorSinger) => props.singers.find((item) => item.id !== singer.id);
   const remove = (singer: EditorSinger) => {
-    if (noteCount(singer) === 0) props.onRemove(singer.id, false);
-    else setRemoving(singer);
+    if (noteCount(singer) === 0) {
+      props.onRemove(singer.id, false);
+    } else {
+      setRemoving(singer);
+    }
   };
   /** Enter, leaving the field and the field's own commit (an agent's change) may each finish it: the first one does. */
   const finishRename = (singer: EditorSinger, value: string | null) => {
-    if (renaming() !== singer.id) return;
+    if (renaming() !== singer.id) {
+      return;
+    }
     setRenaming(null);
     flush();
-    if (value === null) return;
+    if (value === null) {
+      return;
+    }
     const name = value.trim() || null;
-    if (name !== singer.name) props.onRename(singer.id, name);
+    if (name !== singer.name) {
+      props.onRename(singer.id, name);
+    }
   };
 
   return (
@@ -79,7 +88,9 @@ export function SingerSwitch(props: {
           disabled={props.busy}
           onClick={() => {
             const id = props.onAdd();
-            if (id !== null) setRenaming(id);
+            if (id !== null) {
+              setRenaming(id);
+            }
           }}
           testid="add-singer"
         >
@@ -138,8 +149,9 @@ export function SingerSwitch(props: {
                       }
                       onCommit={(text) => finishRename(singer(), text)}
                       onKeyDown={(event: KeyboardEvent & { currentTarget: HTMLInputElement }) => {
-                        if (event.key === "Enter") finishRename(singer(), event.currentTarget.value);
-                        else if (event.key === "Escape") {
+                        if (event.key === "Enter") {
+                          finishRename(singer(), event.currentTarget.value);
+                        } else if (event.key === "Escape") {
                           event.stopPropagation();
                           finishRename(singer(), null);
                         }
@@ -211,7 +223,9 @@ export function SingerSwitch(props: {
       <Dialog
         open={removing() !== null}
         onOpenChange={(open: boolean) => {
-          if (!open) setRemoving(null);
+          if (!open) {
+            setRemoving(null);
+          }
         }}
       >
         <DialogContent class="w-[min(420px,calc(100vw-32px))]" data-testid="remove-singer-dialog">

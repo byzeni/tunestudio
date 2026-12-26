@@ -35,7 +35,9 @@ const formatMs = (seconds: number) => formatNumber(seconds * 1000);
 /** A typed number (a comma works as the point too): null when nothing is typed, undefined when it isn't one. */
 function typedNumber(text: string): number | null | undefined {
   const trimmed = text.trim().replace(",", ".");
-  if (trimmed === "") return null;
+  if (trimmed === "") {
+    return null;
+  }
   const value = Number(trimmed);
   return Number.isFinite(value) ? value : undefined;
 }
@@ -178,7 +180,9 @@ export function SongTiming(props: {
               setGapProblem(typed === null || typed === undefined ? null : props.actions.setGap(typed / 1000));
             }}
             onKeyDown={(event) => {
-              if (event.key === "Enter") event.currentTarget.blur();
+              if (event.key === "Enter") {
+                event.currentTarget.blur();
+              }
             }}
             data-testid="gap"
           />
@@ -197,10 +201,14 @@ export function SongTiming(props: {
               inputmode="decimal"
               onCommit={(text) => {
                 const seconds = typedNumber(text);
-                if (seconds !== undefined) props.actions.setVideoGap(seconds);
+                if (seconds !== undefined) {
+                  props.actions.setVideoGap(seconds);
+                }
               }}
               onKeyDown={(event) => {
-                if (event.key === "Enter") event.currentTarget.blur();
+                if (event.key === "Enter") {
+                  event.currentTarget.blur();
+                }
               }}
               data-testid="video-gap"
             />

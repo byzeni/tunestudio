@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { contentSecurityPolicy } from "./csp";
 
 /** The policy as a map of directive to sources. */
-function directives(policy: string): Map<string, string[]> {
+function directives(policy: string): Map<string, Array<string>> {
   return new Map(
     policy.split(";").map((part) => {
       const [name, ...sources] = part.trim().split(/\s+/);

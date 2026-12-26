@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { autoPitch, type AutoPitchEngines, type PitchNote } from "./auto-pitch";
+import { autoPitch } from "./auto-pitch";
+import type { AutoPitchEngines, PitchNote } from "./auto-pitch";
 
 /** Six seconds of (silent) vocals at both rates. */
 const vocals16k = new Float32Array(6 * 16_000);
@@ -25,11 +26,11 @@ const line = [note(1, 1), note(2, 1.5), note(3, 2, 64)];
  * note (an index into -2..2).
  */
 function engines(shift = 2): AutoPitchEngines & {
-  requests: { from: number; to: number; known: number[] }[];
-  features: Float32Array[];
+  requests: Array<{ from: number; to: number; known: Array<number> }>;
+  features: Array<Float32Array>;
 } {
-  const requests: { from: number; to: number; known: number[] }[] = [];
-  const features: Float32Array[] = [];
+  const requests: Array<{ from: number; to: number; known: Array<number> }> = [];
+  const features: Array<Float32Array> = [];
   return {
     requests,
     features,
@@ -52,7 +53,7 @@ function engines(shift = 2): AutoPitchEngines & {
   };
 }
 
-const input = (notes: number[]) => ({
+const input = (notes: Array<number>) => ({
   vocals16k,
   vocals44k,
   lines: [line],

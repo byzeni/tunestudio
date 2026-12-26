@@ -5,19 +5,10 @@ import {
   secondsToTicks,
   tickDuration,
   ticksToSeconds,
-  type ChartGrid,
 } from "./grid";
-import {
-  createId,
-  DocumentValidationError,
-  NOTE_TYPE_SYMBOLS,
-  UltraStarError,
-  type ChartDocument,
-  type ChartLineBreak,
-  type ChartNote,
-  type NoteType,
-  type ParseResult,
-} from "./types";
+import type { ChartGrid } from "./grid";
+import { createId, DocumentValidationError, NOTE_TYPE_SYMBOLS, UltraStarError } from "./types";
+import type { ChartDocument, ChartLineBreak, ChartNote, NoteType, ParseResult } from "./types";
 import { isRelativeModeUnsupported, isVersion1, validateDocument } from "./validation";
 
 const SYMBOL_TYPES: Record<string, NoteType> = {
@@ -30,7 +21,9 @@ const SYMBOL_TYPES: Record<string, NoteType> = {
 
 function integer(raw: string, label: string, line: number): number {
   const value = Number(raw);
-  if (!Number.isSafeInteger(value)) throw new UltraStarError(`${label} must be a safe integer.`, { line });
+  if (!Number.isSafeInteger(value)) {
+    throw new UltraStarError(`${label} must be a safe integer.`, { line });
+  }
   return value;
 }
 
@@ -38,12 +31,13 @@ function integer(raw: string, label: string, line: number): number {
  * A P3 part (both singers) as copies in P1 and P2, each with its own lines and breaks, in place of the P3 notes. A
  * P3 line that overlaps a line of P1 or P2 in time would interleave with it, so it is refused.
  */
-function singBoth(notes: ChartNote[], lineBreaks: ChartLineBreak[]) {
+function singBoth(notes: Array<ChartNote>, lineBreaks: Array<ChartLineBreak>) {
   const spans = new Map<string, { player: number; start: number; end: number }>();
   for (const note of notes) {
     const span = spans.get(note.lineId);
-    if (!span) spans.set(note.lineId, { player: note.player ?? 1, start: note.start, end: note.start + note.duration });
-    else {
+    if (!span) {
+      spans.set(note.lineId, { player: note.player ?? 1, start: note.start, end: note.start + note.duration });
+    } else {
       span.start = Math.min(span.start, note.start);
       span.end = Math.max(span.end, note.start + note.duration);
     }
@@ -53,17 +47,20 @@ function singBoth(notes: ChartNote[], lineBreaks: ChartLineBreak[]) {
     const clash = [...spans.values()].find(
       (span) => span.player !== 3 && span.start < part.end && part.start < span.end,
     );
-    if (clash)
+    if (clash) {
       throw new UltraStarError(`A part for both singers (P3) overlaps the lines of P${clash.player}.`, {
         code: "UNSUPPORTED_PLAYER",
       });
+    }
   }
   for (const player of [1, 2]) {
     const ids = new Map(both.map(([lineId]) => [lineId, createId("line")]));
-    for (const note of notes.filter((item) => item.player === 3))
+    for (const note of notes.filter((item) => item.player === 3)) {
       notes.push({ ...note, id: createId("note"), player, lineId: ids.get(note.lineId)! });
-    for (const lineBreak of lineBreaks.filter((item) => ids.has(item.lineId)))
+    }
+    for (const lineBreak of lineBreaks.filter((item) => ids.has(item.lineId))) {
       lineBreaks.push({ ...lineBreak, lineId: ids.get(lineBreak.lineId)! });
+    }
   }
   const shared = new Set(both.map(([lineId]) => lineId));
   notes.splice(0, notes.length, ...notes.filter((note) => note.player !== 3));
@@ -72,8 +69,9 @@ function singBoth(notes: ChartNote[], lineBreaks: ChartLineBreak[]) {
   const lines = new Map<string, { player: number; start: number; end: number }>();
   for (const note of notes) {
     const line = lines.get(note.lineId);
-    if (!line) lines.set(note.lineId, { player: note.player ?? 1, start: note.start, end: note.start + note.duration });
-    else {
+    if (!line) {
+      lines.set(note.lineId, { player: note.player ?? 1, start: note.start, end: note.start + note.duration });
+    } else {
       line.start = Math.min(line.start, note.start);
       line.end = Math.max(line.end, note.start + note.duration);
     }
@@ -82,7 +80,9 @@ function singBoth(notes: ChartNote[], lineBreaks: ChartLineBreak[]) {
   for (const player of [1, 2]) {
     const sung = [...lines].filter(([, line]) => line.player === player).toSorted(([, a], [, b]) => a.start - b.start);
     sung.forEach(([lineId], index) => {
-      if (index + 1 < sung.length) nextStart.set(lineId, sung[index + 1]![1].start);
+      if (index + 1 < sung.length) {
+        nextStart.set(lineId, sung[index + 1]![1].start);
+      }
     });
   }
   const fits = (lineBreak: ChartLineBreak) => {
@@ -103,11 +103,13 @@ function singBoth(notes: ChartNote[], lineBreaks: ChartLineBreak[]) {
  * is a third voice, which is refused.
  */
 export function parseUltraStar(text: string): ParseResult {
-  if (typeof text !== "string") throw new UltraStarError("Chart input must be text.");
+  if (typeof text !== "string") {
+    throw new UltraStarError("Chart input must be text.");
+  }
   const metadata: Record<string, string> = {};
-  const notes: ChartNote[] = [];
-  const lineBreaks: ChartLineBreak[] = [];
-  const warnings: string[] = [];
+  const notes: Array<ChartNote> = [];
+  const lineBreaks: Array<ChartLineBreak> = [];
+  const warnings: Array<string> = [];
   const documentId = createId("chart");
   const tracks = new Map<number, { lineId: string; hasNotes: boolean; lastStart?: number }>();
   let player = 1;
@@ -117,9 +119,9 @@ export function parseUltraStar(text: string): ParseResult {
   let grid: ChartGrid | undefined;
   let version1 = false;
   // Lines left out, by kind, for one warning each: tempo changes (B), other unknown records, zero-length notes.
-  const tempoChanges: number[] = [];
-  const unknownRecords: number[] = [];
-  const zeroLength: number[] = [];
+  const tempoChanges: Array<number> = [];
+  const unknownRecords: Array<number> = [];
+  const zeroLength: Array<number> = [];
   const track = () => {
     let state = tracks.get(player);
     if (!state) {
@@ -132,27 +134,39 @@ export function parseUltraStar(text: string): ParseResult {
   for (let index = 0; index < source.length; index++) {
     const lineNumber = index + 1;
     const raw = source[index]!;
-    if (raw.includes("\u0000"))
+    if (raw.includes("\u0000")) {
       throw new UltraStarError("This isn't a text file.", {
         line: lineNumber,
       });
+    }
     const line = raw.trimStart();
-    if (!line.trim()) continue;
+    if (!line.trim()) {
+      continue;
+    }
     if (line.startsWith("#")) {
-      if (inBody) throw new UltraStarError("Headers must precede notes and player records.", { line: lineNumber });
+      if (inBody) {
+        throw new UltraStarError("Headers must precede notes and player records.", { line: lineNumber });
+      }
       const match = /^#([^:]+):(.*)$/s.exec(line);
-      if (!match) throw new UltraStarError("A header isn't written as #NAME:value.", { line: lineNumber });
+      if (!match) {
+        throw new UltraStarError("A header isn't written as #NAME:value.", { line: lineNumber });
+      }
       const key = match[1]!.trim().toUpperCase();
-      if (!/^[A-Z0-9_][A-Z0-9_-]*$/.test(key)) throw new UltraStarError("Invalid header name.", { line: lineNumber });
+      if (!/^[A-Z0-9_][A-Z0-9_-]*$/.test(key)) {
+        throw new UltraStarError("Invalid header name.", { line: lineNumber });
+      }
       const value = match[2]!;
-      if (Object.prototype.hasOwnProperty.call(metadata, key)) {
+      if (Object.hasOwn(metadata, key)) {
         // An empty value counts as no header, so it neither conflicts with the other nor replaces it.
-        if (!value.trim()) continue;
+        if (!value.trim()) {
+          continue;
+        }
         if (metadata[key]!.trim()) {
-          if (metadata[key] !== value)
+          if (metadata[key] !== value) {
             throw new UltraStarError(`#${key} is there twice, with different values. Keep one.`, {
               line: lineNumber,
             });
+          }
           warnings.push(`Line ${lineNumber}: duplicate #${key} header retained once.`);
         }
       }
@@ -180,25 +194,30 @@ export function parseUltraStar(text: string): ParseResult {
     if (/^E[ \t]*$/.test(line)) {
       // The v1 format says everything after the end is ignored.
       ended = true;
-      if (source.slice(index + 1).some((rest) => rest.trim()))
+      if (source.slice(index + 1).some((rest) => rest.trim())) {
         warnings.push(`Line ${lineNumber}: the text after the end marker (E) was left out.`);
+      }
       break;
     }
     if (line.startsWith("P")) {
       const match = /^P[ \t]*([123])[ \t]*$/.exec(line);
-      if (match?.[1] === "3" && version1)
+      if (match?.[1] === "3" && version1) {
         throw new UltraStarError("This chart has a third singer (P3). Only two singers are supported.", {
           line: lineNumber,
           code: "UNSUPPORTED_PLAYER",
         });
-      if (!match)
+      }
+      if (!match) {
         throw new UltraStarError(
           version1 ? "Only P1 and P2 are supported." : "Only P1, P2 and P3 (both singers) are supported.",
           { line: lineNumber, code: "UNSUPPORTED_PLAYER" },
         );
+      }
       if (!explicitPlayers && notes.length) {
         warnings.push(`Line ${lineNumber}: notes preceding the first player marker were assigned to player 1.`);
-        for (const note of notes) note.player = 1;
+        for (const note of notes) {
+          note.player = 1;
+        }
       }
       explicitPlayers = true;
       player = Number(match[1]);
@@ -214,21 +233,24 @@ export function parseUltraStar(text: string): ParseResult {
     }
     if (line.startsWith("-")) {
       const match = /^-[ \t]+([+-]?\d+)(?:[ \t]+([+-]?\d+))?[ \t]*$/.exec(line);
-      if (!match)
+      if (!match) {
         throw new UltraStarError("A line break isn't written as - <beat> or - <beat> <beat>.", {
           line: lineNumber,
         });
+      }
       const start = integer(match[1]!, "Line break tick", lineNumber);
-      const end = match[2] === undefined ? undefined : integer(match[2]!, "Line break end tick", lineNumber);
-      if (end !== undefined && end < start)
+      const end = match[2] === undefined ? undefined : integer(match[2], "Line break end tick", lineNumber);
+      if (end !== undefined && end < start) {
         throw new UltraStarError("A line break ends before it starts.", { line: lineNumber });
+      }
       const state = track();
-      if (!state.hasNotes) warnings.push(`Line ${lineNumber}: a line break after an empty line was left out.`);
-      else {
+      if (!state.hasNotes) {
+        warnings.push(`Line ${lineNumber}: a line break after an empty line was left out.`);
+      } else {
         lineBreaks.push({
           lineId: state.lineId,
           start: ticksToSeconds(start, grid),
-          ...(end === undefined ? {} : { end: ticksToSeconds(end, grid) }),
+          ...(end === undefined ? null : { end: ticksToSeconds(end, grid) }),
         });
         state.lineId = createId("line");
         state.hasNotes = false;
@@ -241,15 +263,18 @@ export function parseUltraStar(text: string): ParseResult {
       continue;
     }
     const match = /^([:*FRG])[ \t]+([+-]?\d+)[ \t]+([+-]?\d+)[ \t]+([+-]?\d+)(?:[ \t](.*))?$/s.exec(line);
-    if (!match)
+    if (!match) {
       throw new UltraStarError(
         `Unsupported or malformed record ${JSON.stringify(line.slice(0, 70))}. Expected :, *, F, R, G, -, P1/P2/P3 or E.`,
         { line: lineNumber, code: "UNSUPPORTED_RECORD" },
       );
+    }
     const start = integer(match[2]!, "Note start", lineNumber);
     let length = integer(match[3]!, "Note length", lineNumber);
     const pitch = integer(match[4]!, "Note pitch", lineNumber) + 60;
-    if (length < 0) throw new UltraStarError("A note has a negative length.", { line: lineNumber });
+    if (length < 0) {
+      throw new UltraStarError("A note has a negative length.", { line: lineNumber });
+    }
     let type = SYMBOL_TYPES[match[1]!]!;
     if (length === 0) {
       // USDX sings a zero-length note as freestyle. Notes here are at least a beat long.
@@ -257,11 +282,13 @@ export function parseUltraStar(text: string): ParseResult {
       length = 1;
       type = "freestyle";
     }
-    if (!Number.isSafeInteger(pitch) || !Number.isSafeInteger(start + length))
+    if (!Number.isSafeInteger(pitch) || !Number.isSafeInteger(start + length)) {
       throw new UltraStarError("Note pitch or end exceeds the safe integer range.", { line: lineNumber });
+    }
     const state = track();
-    if (state.lastStart !== undefined && start < state.lastStart)
+    if (state.lastStart !== undefined && start < state.lastStart) {
       warnings.push(`Line ${lineNumber}: notes of singer ${player} are out of order. They are put in order.`);
+    }
     const startSeconds = ticksToSeconds(start, grid);
     // Convert shared tick boundaries identically instead of accumulating a rounded duration.
     const endSeconds = ticksToSeconds(start + length, grid);
@@ -273,7 +300,7 @@ export function parseUltraStar(text: string): ParseResult {
       lyric: match[5] ?? "",
       type,
       lineId: state.lineId,
-      ...(explicitPlayers ? { player } : {}),
+      ...(explicitPlayers ? { player } : null),
     });
     state.hasNotes = true;
     state.lastStart = start;
@@ -287,34 +314,45 @@ export function parseUltraStar(text: string): ParseResult {
     id: documentId,
     metadata,
     notes,
-    ...(lineBreaks.length ? { lineBreaks } : {}),
+    ...(lineBreaks.length ? { lineBreaks } : null),
   };
   const diagnostics = validateDocument(document);
-  if (diagnostics.some((item) => item.severity === "error")) throw new DocumentValidationError(diagnostics);
-  if (!ended) warnings.push("The end marker (E) is missing.");
-  if (!metadata.GAP?.trim()) warnings.push("There is no #GAP, so it is 0.");
-  if (tempoChanges.length)
+  if (diagnostics.some((item) => item.severity === "error")) {
+    throw new DocumentValidationError(diagnostics);
+  }
+  if (!ended) {
+    warnings.push("The end marker (E) is missing.");
+  }
+  if (!metadata.GAP?.trim()) {
+    warnings.push("There is no #GAP, so it is 0.");
+  }
+  if (tempoChanges.length) {
     warnings.push(
       `Line ${tempoChanges[0]}: tempo changes (B) were left out, as UltraStar Deluxe does. Notes after them keep the song's BPM.`,
     );
-  if (unknownRecords.length)
+  }
+  if (unknownRecords.length) {
     warnings.push(
       unknownRecords.length === 1
         ? `Line ${unknownRecords[0]}: a line that isn't a note, line break or singer was left out.`
         : `Line ${unknownRecords[0]}: ${unknownRecords.length} lines that aren't notes, line breaks or singers were left out.`,
     );
-  if (zeroLength.length)
+  }
+  if (zeroLength.length) {
     warnings.push(
       zeroLength.length === 1
         ? `Line ${zeroLength[0]}: a note with no length became a freestyle note one beat long.`
         : `Line ${zeroLength[0]}: ${zeroLength.length} notes with no length became freestyle notes one beat long.`,
     );
-  if (text.includes("�"))
+  }
+  if (text.includes("�")) {
     warnings.push("Some characters are damaged (�). The file may have been saved in another encoding.");
+  }
   if (explicitPlayers) {
     for (const number of tracks.keys()) {
-      if (number !== 3 && !notes.some((note) => note.player === number))
+      if (number !== 3 && !notes.some((note) => note.player === number)) {
         warnings.push(`Singer ${number} has no notes.`);
+      }
     }
   }
   warnings.push(...diagnostics.filter((item) => item.severity === "warning").map((item) => item.message));
@@ -329,19 +367,23 @@ export function defaultBreakTick(lastEnd: number, nextStart: number, grid: Chart
   const gapEnd = Math.max(lastEnd, nextStart);
   const time = defaultSwitch(ticksToSeconds(lastEnd, grid), ticksToSeconds(gapEnd, grid), tickDuration(grid.bpm));
   const tick = Math.round(secondsToTicks(time, grid));
-  if (!Number.isSafeInteger(tick)) throw new UltraStarError("A line break is too far into the song.");
+  if (!Number.isSafeInteger(tick)) {
+    throw new UltraStarError("A line break is too far into the song.");
+  }
   return Math.min(Math.max(tick, lastEnd), gapEnd);
 }
 
 export interface SerializeResult {
   text: string;
-  warnings: string[];
+  warnings: Array<string>;
 }
 
 /** Export is a grid projection, never a mutation of the document's precise seconds. */
 export function serializeUltraStarWithDiagnostics(document: ChartDocument): SerializeResult {
   const diagnostics = validateDocument(document);
-  if (diagnostics.some((item) => item.severity === "error")) throw new DocumentValidationError(diagnostics);
+  if (diagnostics.some((item) => item.severity === "error")) {
+    throw new DocumentValidationError(diagnostics);
+  }
   const warnings = diagnostics.filter((item) => item.severity === "warning").map((item) => item.message);
   const grid = gridFromMetadata(document.metadata);
   const output = Object.entries(document.metadata).map(
@@ -352,18 +394,25 @@ export function serializeUltraStarWithDiagnostics(document: ChartDocument): Seri
   const explicitPlayers = document.notes.some((note) => note.player !== undefined);
   const breakTick = (seconds: number) => {
     const tick = Math.round(secondsToTicks(seconds, grid));
-    if (!Number.isSafeInteger(tick)) throw new UltraStarError("A line break is too far into the song.");
+    if (!Number.isSafeInteger(tick)) {
+      throw new UltraStarError("A line break is too far into the song.");
+    }
     return tick;
   };
   let twoPoint = false;
   for (const player of players) {
-    if (explicitPlayers) output.push(`P${player}`);
+    if (explicitPlayers) {
+      output.push(`P${player}`);
+    }
     const notes = document.notes.filter((note) => (note.player ?? 1) === player).toSorted((a, b) => a.start - b.start);
-    const lines: ChartNote[][] = [];
+    const lines: Array<Array<ChartNote>> = [];
     for (const note of notes) {
-      const current = lines[lines.length - 1];
-      if (!current || current[0]!.lineId !== note.lineId) lines.push([note]);
-      else current.push(note);
+      const current = lines.at(-1);
+      if (!current || current[0]!.lineId !== note.lineId) {
+        lines.push([note]);
+      } else {
+        current.push(note);
+      }
     }
     for (const [index, line] of lines.entries()) {
       let lastEnd = -Infinity;
@@ -376,12 +425,16 @@ export function serializeUltraStarWithDiagnostics(document: ChartDocument): Seri
       }
       // A break only ends a line another one follows. The v1 format has no break after the last.
       const next = lines[index + 1];
-      if (!next) continue;
+      if (!next) {
+        continue;
+      }
       const saved = breaks.get(line[0]!.lineId);
       if (saved) {
         // The v1 format has one beat per break. One inside the last note would cut it from its line on reimport.
         output.push(`- ${Math.max(breakTick(saved.start), lastEnd)}`);
-        if (saved.end !== undefined && breakTick(saved.end) !== breakTick(saved.start)) twoPoint = true;
+        if (saved.end !== undefined && breakTick(saved.end) !== breakTick(saved.start)) {
+          twoPoint = true;
+        }
       } else {
         // The default the editor draws, so the file reads the same in every game and editor.
         const nextStart = quantizeNoteTiming(next[0]!.start, next[0]!.duration, grid).start;
@@ -390,7 +443,9 @@ export function serializeUltraStarWithDiagnostics(document: ChartDocument): Seri
     }
   }
   output.push("E");
-  if (twoPoint) warnings.push("Line breaks with two times are saved with their first time only.");
+  if (twoPoint) {
+    warnings.push("Line breaks with two times are saved with their first time only.");
+  }
   return { text: `${output.join("\n")}\n`, warnings };
 }
 

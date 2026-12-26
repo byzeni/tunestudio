@@ -10,7 +10,9 @@ export function parseDecimal(value: string | undefined, name = "Number"): number
     throw new RangeError(`${name} must be a finite decimal number (received ${JSON.stringify(value)}).`);
   }
   const result = Number(value.trim().replace(",", "."));
-  if (!Number.isFinite(result)) throw new RangeError(`${name} must be finite.`);
+  if (!Number.isFinite(result)) {
+    throw new RangeError(`${name} must be finite.`);
+  }
   return result;
 }
 
@@ -27,11 +29,15 @@ function assertGrid(grid: ChartGrid): void {
   if (!Number.isFinite(grid.bpm) || grid.bpm <= 0 || !Number.isFinite(15 / grid.bpm) || 15 / grid.bpm <= 0) {
     throw new RangeError("BPM must be finite and greater than zero.");
   }
-  if (!Number.isFinite(grid.gap)) throw new RangeError("GAP must be finite milliseconds.");
+  if (!Number.isFinite(grid.gap)) {
+    throw new RangeError("GAP must be finite milliseconds.");
+  }
 }
 
 function finite(value: number, name: string): void {
-  if (!Number.isFinite(value)) throw new RangeError(`${name} must be finite.`);
+  if (!Number.isFinite(value)) {
+    throw new RangeError(`${name} must be finite.`);
+  }
 }
 
 /** One file tick is 1/4 of a musical beat: 60 / (BPM * 4) seconds. */
@@ -63,7 +69,9 @@ export interface QuantizedTiming {
 
 /** Round both edges; retain at least one tick for sub-grid notes. Does not mutate. */
 export function quantizeNoteTiming(start: number, duration: number, grid: ChartGrid): QuantizedTiming {
-  if (!Number.isFinite(duration) || duration <= 0) throw new RangeError("Duration must be positive and finite.");
+  if (!Number.isFinite(duration) || duration <= 0) {
+    throw new RangeError("Duration must be positive and finite.");
+  }
   const startTick = Math.round(secondsToTicks(start, grid));
   const endTick = Math.round(secondsToTicks(start + duration, grid));
   const length = Math.max(1, endTick - startTick);
@@ -81,12 +89,24 @@ export function quantizeNoteTiming(start: number, duration: number, grid: ChartG
  */
 export function defaultSwitch(gapStart: number, gapEnd: number, step: number): number {
   const seconds = gapEnd - gapStart;
-  if (seconds >= 4) return gapStart + 2;
-  if (seconds >= 2) return gapStart + 1;
+  if (seconds >= 4) {
+    return gapStart + 2;
+  }
+  if (seconds >= 2) {
+    return gapStart + 1;
+  }
   const steps = Math.round(seconds / step);
-  if (steps < 2) return gapStart;
-  if (steps <= 8) return gapEnd - 2 * step;
-  if (steps <= 12) return gapEnd - 3 * step;
-  if (steps <= 16) return gapEnd - 4 * step;
+  if (steps < 2) {
+    return gapStart;
+  }
+  if (steps <= 8) {
+    return gapEnd - 2 * step;
+  }
+  if (steps <= 12) {
+    return gapEnd - 3 * step;
+  }
+  if (steps <= 16) {
+    return gapEnd - 4 * step;
+  }
   return gapStart + 10 * step;
 }

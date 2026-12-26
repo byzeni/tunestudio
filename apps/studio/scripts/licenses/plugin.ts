@@ -3,15 +3,20 @@ import path from "node:path";
 
 import type { Plugin } from "vite";
 
-import { NOTICES_PATH, type Notices } from "../../src/lib/licenses.ts";
+import { NOTICES_PATH } from "../../src/lib/licenses.ts";
+import type { Notices } from "../../src/lib/licenses.ts";
 import { collect, findPackage, toNotices } from "./collect.ts";
 
 /** The packages behind Vite's and unplugin-icons' generated modules (`\0vite/preload-helper.js`, `~icons/lucide/x`). */
 function generatedModulePackage(id: string): string | null {
   const icons = /~icons\/([^/]+)\//.exec(id);
-  if (icons) return `@iconify-json/${icons[1]}`;
+  if (icons) {
+    return `@iconify-json/${icons[1]}`;
+  }
   // Vite+ ships Vite and Rolldown in one package (aliased to `vite`), with both licenses in its LICENSE.
-  if (id.startsWith("\0vite/") || id.startsWith("\0rolldown/")) return "vite";
+  if (id.startsWith("\0vite/") || id.startsWith("\0rolldown/")) {
+    return "vite";
+  }
   return null;
 }
 
@@ -43,12 +48,16 @@ export function licensesPlugin(): Plugin {
       });
     },
     transform(code, id) {
-      if (this.environment.mode !== "build" || !/\.css(\?|$)/.test(id) || id.startsWith("\0")) return;
+      if (this.environment.mode !== "build" || !/\.css(\?|$)/.test(id) || id.startsWith("\0")) {
+        return;
+      }
       for (const [, specifier] of code.matchAll(/@import\s+["']([^"'./][^"']*)["']/g)) {
         const parts = specifier!.split("/");
         const name = specifier!.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0]!;
         const dir = findPackage(name, path.dirname(id));
-        if (dir) cssPackages.add(dir);
+        if (dir) {
+          cssPackages.add(dir);
+        }
       }
     },
     async generateBundle(_options, bundle) {
@@ -56,19 +65,28 @@ export function licensesPlugin(): Plugin {
       const packageDirs = new Set(cssPackages);
       const addPackage = (name: string, from: string) => {
         const dir = findPackage(name, from);
-        if (!dir) this.error(`Couldn't find ${name}, whose code is in the bundle.`);
+        if (!dir) {
+          this.error(`Couldn't find ${name}, whose code is in the bundle.`);
+        }
         packageDirs.add(dir);
       };
       for (const item of Object.values(bundle)) {
         if (item.type === "asset") {
-          for (const name of item.originalFileNames) files.add(path.resolve(root, name));
+          for (const name of item.originalFileNames) {
+            files.add(path.resolve(root, name));
+          }
           continue;
         }
         for (const [id, module] of Object.entries(item.modules)) {
-          if (module.renderedLength === 0) continue;
+          if (module.renderedLength === 0) {
+            continue;
+          }
           const generated = generatedModulePackage(id);
-          if (generated) addPackage(generated, root);
-          else if (path.isAbsolute(id)) files.add(id.replace(/\?.*$/, ""));
+          if (generated) {
+            addPackage(generated, root);
+          } else if (path.isAbsolute(id)) {
+            files.add(id.replace(/\?.*$/, ""));
+          }
         }
       }
       const collected = await collect({ files, packageDirs });

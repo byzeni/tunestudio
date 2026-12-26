@@ -1,33 +1,24 @@
-import {
-  type ChartDocument,
-  decodeChart,
-  DocumentValidationError,
-  parseUltraStar,
-  UltraStarError,
-} from "@tunestudio/ultrastar";
+import { decodeChart, DocumentValidationError, parseUltraStar, UltraStarError } from "@tunestudio/ultrastar";
+import type { ChartDocument } from "@tunestudio/ultrastar";
 import { Effect, FileSystem, Option, Path, Stream } from "effect";
 
 import { songFileName } from "../../src/lib/file-names";
 import type { Progress, MediaRole, SongInspection, SongMediaFile } from "../../src/lib/native/types";
 import { ffmpegTools } from "../audio-file/audio-file";
-import {
-  ChartUnreadable,
-  type DiskFull,
-  type FileError,
-  mapFileError,
-  MissingMainAudio,
-  NoChartFound,
-  quoted,
-} from "../errors";
+import { ChartUnreadable, mapFileError, MissingMainAudio, NoChartFound, quoted } from "../errors";
+import type { DiskFull, FileError } from "../errors";
 import { writeChart } from "../project/chart";
 import { orDiskFull, writeMeta } from "../project/database";
-import { type MediaSource, writeMedia } from "../project/media";
-import { type OpenError, Projects, type ProjectSession } from "../project/projects";
+import { writeMedia } from "../project/media";
+import type { MediaSource } from "../project/media";
+import { Projects } from "../project/projects";
+import type { OpenError, ProjectSession } from "../project/projects";
 import { separateStems } from "../separation/separation";
 import { Drafts } from "../services/drafts";
 import { AppSettings } from "../services/settings";
 import { chartToProject } from "./chart-mapping";
-import { formatMetaTags, type MetaTags, parseMetaTags } from "./meta-tags";
+import { formatMetaTags, parseMetaTags } from "./meta-tags";
+import type { MetaTags } from "./meta-tags";
 import { readMetaTags } from "./usdb";
 import { usdbSidecarTags } from "./usdb-sidecar";
 
@@ -35,7 +26,7 @@ import { usdbSidecarTags } from "./usdb-sidecar";
 const MAX_CHART_SIZE = 8 * 1024 * 1024;
 
 /** The headers naming each media role. The first one present wins (`#AUDIO` before `#MP3`). */
-const ROLE_HEADERS: [MediaRole, string[]][] = [
+const ROLE_HEADERS: Array<[MediaRole, Array<string>]> = [
   ["audio", ["AUDIO", "MP3"]],
   ["vocals", ["VOCALS"]],
   ["instrumental", ["INSTRUMENTAL"]],
@@ -63,12 +54,12 @@ export interface SourceMedia extends SongMediaFile {
 export interface SongSource {
   folder: string;
   chart: string;
-  charts: string[];
+  charts: Array<string>;
   document: ChartDocument;
-  media: SourceMedia[];
+  media: Array<SourceMedia>;
   /** Header values kept verbatim because they aren't file names (`#VIDEO:v=...` from USDB). */
-  keptHeaders: [string, string][];
-  warnings: string[];
+  keptHeaders: Array<[string, string]>;
+  warnings: Array<string>;
 }
 
 type InspectError = NoChartFound | ChartUnreadable | FileError;
@@ -127,13 +118,15 @@ export function inspectSong(
         }),
     });
 
-    const media: SourceMedia[] = [];
-    const keptHeaders: [string, string][] = [];
+    const media: Array<SourceMedia> = [];
+    const keptHeaders: Array<[string, string]> = [];
     const warnings = [...parsed.warnings];
     const metadata = parsed.document.metadata;
     for (const [role, headers] of ROLE_HEADERS) {
       const header = headers.find((key) => metadata[key]?.trim());
-      if (!header) continue;
+      if (!header) {
+        continue;
+      }
       const value = metadata[header]!;
       const fileName = value.trim();
       const resolved = yield* resolveInFolder(folder, fileName);
@@ -152,7 +145,9 @@ export function inspectSong(
         continue;
       }
       media.push({ role, fileName, found: false });
-      if (role === "audio") continue;
+      if (role === "audio") {
+        continue;
+      }
       warnings.push(
         resolved.status === "outside"
           ? `The ${ROLE_NAMES[role]} ${quoted(fileName)} is outside the song folder, so it isn't imported.`
@@ -171,18 +166,21 @@ export function inspectSong(
         keys.add("v");
       }
       const merged = formatMetaTags([...embedded, ...sidecar.filter(([key]) => !keys.has(key))]);
-      if (index >= 0) keptHeaders[index] = ["VIDEO", merged];
-      else keptHeaders.push(["VIDEO", merged]);
+      if (index >= 0) {
+        keptHeaders[index] = ["VIDEO", merged];
+      } else {
+        keptHeaders.push(["VIDEO", merged]);
+      }
     }
     return { folder, chart, charts, document: parsed.document, media, keptHeaders, warnings };
   });
 }
 
 /** Optional Syncer metadata never blocks importing a chart, and never reads outside the song folder. */
-function readSidecarTags(folder: string, chart: string, entries: string[], warnings: string[]) {
+function readSidecarTags(folder: string, chart: string, entries: Array<string>, warnings: Array<string>) {
   return Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const matches: MetaTags[] = [];
+    const matches: Array<MetaTags> = [];
     const names = entries.filter((entry) => entry.toLowerCase().endsWith(".usdb")).toSorted();
     if (names.length > 16) {
       warnings.push("There are too many metadata files in this folder, so none was used.");
@@ -200,14 +198,19 @@ function readSidecarTags(folder: string, chart: string, entries: string[], warni
         Effect.flatMap((chunks) =>
           Effect.try(() => {
             const bytes = Buffer.concat(chunks);
-            if (bytes.length > maxSize) throw new Error("Metadata file is too large");
+            if (bytes.length > maxSize) {
+              throw new Error("Metadata file is too large");
+            }
             return usdbSidecarTags(bytes.toString("utf8"), chart);
           }),
         ),
         Effect.option,
       );
-      if (Option.isNone(tags)) warnings.push(`Couldn't read song metadata in ${quoted(name)}.`);
-      else if (tags.value !== null) matches.push(tags.value);
+      if (Option.isNone(tags)) {
+        warnings.push(`Couldn't read song metadata in ${quoted(name)}.`);
+      } else if (tags.value !== null) {
+        matches.push(tags.value);
+      }
     }
     if (matches.length > 1) {
       warnings.push("More than one metadata file belongs to this chart, so none was used.");
@@ -218,30 +221,39 @@ function readSidecarTags(folder: string, chart: string, entries: string[], warni
 }
 
 /** The chart to import when the user didn't pick one: the only one, or the one named like the folder. */
-function defaultChart(charts: string[], folderName: string): string | undefined {
-  if (charts.length <= 1) return charts[0];
+function defaultChart(charts: Array<string>, folderName: string): string | undefined {
+  if (charts.length <= 1) {
+    return charts[0];
+  }
   return charts.find((chart) => chart.slice(0, -4).toLowerCase() === folderName.toLowerCase()) ?? charts[0];
 }
 
 type Resolved = { status: "found"; path: string; size: number } | { status: "missing" } | { status: "outside" };
 
 /** Finds `fileName` inside `folder`; symlinks and `..` that lead outside it don't count. */
-function resolveInFolder(folder: string, fileName: string) {
+function resolveInFolder(
+  folder: string,
+  fileName: string,
+): Effect.Effect<Resolved, never, FileSystem.FileSystem | Path.Path> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const paths = yield* Path.Path;
     if (!fileName || paths.isAbsolute(fileName) || /^[a-z][a-z0-9+.-]*:/i.test(fileName)) {
-      return { status: "outside" } satisfies Resolved as Resolved;
+      return { status: "outside" } satisfies Resolved;
     }
     const candidate = paths.resolve(folder, fileName.replaceAll("\\", "/"));
     const real = yield* fs.realPath(candidate).pipe(Effect.option);
     if (Option.isNone(real)) {
-      return (isInside(paths, folder, candidate) ? { status: "missing" } : { status: "outside" }) as Resolved;
+      return isInside(paths, folder, candidate) ? { status: "missing" } : { status: "outside" };
     }
-    if (!isInside(paths, folder, real.value)) return { status: "outside" } as Resolved;
+    if (!isInside(paths, folder, real.value)) {
+      return { status: "outside" };
+    }
     const info = yield* fs.stat(real.value).pipe(Effect.option);
-    if (Option.isNone(info) || info.value.type !== "File") return { status: "missing" } as Resolved;
-    return { status: "found", path: real.value, size: Number(info.value.size) } as Resolved;
+    if (Option.isNone(info) || info.value.type !== "File") {
+      return { status: "missing" };
+    }
+    return { status: "found", path: real.value, size: Number(info.value.size) };
   });
 }
 
@@ -272,8 +284,12 @@ export function describeSong(source: SongSource): SongInspection {
 }
 
 function mainAudioProblem(audio: SourceMedia | undefined): string | null {
-  if (!audio) return "The chart doesn't name an audio file (#AUDIO or #MP3), so there is nothing to sing along to.";
-  if (!audio.found) return `The audio file ${quoted(audio.fileName)} is missing from the song folder.`;
+  if (!audio) {
+    return "The chart doesn't name an audio file (#AUDIO or #MP3), so there is nothing to sing along to.";
+  }
+  if (!audio.found) {
+    return `The audio file ${quoted(audio.fileName)} is missing from the song folder.`;
+  }
   return null;
 }
 
@@ -296,7 +312,9 @@ export function separateSongFolder(
   return Effect.gen(function* () {
     const audio = source.media.find((file) => file.role === "audio");
     const problem = mainAudioProblem(audio);
-    if (problem || !audio?.path) return yield* new MissingMainAudio({ message: problem ?? "The song has no audio." });
+    if (problem || !audio?.path) {
+      return yield* new MissingMainAudio({ message: problem ?? "The song has no audio." });
+    }
     const drafts = yield* Drafts;
     const settings = yield* AppSettings.use((stored) => stored.get);
     const { ffmpeg, ffprobe } = yield* ffmpegTools;
@@ -342,12 +360,14 @@ export function importSong(
     const projects = yield* Projects;
     const audio = source.media.find((file) => file.role === "audio");
     const problem = mainAudioProblem(audio);
-    if (problem) return yield* new MissingMainAudio({ message: problem });
+    if (problem) {
+      return yield* new MissingMainAudio({ message: problem });
+    }
 
     const paths = yield* Path.Path;
     const separated = options.stems;
     const base = songFileName(source.document.metadata.ARTIST ?? "", source.document.metadata.TITLE ?? "");
-    const files: { path: string; role: MediaRole; fileName: string; size?: number; source: MediaSource }[] = [
+    const files: Array<{ path: string; role: MediaRole; fileName: string; size?: number; source: MediaSource }> = [
       ...source.media
         .filter(
           (file): file is SourceMedia & { path: string } =>
@@ -381,7 +401,9 @@ export function importSong(
     chart.song.extraHeaders.push(...source.keptHeaders);
     // A USDB chart keeps its YouTube video, preview, medley and more in usdb_syncer's meta tags (`#VIDEO:v=…`).
     const metaTags = source.keptHeaders.find(([key]) => key === "VIDEO")?.[1];
-    if (metaTags) readMetaTags(chart, parseMetaTags(metaTags) ?? []);
+    if (metaTags) {
+      readMetaTags(chart, parseMetaTags(metaTags) ?? []);
+    }
     const warnings = [...source.warnings, ...mappingWarnings];
 
     const fs = yield* FileSystem.FileSystem;

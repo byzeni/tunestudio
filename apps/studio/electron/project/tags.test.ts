@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { tagsOf, withTags } from "./tags";
 
 describe("tags", () => {
-  const headers: [string, string][] = [
+  const headers: Array<[string, string]> = [
     ["X-CUSTOM", "kept"],
     ["TAGS", "synthetic,  test ,"],
     ["X-OTHER", "too"],

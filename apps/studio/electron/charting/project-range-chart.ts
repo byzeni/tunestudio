@@ -37,24 +37,32 @@ export function chartProjectRange(
   onProgress: (progress: Progress) => Effect.Effect<void>,
 ) {
   let lock = locks.get(session);
-  if (!lock) locks.set(session, (lock = Semaphore.makeUnsafe(1)));
+  if (!lock) {
+    locks.set(session, (lock = Semaphore.makeUnsafe(1)));
+  }
   return Effect.gen(function* () {
     const previous = running.get(session);
-    if (previous)
+    if (previous) {
       yield* Effect.promise(() =>
         previous.then(
           () => {},
           () => {},
         ),
       );
+    }
     const problem = rangeProblem(input, input.lines);
-    if (problem) return yield* new ChartFailed({ message: problem });
+    if (problem) {
+      return yield* new ChartFailed({ message: problem });
+    }
     const chart = yield* readEditorChart(session.db);
-    if (!Number.isFinite(chart.bpm) || chart.bpm <= 0 || !Number.isFinite(chart.gap))
+    if (!Number.isFinite(chart.bpm) || chart.bpm <= 0 || !Number.isFinite(chart.gap)) {
       return yield* new ChartFailed({ message: "Set a valid song grid first." });
+    }
     const before = JSON.stringify(chart);
     const singer = chart.singers.find((item) => item.id === input.singerId);
-    if (!singer) return yield* new ChartFailed({ message: "Choose a singer in this project." });
+    if (!singer) {
+      return yield* new ChartFailed({ message: "Choose a singer in this project." });
+    }
     if (
       singer.lines
         .flatMap((line) => line.notes)
@@ -63,16 +71,22 @@ export function chartProjectRange(
             intersectsRange(note, input) &&
             (note.start < input.start - 1e-6 || note.start + note.duration > input.end + 1e-6),
         )
-    )
+    ) {
       return yield* new ChartFailed({ message: "Include the whole notes at the edges of the range." });
+    }
     const sources = (yield* listMedia(session.db)).filter((row) => row.role === "vocals" || row.role === "audio");
     const stamp = JSON.stringify(sources.map((row) => [row.id, row.role, row.sha256]));
     const vocals = sources.find((row) => row.role === "vocals");
-    if (!vocals) return yield* new ChartFailed({ message: "The song needs its vocals separated first." });
-    if (vocals.duration !== null && input.end > vocals.duration + 1e-6)
+    if (!vocals) {
+      return yield* new ChartFailed({ message: "The song needs its vocals separated first." });
+    }
+    if (vocals.duration !== null && input.end > vocals.duration + 1e-6) {
       return yield* new ChartFailed({ message: "Choose a range inside the vocals." });
+    }
     const { ffmpeg } = (yield* Tools.use((tools) => tools.ensure(["ffmpeg"]))).ffmpeg;
-    if (!ffmpeg) return yield* new ChartFailed({ message: "FFmpeg couldn't be installed. Try again." });
+    if (!ffmpeg) {
+      return yield* new ChartFailed({ message: "FFmpeg couldn't be installed. Try again." });
+    }
     const models = yield* (yield* Models).ensureAll(MODELS, (done, total) =>
       onProgress({ step: GETTING_CHART_MODELS, done, total }),
     );
@@ -118,8 +132,9 @@ export function chartProjectRange(
     if (
       JSON.stringify(yield* readEditorChart(session.db)) !== before ||
       JSON.stringify(afterMedia.map((row) => [row.id, row.role, row.sha256])) !== stamp
-    )
+    ) {
       return yield* new ChartFailed({ message: "The song changed. Chart the range again." });
+    }
     return { ...result, vocals: vocals.sha256 };
   }).pipe(Effect.scoped, lock.withPermits(1));
 }

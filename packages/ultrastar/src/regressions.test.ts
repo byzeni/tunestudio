@@ -6,10 +6,8 @@ import {
   serializeUltraStar,
   serializeUltraStarWithDiagnostics,
   validateDocument,
-  type ChartDocument,
-  type ChartLineBreak,
-  type ChartNote,
 } from "./index";
+import type { ChartDocument, ChartLineBreak, ChartNote } from "./index";
 
 /** Lets a test pass deliberately malformed data where the API expects a typed value. */
 const untyped = <T>(value: unknown): T => value as T;
@@ -26,8 +24,11 @@ describe("review: Unicode text survives validation/export/reimport", () => {
       it(`preserves U+${character.charCodeAt(0).toString(16)} in ${field}`, () => {
         const document = chart();
         const text = ` ${character}hello${character}world${character} `;
-        if (field === "lyric") document.notes[0]!.lyric = text;
-        else document.metadata.TITLE = text;
+        if (field === "lyric") {
+          document.notes[0]!.lyric = text;
+        } else {
+          document.metadata.TITLE = text;
+        }
         expect(validateDocument(document)).toEqual([]);
         const exported = serializeUltraStarWithDiagnostics(document);
         expect(exported.warnings).toEqual([]);
@@ -40,7 +41,7 @@ describe("review: Unicode text survives validation/export/reimport", () => {
 });
 
 describe("review: malformed recovery JSON is diagnosed without coercion", () => {
-  const invalidValues: unknown[] = [
+  const invalidValues: Array<unknown> = [
     null,
     {},
     [],
@@ -56,7 +57,7 @@ describe("review: malformed recovery JSON is diagnosed without coercion", () => 
       `validates malformed note ${field} = %j without throwing`,
       (value) => {
         const document = chart();
-        setNoteField(document, field, JSON.parse(JSON.stringify(value)));
+        setNoteField(document, field, structuredClone(value));
         const original = JSON.stringify(document);
         expect(() => validateDocument(document)).not.toThrow();
         const diagnostics = validateDocument(document);

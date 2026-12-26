@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import type { EditorChart } from "~/lib/native/types";
 
 import { lineBreaks } from "./chart";
-import { createChartDocument, type EditRecorder } from "./document";
+import { createChartDocument } from "./document";
+import type { EditRecorder } from "./document";
 import { addSinger, removeSinger, transferNotes } from "./singers";
 import { testNote, testSong } from "./test-chart";
 
@@ -35,7 +36,7 @@ const duet = () => ({
 
 function setup(chart: EditorChart) {
   return createRoot(() => {
-    const doc = createChartDocument<number[]>({
+    const doc = createChartDocument<Array<number>>({
       chart,
       save: async () => {},
       onFailed: () => {},
@@ -315,12 +316,16 @@ describe("duet commands", () => {
     lines.forEach((line, i) => {
       expect(line.notes.length).toBeGreaterThan(0);
       const next = lines[i + 1];
-      if (!next) return;
+      if (!next) {
+        return;
+      }
       const end = Math.max(...line.notes.map((note) => note.start + note.duration));
       expect(end).toBeLessThanOrEqual(next.notes[0]!.start + 1e-9);
       expect(breaks.get(line.id)!).toBeGreaterThanOrEqual(end - 1e-9);
       expect(breaks.get(line.id)!).toBeLessThanOrEqual(next.notes[0]!.start + 1e-9);
-      if (line.switchEnd !== null) expect(line.switchEnd).toBeLessThanOrEqual(next.notes[0]!.start + 1e-9);
+      if (line.switchEnd !== null) {
+        expect(line.switchEnd).toBeLessThanOrEqual(next.notes[0]!.start + 1e-9);
+      }
     });
     doc.undo();
     flush();

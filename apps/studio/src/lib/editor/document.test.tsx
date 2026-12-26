@@ -25,11 +25,11 @@ const chart: EditorChart = {
 };
 
 /** A document over the chart with a fake save, in a root like the editor screen. */
-function setup(save = vi.fn(async (_changes: ChartChange[]) => {})) {
+function setup(save = vi.fn(async (_changes: Array<ChartChange>) => {})) {
   const onFailed = vi.fn();
   return createRoot(() => {
-    const [selection, setSelection] = createSignal<number[]>([]);
-    const doc = createChartDocument<number[]>({ chart, save, onFailed, selection, setSelection });
+    const [selection, setSelection] = createSignal<Array<number>>([]);
+    const doc = createChartDocument<Array<number>>({ chart, save, onFailed, selection, setSelection });
     return { doc, save, onFailed, selection, setSelection };
   });
 }
@@ -80,7 +80,7 @@ describe("chart document", () => {
     expect(lyrics(doc.chart())).toEqual(["We ", "walk", "on"]);
     // New rows get ids above every existing one.
     await doc.saved();
-    const created = save.mock.calls[0]![0]![0]!;
+    const created = save.mock.calls[0]![0][0]!;
     expect(created).toMatchObject({ table: "line", before: null });
     expect((created as { id: number }).id).toBeGreaterThan(102);
     // An edit that changes nothing isn't a step.
@@ -156,7 +156,9 @@ describe("chart document", () => {
     // P1 goes: its notes, then lines, then the singer, and P2 becomes P1.
     doc.edit("Remove singer", (tx) => {
       for (const line of duet.singers[0]!.lines) {
-        for (const n of line.notes) tx.deleteNote(n.id);
+        for (const n of line.notes) {
+          tx.deleteNote(n.id);
+        }
         tx.deleteLine(line.id);
       }
       tx.deleteSinger(1);
@@ -166,7 +168,7 @@ describe("chart document", () => {
     flush();
     expect(doc.chart().singers.map((singer) => [singer.id, singer.index, singer.name])).toEqual([[added, 1, "Kai"]]);
     await doc.saved();
-    const removal = save.mock.calls[1]![0]!;
+    const removal = save.mock.calls[1]![0];
     expect(removal.slice(-2)).toEqual([
       { table: "singer", id: 1, before: { index: 1, name: null }, after: null },
       { table: "singer", id: added, before: { index: 2, name: "Kai" }, after: { index: 1, name: "Kai" } },

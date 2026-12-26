@@ -59,7 +59,9 @@ export function codeOfLanguage(name: string | null | undefined): string | null {
     ?.trim()
     .toLowerCase()
     .replace(/\s*\(.*\)$/u, "");
-  if (!wanted) return null;
+  if (!wanted) {
+    return null;
+  }
   return LANGUAGES.find((code) => languageName(code).toLowerCase() === wanted) ?? languageCode(wanted);
 }
 

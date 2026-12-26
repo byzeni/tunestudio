@@ -34,14 +34,21 @@ export function InlineField(props: {
       data-row={props["data-row"]}
       // An agent sets the text without keys: that keeps it, as Enter would.
       onValueChange={(text, details) => {
-        if (details.source === "agent") props.onDone(text, "enter");
+        if (details.source === "agent") {
+          props.onDone(text, "enter");
+        }
       }}
       onKeyDown={(event) => {
         const text = event.currentTarget.value;
-        if (event.key === "Enter") props.onDone(text, "enter");
-        else if (event.key === "Escape") props.onDone(null, "enter");
-        else if (event.key === "Tab" && props.tabs) props.onDone(text, event.shiftKey ? "shift-tab" : "tab");
-        else return;
+        if (event.key === "Enter") {
+          props.onDone(text, "enter");
+        } else if (event.key === "Escape") {
+          props.onDone(null, "enter");
+        } else if (event.key === "Tab" && props.tabs) {
+          props.onDone(text, event.shiftKey ? "shift-tab" : "tab");
+        } else {
+          return;
+        }
         event.preventDefault();
         event.stopPropagation();
       }}

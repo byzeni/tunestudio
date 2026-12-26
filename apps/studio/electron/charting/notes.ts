@@ -5,8 +5,10 @@
  */
 import type { NoteType } from "@tunestudio/ultrastar";
 
-import { timeAt, type WordTiming } from "./align";
-import { toBeat, type Grid } from "./grid";
+import { timeAt } from "./align";
+import type { WordTiming } from "./align";
+import { toBeat } from "./grid";
+import type { Grid } from "./grid";
 import { pyRound } from "./numpy";
 import { snap } from "./scale";
 
@@ -54,13 +56,13 @@ const length = (text: string) => [...text].length;
  * but no more than `maxTail` past its word's aligned end (a next word misaligned far away would be swallowed).
  */
 export function syllableSpans(
-  words: readonly WordTiming[],
-  syllables: readonly string[][],
+  words: ReadonlyArray<WordTiming>,
+  syllables: ReadonlyArray<Array<string>>,
   nextLineStart: number | null,
   maxTail = 1.5,
-): SyllableSpan[] {
-  const spans: SyllableSpan[] = [];
-  const wordEnds: number[] = [];
+): Array<SyllableSpan> {
+  const spans: Array<SyllableSpan> = [];
+  const wordEnds: Array<number> = [];
   words.forEach((word, w) => {
     const syls = syllables[w]!;
     const total = syls.reduce((n, s) => n + length(s), 0);
@@ -88,20 +90,22 @@ export interface GameRequest {
   from: number;
   to: number;
   /** Durations (seconds) of the regions between syllable starts, summing to the audio's length. */
-  known: number[];
+  known: Array<number>;
   /** Each syllable's end, no more than `maxSyllable` after its start. */
-  ends: number[];
+  ends: Array<number>;
 }
 
 /** The GAME request for a line, or null when its audio is too short (under 0.1 s) to get notes from. */
 export function gameRequest(
-  spans: readonly SyllableSpan[],
+  spans: ReadonlyArray<SyllableSpan>,
   samples: number,
   sr: number,
   pad = 0.2,
   maxSyllable = 3.0,
 ): GameRequest | null {
-  if (!spans.length) return null;
+  if (!spans.length) {
+    return null;
+  }
   const ends = spans.map((s) => Math.min(s.end, s.start + maxSyllable));
   const a = Math.max(0, spans[0]!.start - pad);
   const b = Math.min(samples / sr, ends.at(-1)! + pad);
@@ -111,12 +115,14 @@ export function gameRequest(
   const known = cuts.slice(1).flatMap((y, i) => (y > cuts[i]! ? [y - cuts[i]!] : []));
   const from = Math.trunc(a * sr);
   const to = Math.trunc(b * sr);
-  if (to - from < sr * 0.1) return null;
+  if (to - from < sr * 0.1) {
+    return null;
+  }
   return { a, b, from, to, known, ends };
 }
 
 export interface LineNoteOptions {
-  scale: readonly number[] | null;
+  scale: ReadonlyArray<number> | null;
   scaleSnap?: number;
   gapUnits?: number;
   maxSyllable?: number;
@@ -130,35 +136,41 @@ export interface LineNoteOptions {
  * found nothing in get a short note (the previous pitch, or the line's first sung pitch at its start).
  */
 export function notesFromGame(
-  spans: readonly SyllableSpan[],
-  raw: readonly GameNote[],
+  spans: ReadonlyArray<SyllableSpan>,
+  raw: ReadonlyArray<GameNote>,
   request: GameRequest,
   grid: Grid,
   options: LineNoteOptions,
-): { notes: Note[]; trace: TraceEntry[] } {
+): { notes: Array<Note>; trace: Array<TraceEntry> } {
   const { scale, scaleSnap = 0.35, gapUnits = 1, maxSyllable = 3.0, claimTails = false } = options;
   const { a, b, ends } = request;
-  const notes: Note[] = [];
-  const trace: TraceEntry[] = [];
-  const guessed: number[] = []; // unvoiced syllables at the start of the line: no pitch to copy from yet
+  const notes: Array<Note> = [];
+  const trace: Array<TraceEntry> = [];
+  const guessed: Array<number> = []; // unvoiced syllables at the start of the line: no pitch to copy from yet
   spans.forEach((span, si) => {
     const lo = span.start;
     let hi = ends[si]!;
-    if (claimTails) hi = Math.min(si + 1 < spans.length ? spans[si + 1]!.start : b, span.start + maxSyllable);
+    if (claimTails) {
+      hi = Math.min(si + 1 < spans.length ? spans[si + 1]!.start : b, span.start + maxSyllable);
+    }
     const mine = raw.filter((n) => {
       const middle = a + (n.start + n.end) / 2;
       return n.voiced && lo - 0.02 <= middle && middle < hi;
     });
     // Merge neighbours GAME split but that land on the same semitone.
-    const merged: [number, number, number][] = [];
+    const merged: Array<[number, number, number]> = [];
     for (const n of mine) {
       const last = merged.at(-1);
-      if (last && Math.abs(pyRound(n.midi) - pyRound(last[2])) === 0 && a + n.start - last[1] < 0.05)
+      if (last && Math.abs(pyRound(n.midi) - pyRound(last[2])) === 0 && a + n.start - last[1] < 0.05) {
         last[1] = a + n.end;
-      else merged.push([a + n.start, a + n.end, n.midi]);
+      } else {
+        merged.push([a + n.start, a + n.end, n.midi]);
+      }
     }
     if (!merged.length) {
-      if (guessed.length === notes.length) guessed.push(notes.length);
+      if (guessed.length === notes.length) {
+        guessed.push(notes.length);
+      }
       const pitch = notes.length ? notes.at(-1)!.pitch : 0;
       const start = toBeat(grid, span.start);
       const end = Math.min(hi, span.start + 0.3);
@@ -171,17 +183,27 @@ export function notesFromGame(
       let midi = part[2];
       if (k > 0) {
         const previous = merged[k - 1]![2];
-        while (midi - previous > 7) midi -= 12;
-        while (previous - midi > 7) midi += 12;
+        while (midi - previous > 7) {
+          midi -= 12;
+        }
+        while (previous - midi > 7) {
+          midi += 12;
+        }
         part[2] = midi;
       }
       let start = toBeat(grid, s);
       const last = notes.at(-1);
-      if (last && start < last.start + last.length) start = last.start + last.length;
+      if (last && start < last.start + last.length) {
+        start = last.start + last.length;
+      }
       const noteLength = Math.max(1, toBeat(grid, e) - start);
       let text = k === 0 ? span.text : "~";
-      if (k === 0 && merged.length > 1 && span.text.endsWith(" ")) text = span.text.trimEnd();
-      if (k === merged.length - 1 && k > 0 && span.text.endsWith(" ")) text = "~ ";
+      if (k === 0 && merged.length > 1 && span.text.endsWith(" ")) {
+        text = span.text.trimEnd();
+      }
+      if (k === merged.length - 1 && k > 0 && span.text.endsWith(" ")) {
+        text = "~ ";
+      }
       notes.push({ type: "normal", start, length: noteLength, pitch: snap(midi, scale, scaleSnap) - 60, text });
       trace.push({ start: s, end: e, raw: midi, syl: si, part: k, parts: merged.length });
     });

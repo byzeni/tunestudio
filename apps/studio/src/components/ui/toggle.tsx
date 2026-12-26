@@ -1,6 +1,8 @@
 import { Toggle as TogglePrimitive } from "@ui-sdk/solid/toggle";
-import { cva, type VariantProps } from "class-variance-authority";
-import { omit, type ComponentProps } from "solid-js";
+import { cva } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
+import { omit } from "solid-js";
+import type { ComponentProps } from "solid-js";
 
 import { cn, stateClass } from "~/lib/utils";
 

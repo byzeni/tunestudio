@@ -28,7 +28,7 @@ export type Flow =
   /** A song folder or `.txt` chart the user picked or dropped (main has allowed its path). */
   | { kind: "song"; path: string };
 
-const STEPS: Record<Flow["kind"], string[]> = {
+const STEPS: Record<Flow["kind"], Array<string>> = {
   youtube: YOUTUBE_STAGES,
   audio: AUDIO_STAGES,
   song: SONG_STAGES,
@@ -90,7 +90,9 @@ export function FlowDialog(props: {
       open={props.flow !== null}
       closeOnOutsidePress={false}
       onOpenChange={(open: boolean, details: { cancel: () => void }) => {
-        if (open) return;
+        if (open) {
+          return;
+        }
         if (locked()) {
           details.cancel();
           return;

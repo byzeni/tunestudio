@@ -25,7 +25,7 @@ export function writeChart(db: Queryable, chart: ProjectChart) {
   });
 }
 
-function writeSingers(db: Queryable, chartSingers: readonly ChartSingerRow[]) {
+function writeSingers(db: Queryable, chartSingers: ReadonlyArray<ChartSingerRow>) {
   return Effect.gen(function* () {
     for (const singer of chartSingers) {
       const [singerRow] = yield* db
@@ -64,8 +64,9 @@ const damaged = () => new ProjectDamaged({ message: "The project's song details 
 export function readSong(db: Queryable) {
   return Effect.gen(function* () {
     const [songRow] = yield* db.select().from(song).limit(1).pipe(Effect.orDie);
-    if (!songRow)
+    if (!songRow) {
       return yield* new ProjectDamaged({ message: "The project is missing its song details. It may be damaged." });
+    }
     const language = yield* decodeLanguages(songRow.language).pipe(Effect.mapError(damaged));
     const extraHeaders = yield* decodeExtraHeaders(songRow.extraHeaders).pipe(Effect.mapError(damaged));
     return { songRow, language, extraHeaders };
@@ -86,7 +87,7 @@ export function readChart(db: Queryable): Effect.Effect<ProjectChart, ProjectDam
     const noteRows = yield* db.select().from(notes).orderBy(asc(notes.lineId), asc(notes.position)).pipe(Effect.orDie);
 
     const linesById = new Map<number, ChartLineRow>();
-    const linesBySinger = new Map<number, ChartLineRow[]>();
+    const linesBySinger = new Map<number, Array<ChartLineRow>>();
     for (const row of lineRows) {
       const line: ChartLineRow = { switchStart: row.switchStart, switchEnd: row.switchEnd, notes: [] };
       linesById.set(row.id, line);
@@ -101,7 +102,7 @@ export function readChart(db: Queryable): Effect.Effect<ProjectChart, ProjectDam
         type: row.type,
       });
     }
-    const chartSingers: ChartSingerRow[] = singerRows.map((row) => ({
+    const chartSingers: Array<ChartSingerRow> = singerRows.map((row) => ({
       index: row.index,
       name: row.name,
       lines: linesBySinger.get(row.id) ?? [],

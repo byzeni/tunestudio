@@ -7,11 +7,12 @@ import { describe, expect, it, vi } from "vitest";
 import { testSong } from "~/lib/editor/test-chart";
 import type { EditorSong } from "~/lib/native/types";
 
-import { listFrom, SongDetailsDialog, type SongDetailsSinger, yearFrom } from "./song-details-dialog";
+import { listFrom, SongDetailsDialog, yearFrom } from "./song-details-dialog";
+import type { SongDetailsSinger } from "./song-details-dialog";
 
 const agent = createAgent();
 
-function setup(singers: SongDetailsSinger[] = [{ id: 1, index: 1, name: null }]) {
+function setup(singers: Array<SongDetailsSinger> = [{ id: 1, index: 1, name: null }]) {
   const onChange = vi.fn();
   const onSingerName = vi.fn();
   render(() => (
@@ -136,7 +137,7 @@ describe("song details", () => {
   });
 
   it("keeps the singers' fields (and their focus) when their names change", async () => {
-    const [singers, setSingers] = createSignal<SongDetailsSinger[]>([
+    const [singers, setSingers] = createSignal<Array<SongDetailsSinger>>([
       { id: 1, index: 1, name: null },
       { id: 2, index: 2, name: "Kai" },
     ]);
@@ -164,7 +165,7 @@ describe("song details", () => {
 
   it("lets an agent find every field by its name and change it, saved as typing and Enter would", async () => {
     const [song, setSong] = createSignal<EditorSong>({ ...testSong });
-    const [singers, setSingers] = createSignal<SongDetailsSinger[]>([
+    const [singers, setSingers] = createSignal<Array<SongDetailsSinger>>([
       { id: 1, index: 1, name: null },
       { id: 2, index: 2, name: "Kai" },
     ]);
@@ -188,10 +189,13 @@ describe("song details", () => {
     ));
     await screen.findByTestId("song-title");
     const components = agent.snapshot().filter((entry) => !entry.offPage);
-    for (const entry of components) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    for (const entry of components) {
+      expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    }
     const labels = components.map((entry) => entry.label);
-    for (const label of ["Title", "Artist", "Languages", "Year", "Genre", "Edition", "Creator", "Tags"])
+    for (const label of ["Title", "Artist", "Languages", "Year", "Genre", "Edition", "Creator", "Tags"]) {
       expect(labels).toContain(label);
+    }
     expect(labels).toEqual(expect.arrayContaining(["YouTube video", "YouTube audio", "Singer 1", "Singer 2"]));
 
     const result = await agent.act({

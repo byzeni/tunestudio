@@ -39,7 +39,9 @@ export function createLogger(dir: string, maxFileSize = MAX_FILE_SIZE): Logger {
       const opened = fs.createWriteStream(file, { fd });
       // Logging must never take the app down; without a file, lines still reach the console.
       opened.on("error", () => {
-        if (stream === opened) stream = null;
+        if (stream === opened) {
+          stream = null;
+        }
       });
       stream = opened;
     } catch {
@@ -53,7 +55,9 @@ export function createLogger(dir: string, maxFileSize = MAX_FILE_SIZE): Logger {
     write(level, target, message) {
       const line = `${timestamp()}[${target}][${level}] ${message}\n`;
       (level === "ERROR" ? process.stderr : process.stdout).write(line);
-      if (!stream) return;
+      if (!stream) {
+        return;
+      }
 
       const length = Buffer.byteLength(line);
       if (size + length > maxFileSize) {
@@ -65,7 +69,9 @@ export function createLogger(dir: string, maxFileSize = MAX_FILE_SIZE): Logger {
           // Rotation is best effort.
         }
         open();
-        if (!stream) return;
+        if (!stream) {
+          return;
+        }
       }
 
       stream.write(line);
@@ -74,8 +80,12 @@ export function createLogger(dir: string, maxFileSize = MAX_FILE_SIZE): Logger {
 
     flush() {
       const current = stream;
-      if (!current) return Promise.resolve();
-      return new Promise((resolve) => current.write("", () => resolve()));
+      if (!current) {
+        return Promise.resolve();
+      }
+      return new Promise((resolve) => {
+        current.write("", () => resolve());
+      });
     },
   };
 }

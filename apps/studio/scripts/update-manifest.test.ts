@@ -10,9 +10,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { verifySignature } from "../electron/updates/manifest.ts";
 
 const script = fileURLToPath(new URL("./update-manifest.ts", import.meta.url));
-let folders: string[] = [];
+let folders: Array<string> = [];
 afterEach(() => {
-  for (const folder of folders) fs.rmSync(folder, { recursive: true, force: true });
+  for (const folder of folders) {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
   folders = [];
 });
 

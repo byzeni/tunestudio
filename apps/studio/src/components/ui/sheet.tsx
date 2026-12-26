@@ -6,7 +6,8 @@ import {
   DialogDescription as SheetPrimitiveDescription,
   DialogTitle as SheetPrimitiveTitle,
 } from "@ui-sdk/solid/dialog";
-import { type ComponentProps, Show, omit } from "solid-js";
+import { Show, omit } from "solid-js";
+import type { ComponentProps } from "solid-js";
 import XIcon from "~icons/lucide/x";
 
 import { cn, stateClass } from "~/lib/utils";
@@ -82,7 +83,7 @@ export function SheetHeader(props: JSX.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       data-slot="sheet-header"
-      class={cn("flex flex-col gap-1 border-b border-sage-23-2 px-[18px] pt-4 pr-14 pb-3", props.class as string)}
+      class={cn("flex flex-col gap-1 border-b border-sage-23-2 px-[18px] pt-4 pr-14 pb-3", props.class)}
       {...rest}
     />
   );
@@ -90,9 +91,7 @@ export function SheetHeader(props: JSX.HTMLAttributes<HTMLDivElement>) {
 /** The sheet's buttons, at its bottom. */
 export function SheetFooter(props: JSX.HTMLAttributes<HTMLDivElement>) {
   const rest = omit(props, "class");
-  return (
-    <div data-slot="sheet-footer" class={cn("mt-auto flex flex-col gap-2 p-4", props.class as string)} {...rest} />
-  );
+  return <div data-slot="sheet-footer" class={cn("mt-auto flex flex-col gap-2 p-4", props.class)} {...rest} />;
 }
 /** Names the sheet. */
 export function SheetTitle(props: ComponentProps<typeof SheetPrimitiveTitle>) {

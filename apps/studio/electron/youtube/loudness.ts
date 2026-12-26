@@ -123,7 +123,9 @@ export function rewriteLoudness(
       `${options.bitrate}k`,
       output,
     ]).pipe(Effect.mapError(failed));
-    if (result.code !== 0) return yield* failed(lastLine(result.stderr));
+    if (result.code !== 0) {
+      return yield* failed(lastLine(result.stderr));
+    }
   });
 }
 
@@ -160,7 +162,9 @@ export function writeGainTags(ffmpeg: string, file: string, format: AudioFormat)
       ...(format === "m4a" ? ["-movflags", "use_metadata_tags"] : []),
       tagged,
     ]).pipe(Effect.mapError(failed));
-    if (result.code !== 0) return yield* failed(lastLine(result.stderr));
+    if (result.code !== 0) {
+      return yield* failed(lastLine(result.stderr));
+    }
     yield* fs.rename(tagged, file).pipe(Effect.mapError(() => failed("the tagged file couldn't be saved.")));
   });
 }

@@ -32,7 +32,7 @@ export interface SongDetailsSinger {
 }
 
 /** A comma-separated list as its items (trimmed, no empty ones). */
-export function listFrom(text: string): string[] {
+export function listFrom(text: string): Array<string> {
   return text
     .split(",")
     .map((item) => item.trim())
@@ -42,7 +42,9 @@ export function listFrom(text: string): string[] {
 /** A year as typed: null when empty, undefined when it isn't a year. */
 export function yearFrom(text: string): number | null | undefined {
   const trimmed = text.trim();
-  if (!trimmed) return null;
+  if (!trimmed) {
+    return null;
+  }
   return /^\d{4}$/.test(trimmed) ? Number(trimmed) : undefined;
 }
 
@@ -70,7 +72,9 @@ function TextField(props: {
         inputmode={props.inputmode}
         onCommit={(text) => props.save(text)}
         onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
+          if (event.key === "Enter") {
+            event.currentTarget.blur();
+          }
         }}
         data-testid={props.testid}
       />
@@ -84,9 +88,9 @@ export function SongDetailsDialog(props: {
   song: EditorSong;
   /** The chart's grid (shown; its gap is edited with the timing). */
   bpm: number;
-  singers: readonly SongDetailsSinger[];
+  singers: ReadonlyArray<SongDetailsSinger>;
   /** Headers the song came with that Tune Studio doesn't edit (kept for export). */
-  otherHeaders: readonly (readonly [string, string])[];
+  otherHeaders: ReadonlyArray<readonly [string, string]>;
   /** Saves a change as an edit called `label`. */
   onChange: (label: string, patch: SongFields) => void;
   onSingerName: (id: number, name: string | null) => void;
@@ -97,7 +101,7 @@ export function SongDetailsDialog(props: {
   /** Dialogs opened from this one (they dim it while open). */
   nested?: JSX.Element;
   /** The lyrics the song came with (to chart them by hand), if any. */
-  lyrics?: readonly LyricsLine[];
+  lyrics?: ReadonlyArray<LyricsLine>;
 }) {
   const change = (label: string, patch: SongFields) => props.onChange(label, patch);
   return (
@@ -116,7 +120,9 @@ export function SongDetailsDialog(props: {
               value={props.song.title}
               testid="song-title"
               save={(text) => {
-                if (text.trim()) change("Change title", { title: text.trim() });
+                if (text.trim()) {
+                  change("Change title", { title: text.trim() });
+                }
               }}
             />
             <TextField
@@ -124,7 +130,9 @@ export function SongDetailsDialog(props: {
               value={props.song.artist}
               testid="song-artist"
               save={(text) => {
-                if (text.trim()) change("Change artist", { artist: text.trim() });
+                if (text.trim()) {
+                  change("Change artist", { artist: text.trim() });
+                }
               }}
             />
             <TextField
@@ -141,7 +149,9 @@ export function SongDetailsDialog(props: {
               testid="song-year"
               save={(text) => {
                 const year = yearFrom(text);
-                if (year !== undefined) change("Change year", { year });
+                if (year !== undefined) {
+                  change("Change year", { year });
+                }
               }}
             />
             <TextField
@@ -183,7 +193,7 @@ export function SongDetailsDialog(props: {
                   if (id !== null || !text.trim()) {
                     change("Change YouTube video", {
                       youtubeId: id,
-                      ...(id && id === props.song.youtubeAudioId ? { youtubeAudioId: null } : {}),
+                      ...(id && id === props.song.youtubeAudioId ? { youtubeAudioId: null } : null),
                     });
                   }
                 }}

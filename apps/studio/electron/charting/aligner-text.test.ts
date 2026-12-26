@@ -5,7 +5,7 @@ import cases from "./fixtures/aligner-text.json";
 
 describe("aligner text", () => {
   it("gives the PoC's tokens for lines of real lyric words and random strings", () => {
-    const differ = (cases as [string, string, string[]][])
+    const differ = (cases as Array<[string, string, Array<string>]>)
       .map(([text, language, tokens]) => ({ text, language, expected: tokens, got: alignerTokens(text, language) }))
       .filter(({ expected, got }) => JSON.stringify(expected) !== JSON.stringify(got));
     expect(differ.slice(0, 10)).toEqual([]);

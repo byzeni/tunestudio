@@ -383,7 +383,7 @@ describe("PianoRoll tools", () => {
 
   it("types a syllable in place: Enter keeps it, Tab goes on, Esc drops it", () => {
     const { props } = roll({ editingLyric: 1, lyricNote: note(1, 11, "Som") });
-    const input = screen.getByTestId("lyric-input") as HTMLInputElement;
+    const input = screen.getByTestId<HTMLInputElement>("lyric-input");
     expect(input.value).toBe("Som");
     input.value = "Sonn";
     fireEvent.keyDown(input, { key: "Tab" });
@@ -459,7 +459,7 @@ describe("BreakLane", () => {
 
 describe("LyricsLane", () => {
   it("shows each line's text, cut where the singer's next line starts", () => {
-    const lines: LineSpan[] = [
+    const lines: Array<LineSpan> = [
       { id: 1, singer: 1, start: 11, duration: 1, text: "We walk on" },
       { id: 2, singer: 1, start: 13, duration: 1, text: "to the sea" },
     ];

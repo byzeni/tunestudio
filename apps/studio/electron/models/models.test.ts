@@ -10,11 +10,14 @@ import { AppLog } from "../services/app-log";
 import { tempDir, zipOf } from "../testing";
 import { DownloadFailed, Downloads } from "../tools/downloads";
 import { downloadFeature, modelFeatures, removeFeature } from "./features";
-import { type ModelName, type ModelSource, Models, modelsLayer } from "./models";
+import { Models, modelsLayer } from "./models";
+import type { ModelName, ModelSource } from "./models";
 
-let cleanups: (() => void)[] = [];
+let cleanups: Array<() => void> = [];
 afterEach(() => {
-  for (const cleanup of cleanups.toReversed()) cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    cleanup();
+  }
   cleanups = [];
 });
 
@@ -38,7 +41,7 @@ function setup(options: { served?: Buffer; sources?: Partial<Record<ModelName, M
   const { dir, cleanup } = tempDir();
   cleanups.push(cleanup);
   const folder = path.join(dir, "models");
-  const requested: string[] = [];
+  const requested: Array<string> = [];
   const downloads = Layer.succeed(Downloads, {
     json: (url) => Effect.fail(new DownloadFailed({ url, message: "No connection." })),
     text: (url) => Effect.fail(new DownloadFailed({ url, message: "No connection." })),
@@ -47,7 +50,9 @@ function setup(options: { served?: Buffer; sources?: Partial<Record<ModelName, M
       Effect.gen(function* () {
         requested.push(url);
         const served = options.served;
-        if (!served) return yield* new DownloadFailed({ url, message: "No connection." });
+        if (!served) {
+          return yield* new DownloadFailed({ url, message: "No connection." });
+        }
         fs.writeFileSync(file, served);
         yield* onBytes(served.length / 2, null);
         yield* onBytes(served.length, null);
@@ -65,7 +70,7 @@ function setup(options: { served?: Buffer; sources?: Partial<Record<ModelName, M
 describe("Models", () => {
   it.effect("downloads a model on first use, reporting progress, and keeps it", () => {
     const { folder, layer, requested } = setup({ served: BYTES });
-    const progress: [number, number][] = [];
+    const progress: Array<[number, number]> = [];
     return Effect.gen(function* () {
       const models = yield* Models;
       expect(yield* models.installed("separation")).toBe(false);
@@ -90,7 +95,7 @@ describe("Models", () => {
 
   it.effect("lists the features' models and downloads or removes them together", () => {
     const { folder, layer } = setup({ served: BYTES });
-    const progress: number[] = [];
+    const progress: Array<number> = [];
     return Effect.gen(function* () {
       const before = yield* modelFeatures;
       expect(before.find((entry) => entry.feature === "separation")).toEqual({
@@ -144,7 +149,7 @@ describe("Models", () => {
         chartBeats: source({ file: "charting/beats.onnx", url: "https://huggingface.co/a/b/resolve/c/beats.onnx" }),
       },
     });
-    const progress: [number, number][] = [];
+    const progress: Array<[number, number]> = [];
     return Effect.gen(function* () {
       const models = yield* Models;
       yield* models.ensure("chartPitch");

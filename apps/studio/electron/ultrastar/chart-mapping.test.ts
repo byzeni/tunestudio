@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { chartToProject, emptySingerWarnings, headerNumber, projectToChart } from "./chart-mapping";
 
-const chart = (lines: string[]) => parseUltraStar(`${lines.join("\n")}\nE\n`).document;
+const chart = (lines: Array<string>) => parseUltraStar(`${lines.join("\n")}\nE\n`).document;
 
 describe("chartToProject", () => {
   it("models the known headers in seconds and keeps the rest in order", () => {

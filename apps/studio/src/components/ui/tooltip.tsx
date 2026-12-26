@@ -1,9 +1,7 @@
-import {
-  Tooltip as TooltipPrimitive,
-  TooltipContent as TooltipPrimitiveContent,
-  type TooltipProps,
-} from "@ui-sdk/solid/tooltip";
-import { type ComponentProps, omit } from "solid-js";
+import { Tooltip as TooltipPrimitive, TooltipContent as TooltipPrimitiveContent } from "@ui-sdk/solid/tooltip";
+import type { TooltipProps } from "@ui-sdk/solid/tooltip";
+import { omit } from "solid-js";
+import type { ComponentProps } from "solid-js";
 
 import { cn, stateClass } from "~/lib/utils";
 

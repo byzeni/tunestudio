@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { VOCAB, type WordTiming } from "./align";
-import { alignStage, AlignFailed, type ForcedAlign, type LyricLine } from "./align-stage";
+import { VOCAB } from "./align";
+import type { WordTiming } from "./align";
+import { alignStage, AlignFailed } from "./align-stage";
+import type { ForcedAlign, LyricLine } from "./align-stage";
 import { callsOf, goldenSongs, loadGolden } from "./goldens";
 
 const untagged = <T extends object>(x: T & { $type?: string }): T => {
@@ -11,10 +13,12 @@ const untagged = <T extends object>(x: T & { $type?: string }): T => {
 
 describe("align stage", () => {
   it("falls back to aligning line by line when the whole song can't be aligned", async () => {
-    const calls: [number, number][] = [];
+    const calls: Array<[number, number]> = [];
     const forcedAlign: ForcedAlign = async (from, to, ids) => {
       calls.push([from, to]);
-      if (from === 0 && to === 500) throw new AlignFailed("too long");
+      if (from === 0 && to === 500) {
+        throw new AlignFailed("too long");
+      }
       // Every frame on the star, then the word's letters, one frame each.
       const path = [...ids].flatMap((id) => [id]);
       return {
@@ -22,7 +26,7 @@ describe("align stage", () => {
         scores: new Float32Array(to - from),
       };
     };
-    const lines: LyricLine[] = [
+    const lines: Array<LyricLine> = [
       { text: "la", start: 1, end: 2 },
       { text: "da", start: 5, end: 6 },
     ];
@@ -54,7 +58,7 @@ describe.skipIf(!goldenSongs().length)("align stage against the PoC", () => {
       const recorded = callsOf(golden, "ctc_forced_aligner.get_alignments");
       const [, rawLines, language, , track] = stage!.args as [
         string,
-        (LyricLine & { alt_starts: number[]; $type: string })[],
+        Array<LyricLine & { alt_starts: Array<number>; $type: string }>,
         string,
         string,
         { times: Float64Array; midi: Float32Array; rms: Float32Array },
@@ -64,7 +68,7 @@ describe.skipIf(!goldenSongs().length)("align stage against the PoC", () => {
       let next = 0;
       const forcedAlign: ForcedAlign = async (_from, _to, ids) => {
         const call = recorded[next++]!;
-        const tokens = call.args[1] as string[];
+        const tokens = call.args[1] as Array<string>;
         // The same targets the PoC aligned, in the same order.
         expect(ids).toEqual(
           Int32Array.from(
@@ -78,7 +82,7 @@ describe.skipIf(!goldenSongs().length)("align stage against the PoC", () => {
             ),
           ),
         );
-        const [segments, scores] = call.result as [{ label: string; start: number; end: number }[], Float32Array];
+        const [segments, scores] = call.result as [Array<{ label: string; start: number; end: number }>, Float32Array];
         return {
           path: segments.flatMap((s) => Array.from({ length: s.end - s.start + 1 }, () => VOCAB[s.label]!)),
           scores,
@@ -100,7 +104,9 @@ describe.skipIf(!goldenSongs().length)("align stage against the PoC", () => {
         songEnd: track.times.at(-1)!,
       });
       expect(next).toBe(recorded.length);
-      expect(aligned).toEqual((stage!.result as (WordTiming & { $type: string })[][]).map((ws) => ws.map(untagged)));
+      expect(aligned).toEqual(
+        (stage!.result as Array<Array<WordTiming & { $type: string }>>).map((ws) => ws.map(untagged)),
+      );
     });
   }
 });

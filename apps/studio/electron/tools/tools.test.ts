@@ -12,14 +12,17 @@ import { TestClock } from "effect/testing";
 import type { ToolProgress } from "../../src/lib/native/types";
 import { AppLog } from "../services/app-log";
 import { tempDir, zipOf } from "../testing";
-import { type DownloadLimits, DownloadFailed, Downloads, downloadsLayer } from "./downloads";
+import { DownloadFailed, Downloads, downloadsLayer } from "./downloads";
+import type { DownloadLimits } from "./downloads";
 import { runTool } from "./ffmpeg";
 import { btbnAsset, latestRelease, quickJsAsset, riedlVersion, safeVersion, ytDlpAsset } from "./sources";
 import { CHECK_INTERVAL, Tools, toolsLayer } from "./tools";
 
-let cleanups: (() => void)[] = [];
+let cleanups: Array<() => void> = [];
 afterEach(() => {
-  for (const cleanup of cleanups.toReversed()) cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    cleanup();
+  }
   cleanups = [];
 });
 
@@ -44,7 +47,7 @@ function ytDlpBuild(output: string): Uint8Array {
 function fakeInternet() {
   const files = new Map<string, Uint8Array>();
   const json = new Map<string, unknown>();
-  const state = { offline: false, requests: [] as string[] };
+  const state = { offline: false, requests: [] as Array<string> };
   const fail = (url: string) => new DownloadFailed({ url, message: "No connection." });
   const layer = Layer.succeed(Downloads, {
     json: (url) =>
@@ -58,7 +61,9 @@ function fakeInternet() {
       Effect.suspend(() => {
         state.requests.push(url);
         const bytes = files.get(url);
-        if (state.offline || !bytes) return Effect.fail(fail(url));
+        if (state.offline || !bytes) {
+          return Effect.fail(fail(url));
+        }
         fs.writeFileSync(file, bytes);
         return Effect.as(onBytes(bytes.byteLength, bytes.byteLength), {
           sha256: sha256(bytes),
@@ -92,7 +97,7 @@ function setup(platform: { os: NodeJS.Platform; arch: string } = macOS) {
   const { dir, cleanup } = tempDir();
   cleanups.push(cleanup);
   const internet = fakeInternet();
-  const lines: string[] = [];
+  const lines: Array<string> = [];
   const log = Layer.succeed(AppLog, {
     write: (level, _target, message) => Effect.sync(() => void lines.push(`${level} ${message}`)),
   });
@@ -107,7 +112,7 @@ describe("release files per platform", () => {
     for (const version of ["2026.09.30", "0.17.0", "8.1", "1789931890_9.0.2", "v1.2-rc1+b"]) {
       expect(safeVersion(version)).toBe(true);
     }
-    for (const version of ["", "..", "../x", "a/b", "a\\b", ".hidden", "1..2", "x".repeat(101)]) {
+    for (const version of ["", "..", "../x", "a/b", String.raw`a\b`, ".hidden", "1..2", "x".repeat(101)]) {
       expect(safeVersion(version)).toBe(false);
     }
   });
@@ -172,7 +177,7 @@ describe("Tools", () => {
     internet.release("yt-dlp/yt-dlp", "2026.08.19", { "yt-dlp_macos.zip": ytDlpBuild("yt-dlp 2026.08.19") });
     internet.release("quickjs-ng/quickjs", "v0.17.0", { "qjs-darwin-arm64": script("qjs 0.17.0") });
     return Effect.gen(function* () {
-      const progress: ToolProgress[] = [];
+      const progress: Array<ToolProgress> = [];
       const tools = yield* Tools;
       const installed = yield* tools.ensure(["yt-dlp", "quickjs"], {
         onProgress: (step) => Effect.sync(() => void progress.push(step)),
@@ -379,14 +384,22 @@ describe("downloads", () => {
    */
   function server(bytes: Uint8Array) {
     const instance = http.createServer((request, response) => {
-      if (request.url === "/hop") return response.writeHead(302, { location: "/file" }).end();
+      if (request.url === "/hop") {
+        return response.writeHead(302, { location: "/file" }).end();
+      }
       if (request.url === "/localhost") {
         const port = (instance.address() as { port: number }).port;
         return response.writeHead(302, { location: `http://localhost:${port}/file` }).end();
       }
-      if (request.url === "/stream") return response.writeHead(200).end(bytes);
-      if (request.url === "/away") return response.writeHead(302, { location: "https://example.com/x" }).end();
-      if (request.url === "/file") return response.writeHead(200, { "content-length": bytes.byteLength }).end(bytes);
+      if (request.url === "/stream") {
+        return response.writeHead(200).end(bytes);
+      }
+      if (request.url === "/away") {
+        return response.writeHead(302, { location: "https://example.com/x" }).end();
+      }
+      if (request.url === "/file") {
+        return response.writeHead(200, { "content-length": bytes.byteLength }).end(bytes);
+      }
       response.writeHead(404).end();
     });
     return new Promise<string>((resolve) =>
@@ -402,7 +415,7 @@ describe("downloads", () => {
     const base = await server(bytes);
     const { dir, cleanup } = tempDir();
     cleanups.push(cleanup);
-    const seen: number[] = [];
+    const seen: Array<number> = [];
     const result = await Effect.runPromise(
       Downloads.use((downloads) =>
         downloads.file(`${base}/hop`, path.join(dir, "file"), (received) =>
@@ -420,7 +433,7 @@ describe("downloads", () => {
     const base = await server(bytes);
     const { dir, cleanup } = tempDir();
     cleanups.push(cleanup);
-    const seen: number[] = [];
+    const seen: Array<number> = [];
     const started = Date.now();
     await Effect.runPromise(
       Downloads.use((downloads) =>
@@ -491,7 +504,7 @@ describe("downloads", () => {
    * ones honour a range (`ranges: false` ignores it and sends the whole file); `/busy` answers 503 once.
    */
   function flakyServer(bytes: Uint8Array, options: { ranges: boolean }) {
-    const seen: (string | undefined)[] = [];
+    const seen: Array<string | undefined> = [];
     let busy = true;
     const instance = http.createServer((request, response) => {
       seen.push(request.headers.range);

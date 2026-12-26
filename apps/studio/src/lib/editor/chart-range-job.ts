@@ -8,7 +8,8 @@ import type { Progress, RangeChart } from "~/lib/native/types";
 
 import { replaceRange, validRangeChart } from "./chart-range";
 import type { ChartDocument } from "./document";
-import { notesOnly, type Selection } from "./selection";
+import { notesOnly } from "./selection";
+import type { Selection } from "./selection";
 
 /**
  * Charting a range from typed lyrics, one run at a time: its result replaces the range only if nothing changed while
@@ -34,7 +35,9 @@ export function createChartRangeJob(options: {
     setProgress(undefined);
   };
   const run = async (input: ChartRangeInput) => {
-    if (controller) return;
+    if (controller) {
+      return;
+    }
     const problem = rangeProblem(input, input.lines);
     if (problem) {
       setError(problem);
@@ -56,16 +59,27 @@ export function createChartRangeJob(options: {
     setProgress(null);
     try {
       await doc.saved();
-      if (!current()) return;
-      if (!unchanged()) throw new ChartFailed({ message: "The song changed. Chart the range again." });
+      if (!current()) {
+        return;
+      }
+      if (!unchanged()) {
+        throw new ChartFailed({ message: "The song changed. Chart the range again." });
+      }
       const result = await options.request(input, mine.signal, (next) => {
-        if (current()) setProgress(next);
+        if (current()) {
+          setProgress(next);
+        }
       });
-      if (!current() || !result) return;
-      if (!unchanged()) throw new ChartFailed({ message: "The song changed. Chart the range again." });
-      if (result.lines.length !== input.lines.length || !validRangeChart(doc.chart(), input, result))
+      if (!current() || !result) {
+        return;
+      }
+      if (!unchanged()) {
+        throw new ChartFailed({ message: "The song changed. Chart the range again." });
+      }
+      if (result.lines.length !== input.lines.length || !validRangeChart(doc.chart(), input, result)) {
         throw new ChartFailed({ message: "The lyrics don't fit in this range. Choose more time or fewer words." });
-      let ids: number[] = [];
+      }
+      let ids: Array<number> = [];
       const applied = doc.edit(
         "Chart from lyrics",
         (tx) => {
@@ -73,10 +87,14 @@ export function createChartRangeJob(options: {
         },
         { selectionAfter: () => notesOnly(ids) },
       );
-      if (!applied) throw new ChartFailed({ message: "The range couldn't be replaced. Select it again." });
+      if (!applied) {
+        throw new ChartFailed({ message: "The range couldn't be replaced. Select it again." });
+      }
       options.onDone();
-    } catch (cause) {
-      if (current() && !isAbort(cause)) setError(errorMessage(cause));
+    } catch (error_) {
+      if (current() && !isAbort(error_)) {
+        setError(errorMessage(error_));
+      }
     } finally {
       if (controller === mine) {
         controller = undefined;

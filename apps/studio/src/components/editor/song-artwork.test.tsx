@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { CoverCandidate } from "~/lib/native/types";
 
-import { type ArtworkActions, CoverDialog } from "./song-artwork";
+import { CoverDialog } from "./song-artwork";
+import type { ArtworkActions } from "./song-artwork";
 
 const found: CoverCandidate = {
   url: "https://is1-ssl.mzstatic.com/cover.jpg",
@@ -70,7 +71,9 @@ describe("cover dialog", () => {
     const { actions, isOpen } = setup();
     await screen.findByRole("radio", { name: /Test Artist/ });
     const components = agent.snapshot().filter((entry) => !entry.offPage);
-    for (const entry of components) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    for (const entry of components) {
+      expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    }
     const labels = components.map((entry) => entry.label);
     for (const label of ["Change the cover", "Song cover", "Choose an image", "Close the cover dialog"]) {
       expect(labels, `${label} is missing from the snapshot`).toContain(label);

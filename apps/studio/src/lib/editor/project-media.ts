@@ -60,7 +60,9 @@ export function createProjectMedia(options: {
     },
     separating,
     separate: () => {
-      if (separating() !== undefined) return;
+      if (separating() !== undefined) {
+        return;
+      }
       const controller = new AbortController();
       separation = controller;
       setSeparating(null);
@@ -72,13 +74,17 @@ export function createProjectMedia(options: {
         (late) => setChanged(late.media),
       )
         .then((updated) => {
-          if (!updated) return;
+          if (!updated) {
+            return;
+          }
           setChanged(updated.media);
           toast.success("Separated the voice from the song");
         })
         .catch((error: unknown) => toastError("Couldn't separate the voice", error))
         .finally(() => {
-          if (separation === controller) setSeparating(undefined);
+          if (separation === controller) {
+            setSeparating(undefined);
+          }
         });
     },
     stopSeparating,

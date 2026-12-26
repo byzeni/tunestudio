@@ -6,7 +6,8 @@ import type { EditorChart } from "~/lib/native/types";
 import { createBreakEditing } from "./break-editing";
 import { lineBreaks } from "./chart";
 import { createChartDocument } from "./document";
-import { breaksOnly, NOTHING, notesOnly, type Selection } from "./selection";
+import { breaksOnly, NOTHING, notesOnly } from "./selection";
+import type { Selection } from "./selection";
 import { testNote as note, testSong } from "./test-chart";
 
 /** Grid: 0.05 s steps from 1 s. Line 10's break is stored at 2.5 s. */
@@ -51,9 +52,11 @@ function setup(playhead = 0, busy = false) {
     });
     const marker = () => lineBreaks(doc.chart()).find((item) => item.lineId === 10)!;
     /** Presses the break after line 10 and drags it `dx` px (100 px a second). */
-    const drag = (moves: number[], release = true) => {
+    const drag = (moves: Array<number>, release = true) => {
       editing.follow(marker(), { clientX: 0 }, 100);
-      for (const clientX of moves) pointer.dispatchEvent(Object.assign(new Event("pointermove"), { clientX }));
+      for (const clientX of moves) {
+        pointer.dispatchEvent(Object.assign(new Event("pointermove"), { clientX }));
+      }
       flush();
       if (release) {
         pointer.dispatchEvent(new Event("pointerup"));

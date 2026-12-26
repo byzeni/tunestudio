@@ -9,15 +9,8 @@
  * (`errorMessage` in `errors.ts` tells them apart).
  */
 import { Context, Effect, Layer, ManagedRuntime, Schema, Stream } from "effect";
-import {
-  type Rpc,
-  RpcClient,
-  RpcClientError,
-  type RpcGroup,
-  type RpcMessage,
-  RpcSchema,
-  type RpcSerialization,
-} from "effect/rpc";
+import { RpcClient, RpcClientError, RpcSchema } from "effect/rpc";
+import type { Rpc, RpcGroup, RpcMessage } from "effect/rpc";
 
 import { RPC_CONNECT_CHANNEL } from "./channel";
 import { NativeRpcs } from "./contract";
@@ -50,13 +43,21 @@ const portProtocol = (connect: () => ClientPort) =>
         port.addEventListener("message", (event) => {
           const message = event.data as RpcMessage.FromServerEncoded;
           if (message._tag === "Defect") {
-            for (const clientId of clientIds) deliver(clientId, message);
+            for (const clientId of clientIds) {
+              deliver(clientId, message);
+            }
             return;
           }
-          if (message._tag !== "Chunk" && message._tag !== "Exit") return;
+          if (message._tag !== "Chunk" && message._tag !== "Exit") {
+            return;
+          }
           const clientId = owners.get(message.requestId);
-          if (clientId === undefined) return;
-          if (message._tag === "Exit") owners.delete(message.requestId);
+          if (clientId === undefined) {
+            return;
+          }
+          if (message._tag === "Exit") {
+            owners.delete(message.requestId);
+          }
           deliver(clientId, message);
         });
         // Electron fires `close` on a renderer port when main's end goes away.
@@ -64,15 +65,21 @@ const portProtocol = (connect: () => ClientPort) =>
           const error = clientDefect("The connection to the app closed.", null);
           closed = error;
           owners.clear();
-          for (const clientId of clientIds) deliver(clientId, { _tag: "ClientProtocolError", error });
+          for (const clientId of clientIds) {
+            deliver(clientId, { _tag: "ClientProtocolError", error });
+          }
         });
         port.start();
         yield* Effect.addFinalizer(() => Effect.sync(() => port.close()));
 
         return {
           send: (clientId, message) => {
-            if (closed) return Effect.fail(closed);
-            if (message._tag === "Request") owners.set(message.id, clientId);
+            if (closed) {
+              return Effect.fail(closed);
+            }
+            if (message._tag === "Request") {
+              owners.set(message.id, clientId);
+            }
             return Effect.try({
               try: () => port.postMessage(message),
               catch: (cause) => clientDefect("Couldn't send to the app.", cause),
@@ -80,7 +87,7 @@ const portProtocol = (connect: () => ClientPort) =>
           },
           supportsAck: true,
           supportsTransferables: false,
-          codecFor: Schema.toCodecJson as RpcSerialization.CodecFor,
+          codecFor: Schema.toCodecJson,
         };
       }),
     ),
@@ -163,11 +170,17 @@ export function makeNative(connect: () => ClientPort): NativeClient & { dispose:
     const finish = () => signal?.removeEventListener("abort", stop);
     return {
       next: async () => {
-        if (signal?.aborted) throw signal.reason;
+        if (signal?.aborted) {
+          throw signal.reason;
+        }
         try {
           const next = await events.next();
-          if (next.done) throw signal?.aborted ? signal.reason : new Error("The call ended without a result.");
-          if (next.value._tag === "Progress") return { done: false, value: next.value.progress };
+          if (next.done) {
+            throw signal?.aborted ? signal.reason : new Error("The call ended without a result.");
+          }
+          if (next.value._tag === "Progress") {
+            return { done: false, value: next.value.progress };
+          }
           // Main has sent the result: cancelling now would make it think the result was lost.
           finish();
           await events.next();

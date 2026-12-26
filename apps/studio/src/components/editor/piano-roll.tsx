@@ -3,21 +3,11 @@ import { createSignal, For, Show } from "solid-js";
 import type { AutoScroll } from "~/lib/editor/autoscroll";
 import type { DrawnNote, LineBreak } from "~/lib/editor/chart";
 import { followDrag } from "~/lib/editor/drag";
-import { type DragPreview, type NotePart, previewed, type RollScale } from "~/lib/editor/note-editing";
+import { previewed } from "~/lib/editor/note-editing";
+import type { DragPreview, NotePart, RollScale } from "~/lib/editor/note-editing";
 import type { Tool } from "~/lib/editor/tools";
-import {
-  type Grid,
-  gridLevel,
-  gridLines,
-  type PitchRange,
-  pitchName,
-  pitchToY,
-  rowCount,
-  timeToX,
-  type TimeView,
-  xToTime,
-  yToPitch,
-} from "~/lib/editor/view";
+import { gridLevel, gridLines, pitchName, pitchToY, rowCount, timeToX, xToTime, yToPitch } from "~/lib/editor/view";
+import type { Grid, PitchRange, TimeView } from "~/lib/editor/view";
 import type { NoteType, SungPitch } from "~/lib/native/types";
 
 import { InlineField } from "./inline-field";
@@ -102,8 +92,8 @@ export interface SelectionBox {
  * double-click on empty space adds a note, on a note types its syllable (`editingLyric`).
  */
 export function PianoRoll(props: {
-  notes: DrawnNote[];
-  breaks: LineBreak[];
+  notes: Array<DrawnNote>;
+  breaks: Array<LineBreak>;
   /** In a duet, the singer edits go to: the other one's notes and breaks are dimmed, and below where they overlap. */
   activeSinger?: number;
   /** What is sung, drawn behind the notes (null: not shown). */
@@ -181,7 +171,9 @@ export function PianoRoll(props: {
     const drag = props.drag;
     const anchor = drag && "note" in drag.anchor ? drag.anchor.note : null;
     const pressed = props.notes.find((note) => note.id === anchor);
-    if (!drag || !pressed) return null;
+    if (!drag || !pressed) {
+      return null;
+    }
     const shown = previewed(pressed, drag);
     return {
       text: drag.label,
@@ -193,7 +185,9 @@ export function PianoRoll(props: {
   const cutLine = () => {
     const cut = props.cut;
     const note = cut && props.notes.find((item) => item.id === cut.noteId);
-    if (!cut || !note || props.tool !== "split") return null;
+    if (!cut || !note || props.tool !== "split") {
+      return null;
+    }
     return {
       x: timeToX(props.view, cut.time),
       y: pitchToY(props.range, rowHeight(), note.pitch) - 2,
@@ -207,7 +201,9 @@ export function PianoRoll(props: {
    */
   const lyricField = () => {
     const note = props.lyricNote;
-    if (!note || note.id !== props.editingLyric) return null;
+    if (!note || note.id !== props.editingLyric) {
+      return null;
+    }
     const width = Math.max(80, note.duration * props.view.pxPerSecond);
     return {
       lyric: note.lyric,
@@ -236,7 +232,9 @@ export function PianoRoll(props: {
     area.setPointerCapture(event.pointerId);
     /** Esc drops the box (and goes no further: it isn't a deselect or a tool change). */
     const escape = (key: KeyboardEvent) => {
-      if (key.key !== "Escape" || !dragging) return;
+      if (key.key !== "Escape" || !dragging) {
+        return;
+      }
       key.preventDefault();
       key.stopImmediatePropagation();
       stop();
@@ -291,13 +289,17 @@ export function PianoRoll(props: {
       onMove: ({ event: pointer }) => props.onPlayheadDrag?.(timeAt(pointer)),
       onStop: () => props.onPlayheadDragEnd?.(),
       onUp: (dragged, pointer) => {
-        if (!dragged) props.onEmptyClick(timeAt(pointer));
+        if (!dragged) {
+          props.onEmptyClick(timeAt(pointer));
+        }
       },
     });
   };
   const rows = () => {
-    const pitches: number[] = [];
-    for (let pitch = props.range.high; pitch >= props.range.low; pitch--) pitches.push(pitch);
+    const pitches: Array<number> = [];
+    for (let pitch = props.range.high; pitch >= props.range.low; pitch--) {
+      pitches.push(pitch);
+    }
     return pitches;
   };
   return (
@@ -325,12 +327,19 @@ export function PianoRoll(props: {
         data-tool={props.tool}
         ref={(element) => (area = element)}
         onPointerDown={(event) => {
-          if (event.button !== 0 || event.target !== event.currentTarget) return;
-          if (props.tool === "draw") props.onDrawDown(pointAt(event), event, scale());
-          else startBox(event);
+          if (event.button !== 0 || event.target !== event.currentTarget) {
+            return;
+          }
+          if (props.tool === "draw") {
+            props.onDrawDown(pointAt(event), event, scale());
+          } else {
+            startBox(event);
+          }
         }}
         onDblClick={(event) => {
-          if (event.target === event.currentTarget) props.onEmptyDoubleClick(pointAt(event));
+          if (event.target === event.currentTarget) {
+            props.onEmptyDoubleClick(pointAt(event));
+          }
         }}
       >
         <For each={rows()}>
@@ -380,14 +389,14 @@ export function PianoRoll(props: {
             />
           )}
         </Show>
-        <Show when={props.played?.start != null && timeToX(props.view, props.played.start) > 0}>
+        <Show when={timeToX(props.view, props.played?.start ?? Number.NEGATIVE_INFINITY) > 0}>
           <div
             class="pointer-events-none absolute inset-y-0 left-0 z-[5] bg-background/45"
             style={{ width: `${timeToX(props.view, props.played!.start!)}px` }}
             data-testid="not-played-before"
           />
         </Show>
-        <Show when={props.played?.end != null && timeToX(props.view, props.played.end) < props.width}>
+        <Show when={timeToX(props.view, props.played?.end ?? Number.POSITIVE_INFINITY) < props.width}>
           <div
             class="pointer-events-none absolute inset-y-0 right-0 z-[5] bg-background/45"
             style={{ left: `${Math.max(0, timeToX(props.view, props.played!.end!))}px` }}
@@ -409,7 +418,9 @@ export function PianoRoll(props: {
               class="pointer-events-auto absolute inset-y-0 w-1 -translate-x-1/2 cursor-ew-resize"
               style={{ left: `${timeToX(props.view, props.playhead!) + 0.5}px` }}
               onPointerDown={(event) => {
-                if (event.button !== 0) return;
+                if (event.button !== 0) {
+                  return;
+                }
                 event.stopPropagation();
                 startPlayheadDrag(event);
               }}
@@ -444,7 +455,9 @@ export function PianoRoll(props: {
                     class="pointer-events-auto absolute inset-y-0 z-[1] w-1 -translate-x-1/2 cursor-ew-resize data-inactive:z-0"
                     style={{ left: `${breakX(props.view, item.time) + 0.5}px` }}
                     onPointerDown={(event) => {
-                      if (event.button !== 0) return;
+                      if (event.button !== 0) {
+                        return;
+                      }
                       event.stopPropagation();
                       props.onBreakDown?.(item, event);
                     }}
@@ -465,10 +478,15 @@ export function PianoRoll(props: {
               const shown = () => previewed(note(), props.drag ?? null);
               const widthPx = () => shown().duration * props.view.pxPerSecond;
               const press = (event: PointerEvent, part: NotePart) => {
-                if (event.button !== 0) return;
+                if (event.button !== 0) {
+                  return;
+                }
                 event.stopPropagation();
-                if (props.tool === "split") props.onSplit(note(), pointAt(event).time, event.shiftKey);
-                else props.onNoteDown(note(), event, part, scale());
+                if (props.tool === "split") {
+                  props.onSplit(note(), pointAt(event).time, event.shiftKey);
+                } else {
+                  props.onNoteDown(note(), event, part, scale());
+                }
               };
               return (
                 <div
@@ -482,7 +500,9 @@ export function PianoRoll(props: {
                   title={noteTitle(note(), props.overlapping.has(note().id))}
                   onPointerDown={(event) => press(event, "body")}
                   onPointerMove={(event) => {
-                    if (props.tool === "split") props.onHover(note(), pointAt(event).time);
+                    if (props.tool === "split") {
+                      props.onHover(note(), pointAt(event).time);
+                    }
                   }}
                   onPointerLeave={() => props.onHover(null, 0)}
                   onDblClick={(event) => {
@@ -560,9 +580,14 @@ export function PianoRoll(props: {
               tabs
               onDone={(text, exit) => {
                 // Leaving it after Enter or Tab closed it changes nothing.
-                if (exit === "blur" && (props.editingLyric === null || props.editingLyric === undefined)) return;
-                if (exit === "tab" || exit === "shift-tab") props.onLyricDone(text, exit === "tab" ? 1 : -1);
-                else props.onLyricDone(text);
+                if (exit === "blur" && (props.editingLyric === null || props.editingLyric === undefined)) {
+                  return;
+                }
+                if (exit === "tab" || exit === "shift-tab") {
+                  props.onLyricDone(text, exit === "tab" ? 1 : -1);
+                } else {
+                  props.onLyricDone(text);
+                }
               }}
               testid="lyric-input"
             />

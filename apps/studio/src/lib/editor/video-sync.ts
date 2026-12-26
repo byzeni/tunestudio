@@ -32,20 +32,34 @@ export function syncVideo(
   const target = state.time + state.offset;
   const end = Number.isFinite(video.duration) ? video.duration : Infinity;
   if (target < 0 || target >= end) {
-    if (!video.paused) video.pause();
+    if (!video.paused) {
+      video.pause();
+    }
     return false;
   }
   const behind = target - video.currentTime;
   if (!state.playing) {
-    if (!video.paused) video.pause();
-    if (!video.seeking && Math.abs(behind) > 0.01) video.currentTime = target;
+    if (!video.paused) {
+      video.pause();
+    }
+    if (!video.seeking && Math.abs(behind) > 0.01) {
+      video.currentTime = target;
+    }
     return true;
   }
-  if (video.seeking) return true;
-  if (Math.abs(behind) > JUMP) video.currentTime = target;
+  if (video.seeking) {
+    return true;
+  }
+  if (Math.abs(behind) > JUMP) {
+    video.currentTime = target;
+  }
   const nudge = Math.abs(behind) > IN_STEP && Math.abs(behind) <= JUMP ? Math.sign(behind) * CATCH_UP : 0;
   const rate = state.speed * (1 + nudge);
-  if (video.playbackRate !== rate) video.playbackRate = rate;
-  if (video.paused) void Promise.resolve(video.play()).catch(() => {});
+  if (video.playbackRate !== rate) {
+    video.playbackRate = rate;
+  }
+  if (video.paused) {
+    void Promise.resolve(video.play()).catch(() => {});
+  }
   return true;
 }

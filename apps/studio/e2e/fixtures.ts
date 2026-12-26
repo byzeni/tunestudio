@@ -6,12 +6,14 @@ import { deflateSync } from "node:zlib";
 import type { ElectronApplication } from "@playwright/test";
 
 function crc32(bytes: Buffer): number {
-  let crc = 0xffffffff;
+  let crc = 0xff_ff_ff_ff;
   for (const byte of bytes) {
     crc ^= byte;
-    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+    for (let bit = 0; bit < 8; bit++) {
+      crc = (crc >>> 1) ^ (crc & 1 ? 0xed_b8_83_20 : 0);
+    }
   }
-  return (crc ^ 0xffffffff) >>> 0;
+  return (crc ^ 0xff_ff_ff_ff) >>> 0;
 }
 
 function pngChunk(type: string, data: Buffer): Buffer {
@@ -46,7 +48,7 @@ function noise(size: number, seed: number): Buffer {
   const bytes = Buffer.alloc(size);
   let state = seed;
   for (let index = 0; index < size; index++) {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
     bytes[index] = state >>> 24;
   }
   return bytes;
@@ -118,8 +120,9 @@ function silentWav(seconds: number): Buffer {
 
 /** Gives the fixture song audio that plays (silence), for tests that need playback to run; before importing it. */
 export function makePlayable(song: SongFixture) {
-  for (const name of ["song.mp3", "song [VOC].mp3", "song [INSTR].mp3"])
+  for (const name of ["song.mp3", "song [VOC].mp3", "song [INSTR].mp3"]) {
     fs.writeFileSync(path.join(song.folder, name), silentWav(6));
+  }
 }
 
 /**
@@ -158,19 +161,19 @@ const PAGE_CLIPBOARD = `(() => {
 export async function stubDesktop(app: ElectronApplication) {
   await app.evaluate(async ({ app: electronApp, clipboard, dialog, shell, webContents }, pageClipboard) => {
     const state = Object.assign(globalThis, {
-      answers: [] as (string | null)[],
-      revealed: [] as string[],
+      answers: [] as Array<string | null>,
+      revealed: [] as Array<string>,
       clipboardText: "",
     });
     const next = () => state.answers.shift() ?? null;
-    dialog.showOpenDialog = (async () => {
+    dialog.showOpenDialog = async () => {
       const answer = next();
       return { canceled: answer === null, filePaths: answer === null ? [] : [answer] };
-    }) as typeof dialog.showOpenDialog;
-    dialog.showSaveDialog = (async () => {
+    };
+    dialog.showSaveDialog = async () => {
       const answer = next();
       return { canceled: answer === null, filePath: answer ?? "" };
-    }) as typeof dialog.showSaveDialog;
+    };
     shell.showItemInFolder = (target: string) => void state.revealed.push(target);
     clipboard.readText = async () => state.clipboardText;
     clipboard.writeText = async (text: string) => {
@@ -190,14 +193,14 @@ export function clipboardText(app: ElectronApplication): Promise<string> {
 }
 
 /** Queues the paths the next dialogs return (`null` cancels). */
-export async function answerDialogs(app: ElectronApplication, ...answers: (string | null)[]) {
+export async function answerDialogs(app: ElectronApplication, ...answers: Array<string | null>) {
   await app.evaluate((_electron, values) => {
-    (globalThis as typeof globalThis & { answers: (string | null)[] }).answers.push(...values);
+    (globalThis as typeof globalThis & { answers: Array<string | null> }).answers.push(...values);
   }, answers);
 }
 
-export function revealedPaths(app: ElectronApplication): Promise<string[]> {
-  return app.evaluate(() => (globalThis as typeof globalThis & { revealed: string[] }).revealed);
+export function revealedPaths(app: ElectronApplication): Promise<Array<string>> {
+  return app.evaluate(() => (globalThis as typeof globalThis & { revealed: Array<string> }).revealed);
 }
 
 /**

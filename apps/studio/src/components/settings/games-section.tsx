@@ -11,7 +11,8 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { toastError } from "~/components/ui/toast";
-import { GAME_NAMES, type Game } from "~/lib/games";
+import { GAME_NAMES } from "~/lib/games";
+import type { Game } from "~/lib/games";
 import { native } from "~/lib/native/client";
 import type { GamesStatus, GameStatus } from "~/lib/native/types";
 
@@ -46,8 +47,9 @@ export function GamesSection() {
   const choose = (game: Game) => void run("Couldn't use this app", () => native.games.choose({ game }));
 
   onSettled(() => {
-    if (router.state.location.hash === "games")
+    if (router.state.location.hash === "games") {
       document.getElementById("games-title")?.scrollIntoView({ block: "start" });
+    }
   });
 
   /** The games with an app: found, chosen, or chosen and not startable anymore (so it can be fixed or cleared). */
@@ -93,7 +95,7 @@ export function GamesSection() {
 }
 
 /** "Add a game…": a menu of the games not there, each asking main for its app. */
-function AddGame(props: { games: readonly Game[]; disabled: boolean; onChoose: (game: Game) => void }) {
+function AddGame(props: { games: ReadonlyArray<Game>; disabled: boolean; onChoose: (game: Game) => void }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -129,8 +131,12 @@ function GameRow(props: { status: GameStatus; disabled: boolean; onChoose: () =>
   /** Where the game is, or why it can't be started. */
   const where = () => {
     const status = props.status;
-    if (status.chosen && status.found === status.chosen) return status.chosen;
-    if (status.chosen) return `Can't be started from ${status.chosen}`;
+    if (status.chosen && status.found === status.chosen) {
+      return status.chosen;
+    }
+    if (status.chosen) {
+      return `Can't be started from ${status.chosen}`;
+    }
     return `Found at ${status.found}`;
   };
   return (

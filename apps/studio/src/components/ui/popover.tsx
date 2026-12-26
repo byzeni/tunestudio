@@ -4,7 +4,8 @@ import {
   PopoverDescription as PopoverPrimitiveDescription,
   PopoverTitle as PopoverPrimitiveTitle,
 } from "@ui-sdk/solid/popover";
-import { type ComponentProps, omit } from "solid-js";
+import { omit } from "solid-js";
+import type { ComponentProps } from "solid-js";
 
 import { cn, stateClass } from "~/lib/utils";
 
@@ -37,9 +38,7 @@ export function PopoverContent(props: PopoverContentProps) {
 /** Groups the popover's title and description. */
 export function PopoverHeader(props: JSX.HTMLAttributes<HTMLDivElement>) {
   const rest = omit(props, "class");
-  return (
-    <div data-slot="popover-header" class={cn("flex flex-col gap-0.5 text-[11px]", props.class as string)} {...rest} />
-  );
+  return <div data-slot="popover-header" class={cn("flex flex-col gap-0.5 text-[11px]", props.class)} {...rest} />;
 }
 /** Names the popover. */
 export function PopoverTitle(props: ComponentProps<typeof PopoverPrimitiveTitle>) {

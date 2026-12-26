@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { callsOf, goldenSongs, loadGolden } from "./goldens";
 import type { Note, TraceEntry } from "./notes";
-import { applyEnds, applyPitchShifts, endFeatures, noteFeatures, type PitchTrack } from "./refiners";
+import { applyEnds, applyPitchShifts, endFeatures, noteFeatures } from "./refiners";
+import type { PitchTrack } from "./refiners";
 
 const untagged = <T extends object>(x: T & { $type?: string }): T => {
   const { $type: _, ...rest } = x;
@@ -46,11 +47,11 @@ describe.skipIf(!goldenSongs().length)("refiners against the PoC", () => {
       expect(calls.length).toBeGreaterThan(10);
       for (const call of calls) {
         const [notes, trace, track, tuning, scale] = call.args as [
-          (Note & { $type: string })[],
-          TraceEntry[],
+          Array<Note & { $type: string }>,
+          Array<TraceEntry>,
           PitchTrack,
           number,
-          number[] | null,
+          Array<number> | null,
         ];
         expect(noteFeatures(notes.map(untagged), trace, track, tuning, scale)).toEqual(call.result);
       }

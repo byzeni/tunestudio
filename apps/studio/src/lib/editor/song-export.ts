@@ -10,7 +10,8 @@ import { toast, toastError } from "~/components/ui/toast";
 import { revealLabel } from "~/lib/desktop";
 import { GameNotFound } from "~/lib/errors";
 import { songFileName } from "~/lib/file-names";
-import { defaultGame, GAME_NAMES, type Game, isAvailable } from "~/lib/games";
+import { defaultGame, GAME_NAMES, isAvailable } from "~/lib/games";
+import type { Game } from "~/lib/games";
 import { native } from "~/lib/native/client";
 import { errorMessage } from "~/lib/native/errors";
 import type { EditorSong, GamesStatus } from "~/lib/native/types";
@@ -64,7 +65,7 @@ export function createSongExport(options: {
     exporting,
     replacing,
     /** The games a song can be tried in, in `GAMES` order. */
-    available: (): Game[] =>
+    available: (): Array<Game> =>
       games()
         ?.games.filter(isAvailable)
         .map((entry) => entry.game) ?? [],
@@ -81,7 +82,9 @@ export function createSongExport(options: {
      * one tried last, else the first available.
      */
     async tryInGame(game?: Game) {
-      if (exporting()) return;
+      if (exporting()) {
+        return;
+      }
       setExporting(true);
       const title = game ? `Couldn't open ${GAME_NAMES[game]}` : "Couldn't open a game";
       try {
@@ -111,7 +114,9 @@ export function createSongExport(options: {
     async forGames() {
       try {
         const folder = await native.dialogs.chooseExportFolder();
-        if (folder) await exportTo(folder, false);
+        if (folder) {
+          await exportTo(folder, false);
+        }
       } catch (error) {
         toastError("Couldn't export the song", error);
       }
@@ -130,7 +135,9 @@ export function createSongExport(options: {
       try {
         const song = options.song();
         const path = await native.dialogs.chooseUsdbFile({ name: songFileName(song.artist, song.title) });
-        if (!path) return;
+        if (!path) {
+          return;
+        }
         await options.saved();
         const { warnings } = await native.project.exportUsdb({ id: options.project(), path });
         toast.success("Exported for USDB", {

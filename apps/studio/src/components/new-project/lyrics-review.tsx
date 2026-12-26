@@ -70,18 +70,24 @@ export function languageMismatch(
   listening: Listening,
   text: string,
 ): { text: string; listenAgain: boolean } | null {
-  if (!language) return null;
+  if (!language) {
+    return null;
+  }
   const sung = languageName(language);
   if (source === "heard") {
     const heard = listening.status === "done" ? listening.heard : null;
-    if (!heard || heard.mixed || heard.lines.length === 0 || heard.language === language) return null;
+    if (!heard || heard.mixed || heard.lines.length === 0 || heard.language === language) {
+      return null;
+    }
     return {
       text: `These were heard in ${languageName(heard.language)}, but the song is sung in ${sung}, so the words are likely wrong.`,
       listenAgain: true,
     };
   }
   const looks = guessLyricsLanguage(text);
-  if (!looks || looks === language) return null;
+  if (!looks || looks === language) {
+    return null;
+  }
   return {
     text: `These lyrics look ${languageName(looks)}, but the song is sung in ${sung}. Check that they belong to it, or change the language.`,
     listenAgain: false,
@@ -110,11 +116,19 @@ export function describeSource(
       : { text: "Paste or write the lyrics, one line of the song per row.", tone: "plain" };
   }
   if (source === "heard") {
-    if (listening.status === "idle") return { text: "Not listened to yet.", tone: "plain" };
-    if (listening.status === "listening") return { text: describeListening(listening.progress), tone: "busy" };
-    if (listening.status === "failed") return { text: listening.message, tone: "warning" };
+    if (listening.status === "idle") {
+      return { text: "Not listened to yet.", tone: "plain" };
+    }
+    if (listening.status === "listening") {
+      return { text: describeListening(listening.progress), tone: "busy" };
+    }
+    if (listening.status === "failed") {
+      return { text: listening.message, tone: "warning" };
+    }
     const heard = listening.heard;
-    if (heard.lines.length === 0) return { text: "Nothing sung was heard.", tone: "plain" };
+    if (heard.lines.length === 0) {
+      return { text: "Nothing sung was heard.", tone: "plain" };
+    }
     const languages = heard.mixed
       ? `several languages, mostly ${languageName(heard.language)}`
       : languageName(heard.language);
@@ -123,10 +137,16 @@ export function describeSource(
       tone: "plain",
     };
   }
-  if (search.status === "searching") return { text: "Looking for lyrics online…", tone: "busy" };
-  if (search.status === "failed") return { text: "Couldn't look for lyrics online right now.", tone: "warning" };
+  if (search.status === "searching") {
+    return { text: "Looking for lyrics online…", tone: "busy" };
+  }
+  if (search.status === "failed") {
+    return { text: "Couldn't look for lyrics online right now.", tone: "warning" };
+  }
   const found = search.found;
-  if (!found) return { text: "No lyrics found online.", tone: "plain" };
+  if (!found) {
+    return { text: "No lyrics found online.", tone: "plain" };
+  }
   if (found.instrumental && found.lines.length === 0) {
     return { text: "Listed online as an instrumental, without lyrics.", tone: "plain" };
   }
@@ -177,7 +197,9 @@ export function LyricsReview(props: {
   const describe = () => describeSource(props.source, props.search, props.listening, ownLines(), props.videoDuration);
   const heard = () => (props.listening.status === "done" ? props.listening.heard : null);
   const shownText = () => {
-    if (props.source === "own") return props.ownText;
+    if (props.source === "own") {
+      return props.ownText;
+    }
     return props.source === "heard" ? heardText(props.listening) : foundText(props.search);
   };
   const showsText = () =>
@@ -195,7 +217,9 @@ export function LyricsReview(props: {
     ];
   });
   const listeningProgress = () => {
-    if (props.listening.status !== "listening") return undefined;
+    if (props.listening.status !== "listening") {
+      return undefined;
+    }
     return percentOf(props.listening.progress);
   };
   return (
@@ -205,7 +229,9 @@ export function LyricsReview(props: {
         value={props.source}
         disabled={props.disabled}
         onValueChange={(next) => {
-          if (next === "found" || next === "heard" || next === "own") props.onSource(next);
+          if (next === "found" || next === "heard" || next === "own") {
+            props.onSource(next);
+          }
         }}
       >
         <SegmentedControlItem value="found" disabled={props.search.status === "done" && !hasFound(props.search)}>
@@ -238,8 +264,11 @@ export function LyricsReview(props: {
               disabled={props.disabled}
               onClick={() => {
                 const listening = props.listening;
-                if (props.source !== "heard") props.onRetry();
-                else props.onListen(listening.status === "failed" ? listening.request : songLanguage());
+                if (props.source !== "heard") {
+                  props.onRetry();
+                } else {
+                  props.onListen(listening.status === "failed" ? listening.request : songLanguage());
+                }
               }}
               data-testid="lyrics-retry"
             >
@@ -254,8 +283,9 @@ export function LyricsReview(props: {
               value={current().mixed ? MIXED : current().language}
               disabled={props.disabled}
               onValueChange={(value: string | null) => {
-                if (value === MIXED && !current().mixed) props.onListen({ language: null, mixed: true });
-                else if (value !== null && value !== MIXED && (current().mixed || value !== current().language)) {
+                if (value === MIXED && !current().mixed) {
+                  props.onListen({ language: null, mixed: true });
+                } else if (value !== null && value !== MIXED && (current().mixed || value !== current().language)) {
                   props.onListen({ language: value, mixed: false });
                 }
               }}

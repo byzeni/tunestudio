@@ -3,7 +3,8 @@ import { getRouteApi, useNavigate } from "@tanstack/solid-router";
 import { createSignal, For, onSettled, Show } from "solid-js";
 import LoaderCircleIcon from "~icons/lucide/loader-circle";
 
-import { NavRail, type RailItem } from "~/components/home/nav-rail";
+import { NavRail } from "~/components/home/nav-rail";
+import type { RailItem } from "~/components/home/nav-rail";
 import { describeToolProgress } from "~/components/home/tools-step";
 import { AboutSection } from "~/components/settings/about-section";
 import { GamesSection } from "~/components/settings/games-section";
@@ -17,7 +18,8 @@ import { Switch } from "~/components/ui/switch";
 import { toastError } from "~/components/ui/toast";
 import { appVersion } from "~/lib/desktop";
 import { formatFileSize, formatRelativeTime } from "~/lib/format";
-import { MODEL_FEATURE_INFO, type ModelFeature } from "~/lib/models";
+import { MODEL_FEATURE_INFO } from "~/lib/models";
+import type { ModelFeature } from "~/lib/models";
 import { native } from "~/lib/native/client";
 import { isAbort } from "~/lib/native/errors";
 import type { Progress, ModelFeatureStatus, ToolName, ToolProgress, ToolStatus } from "~/lib/native/types";
@@ -30,16 +32,16 @@ import {
   encodesAudio,
   EXPORT_FORMAT_LABELS,
   EXPORT_FORMATS,
-  type Settings,
   VIDEO_FORMAT_LABELS,
   VIDEO_FORMATS,
   VIDEO_FPS,
   VIDEO_RESOLUTIONS,
 } from "~/lib/settings";
+import type { Settings } from "~/lib/settings";
 
 const route = getRouteApi("/settings");
 
-const TOOLS: { tool: ToolName; label: string; purpose: string }[] = [
+const TOOLS: Array<{ tool: ToolName; label: string; purpose: string }> = [
   { tool: "yt-dlp", label: "yt-dlp", purpose: "Downloads from YouTube" },
   { tool: "quickjs", label: "QuickJS", purpose: "Answers YouTube's checks for yt-dlp" },
   { tool: "ffmpeg", label: "FFmpeg", purpose: "Converts audio and video" },
@@ -53,7 +55,7 @@ const NORMALIZATION_HINTS: Record<Settings["audio"]["normalization"], string> = 
 
 type Option<V> = { value: V; label: string };
 
-const options = <V extends string | number>(values: readonly V[], label: (value: V) => string): Option<V>[] =>
+const options = <V extends string | number>(values: ReadonlyArray<V>, label: (value: V) => string): Array<Option<V>> =>
   values.map((value) => ({ value, label: label(value) }));
 
 /** The app settings: how YouTube downloads are saved, the games to try songs in, the download tools, the models, and about the app. */
@@ -63,8 +65,12 @@ export default function SettingsScreen() {
   const [settings, setSettings] = createSignal<Settings>(loaded().settings);
 
   const selectRail = (item: RailItem) => {
-    if (item === "home") void navigate({ to: "/" });
-    if (item === "recent") void navigate({ to: "/", hash: "recent" });
+    if (item === "home") {
+      void navigate({ to: "/" });
+    }
+    if (item === "recent") {
+      void navigate({ to: "/", hash: "recent" });
+    }
   };
 
   /** Applies a change right away and saves it; if saving fails, shows what is stored instead. */
@@ -85,7 +91,9 @@ export default function SettingsScreen() {
 
   const bitrateHint = () => {
     const { audio } = settings();
-    if (encodesAudio(audio)) return "The quality the audio is converted at.";
+    if (encodesAudio(audio)) {
+      return "The quality the audio is converted at.";
+    }
     return `Only used when ${AUDIO_FORMAT_LABELS[audio.format]} audio is normalized.`;
   };
 
@@ -195,7 +203,9 @@ export default function SettingsScreen() {
                     value={settings().chart.creator}
                     onChange={(event) => {
                       const creator = event.currentTarget.value.trim();
-                      if (creator !== settings().chart.creator) setChart({ creator });
+                      if (creator !== settings().chart.creator) {
+                        setChart({ creator });
+                      }
                     }}
                     data-testid="chart-creator"
                   />
@@ -246,7 +256,7 @@ function ChoiceRow<V extends string | number>(props: {
   label: string;
   description?: string;
   value: V;
-  options: Option<V>[];
+  options: Array<Option<V>>;
   disabled?: boolean;
   onChange: (value: V) => void;
 }) {
@@ -257,7 +267,9 @@ function ChoiceRow<V extends string | number>(props: {
         value={props.value}
         disabled={props.disabled}
         onValueChange={(value: V | null) => {
-          if (value !== null) props.onChange(value);
+          if (value !== null) {
+            props.onChange(value);
+          }
         }}
       >
         <SelectTrigger class="w-44 shrink-0" aria-labelledby={props.id} data-testid={props.id}>
@@ -270,8 +282,8 @@ function ChoiceRow<V extends string | number>(props: {
 }
 
 /** What is installed of the download tools, with a way to check for updates now. */
-function ToolsSection(props: { initial: readonly ToolStatus[] }) {
-  const [status, setStatus] = createSignal<readonly ToolStatus[]>(props.initial);
+function ToolsSection(props: { initial: ReadonlyArray<ToolStatus> }) {
+  const [status, setStatus] = createSignal<ReadonlyArray<ToolStatus>>(props.initial);
   const [progress, setProgress] = createSignal<ToolProgress | null>(null);
   const [checking, setChecking] = createSignal(false);
   let controller: AbortController | undefined;
@@ -311,7 +323,9 @@ function ToolsSection(props: { initial: readonly ToolStatus[] }) {
         setProgress(next.value);
       }
     } catch (error) {
-      if (isAbort(error)) return;
+      if (isAbort(error)) {
+        return;
+      }
       toastError("Couldn't update the download tools", error);
       setStatus(await native.tools.status().catch(() => status()));
     } finally {
@@ -395,7 +409,9 @@ export function describeModels(status: ModelFeatureStatus): { state: string; det
         : "Downloaded",
     };
   }
-  if (status.downloaded === 0) return { state: "Not downloaded", detail: `${formatFileSize(status.size)} to download` };
+  if (status.downloaded === 0) {
+    return { state: "Not downloaded", detail: `${formatFileSize(status.size)} to download` };
+  }
   return {
     state: "Partly downloaded",
     detail: `${formatFileSize(status.downloaded)} of ${formatFileSize(status.size)}`,
@@ -406,8 +422,8 @@ export function describeModels(status: ModelFeatureStatus): { state: string; det
  * The models, by what they are for: whether they are downloaded, where they come from and under which license, with
  * a way to download them ahead of time or remove them to free the space.
  */
-function ModelsSection(props: { initial: readonly ModelFeatureStatus[] }) {
-  const [status, setStatus] = createSignal<readonly ModelFeatureStatus[]>(props.initial);
+function ModelsSection(props: { initial: ReadonlyArray<ModelFeatureStatus> }) {
+  const [status, setStatus] = createSignal<ReadonlyArray<ModelFeatureStatus>>(props.initial);
   /** The feature being downloaded or removed, and how far a download is. */
   const [busy, setBusy] = createSignal<{ feature: ModelFeature; progress: Progress | null } | null>(null);
   let controller: AbortController | undefined;
@@ -428,7 +444,9 @@ function ModelsSection(props: { initial: readonly ModelFeatureStatus[] }) {
         setBusy({ feature, progress: next.value });
       }
     } catch (error) {
-      if (isAbort(error)) return;
+      if (isAbort(error)) {
+        return;
+      }
       toastError("Couldn't download the models", error);
       setStatus(await native.models.list().catch(() => status()));
     } finally {

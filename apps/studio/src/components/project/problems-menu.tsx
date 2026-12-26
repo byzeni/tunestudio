@@ -31,7 +31,10 @@ function CleanPill(props: JSX.HTMLAttributes<HTMLSpanElement>) {
  * The chart's problems in the title bar: a check mark while there are none, else a warning with how many, opening a
  * list of them by time; choosing one shows it (`onShow`).
  */
-export function ProblemsMenu(props: { problems: readonly ChartProblem[]; onShow: (problem: ChartProblem) => void }) {
+export function ProblemsMenu(props: {
+  problems: ReadonlyArray<ChartProblem>;
+  onShow: (problem: ChartProblem) => void;
+}) {
   const count = () => props.problems.length;
   return (
     <Show

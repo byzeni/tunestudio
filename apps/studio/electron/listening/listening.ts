@@ -33,14 +33,19 @@ const LINE_LENGTH = 40;
  * from where they start in it (the pitch step times them from the audio later).
  */
 function splitLines(segment: { start: number; end: number; text: string }): HeardLyrics["lines"] {
-  if (segment.text.length <= LINE_LENGTH) return [segment];
+  if (segment.text.length <= LINE_LENGTH) {
+    return [segment];
+  }
   const clauses = segment.text.match(/[^,;]+[,;]?/g)?.map((clause) => clause.trim()) ?? [segment.text];
-  const parts: { offset: number; text: string }[] = [];
+  const parts: Array<{ offset: number; text: string }> = [];
   let offset = 0;
   for (const clause of clauses) {
     const last = parts.at(-1);
-    if (last && last.text.length + 1 + clause.length <= LINE_LENGTH) last.text = `${last.text} ${clause}`;
-    else parts.push({ offset, text: clause });
+    if (last && last.text.length + 1 + clause.length <= LINE_LENGTH) {
+      last.text = `${last.text} ${clause}`;
+    } else {
+      parts.push({ offset, text: clause });
+    }
     offset += clause.length + 1;
   }
   const length = segment.end - segment.start;
@@ -72,10 +77,10 @@ function madeUp(segment: { start: number; end: number; text: string; confidence:
 
 /** Whisper's segments as lyrics lines, without what it made up. */
 export function lyricsLines(
-  segments: readonly { start: number; end: number; text: string; confidence: number }[],
+  segments: ReadonlyArray<{ start: number; end: number; text: string; confidence: number }>,
 ): HeardLyrics["lines"] {
   return segments
-    .map((segment) => ({ ...segment, text: segment.text.replace(/\s+/g, " ").trim() }))
+    .map((segment) => ({ ...segment, text: segment.text.replaceAll(/\s+/g, " ").trim() }))
     .filter((segment) => !madeUp(segment))
     .flatMap(({ start, end, text }) => splitLines({ start, end, text }));
 }

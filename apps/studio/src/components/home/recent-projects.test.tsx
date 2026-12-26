@@ -19,7 +19,7 @@ const project = (id: string, artist: string, title: string): RecentProject => ({
 
 const projects = [project("raum27", "Raum27", "Oft gesagt"), project("queen", "Queen", "Bohemian Rhapsody")];
 
-function setup(list: RecentProject[]) {
+function setup(list: Array<RecentProject>) {
   const actions = { onOpen: vi.fn(), onReveal: vi.fn(), onRemove: vi.fn() };
   render(() => <RecentProjects projects={list} searchRef={() => {}} {...actions} />);
   return { actions, user: userEvent.setup() };
@@ -122,7 +122,9 @@ describe("RecentProjects", () => {
   it("lets an agent search the projects and open one from its menu", async () => {
     const { actions } = setup(projects);
     const components = agent.snapshot().filter((entry) => !entry.offPage);
-    for (const entry of components) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    for (const entry of components) {
+      expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    }
     const searched = await agent.act({
       steps: [
         { ref: "Search recent projects", action: "setValue", args: ["queen"] },

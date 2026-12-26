@@ -13,9 +13,13 @@ export function allowsPermission(
   origin: string | null,
   appOrigin: string,
   permission: string,
-  mediaTypes: readonly string[] = [],
+  mediaTypes: ReadonlyArray<string> = [],
 ): boolean {
-  if (origin !== appOrigin) return false;
-  if (ALWAYS.has(permission)) return true;
+  if (origin !== appOrigin) {
+    return false;
+  }
+  if (ALWAYS.has(permission)) {
+    return true;
+  }
   return permission === "media" && mediaTypes.length > 0 && mediaTypes.every((type) => type === "audio");
 }

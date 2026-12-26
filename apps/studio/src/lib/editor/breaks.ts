@@ -19,7 +19,9 @@ export function linesAround(chart: EditorChart, lineId: number) {
   for (const singer of chart.singers) {
     const lines = singer.lines.filter((line) => line.notes.length > 0);
     const index = lines.findIndex((line) => line.id === lineId);
-    if (index >= 0) return { singerId: singer.id, lines, index };
+    if (index >= 0) {
+      return { singerId: singer.id, lines, index };
+    }
   }
   return null;
 }
@@ -31,29 +33,36 @@ export interface Span {
 }
 
 /** The stretches the notes cover, overlapping ones merged, in order. */
-export function occupied(notes: readonly { start: number; duration: number }[]): Span[] {
+export function occupied(notes: ReadonlyArray<{ start: number; duration: number }>): Array<Span> {
   const sorted = notes
     .map((note) => ({ start: note.start, end: note.start + note.duration }))
     .toSorted((a, b) => a.start - b.start);
-  const spans: Span[] = [];
+  const spans: Array<Span> = [];
   for (const span of sorted) {
     const last = spans.at(-1);
-    if (last && span.start < last.end - EPSILON) last.end = Math.max(last.end, span.end);
-    else spans.push({ ...span });
+    if (last && span.start < last.end - EPSILON) {
+      last.end = Math.max(last.end, span.end);
+    } else {
+      spans.push({ ...span });
+    }
   }
   return spans;
 }
 
 /** The stretch `time` is strictly inside (a break there would be inside a note), if any. */
-export function spanAt(spans: readonly Span[], time: number): Span | undefined {
+export function spanAt(spans: ReadonlyArray<Span>, time: number): Span | undefined {
   let low = 0;
   let high = spans.length - 1;
   while (low <= high) {
     const middle = (low + high) >> 1;
     const span = spans[middle]!;
-    if (span.end <= time + EPSILON) low = middle + 1;
-    else if (span.start >= time - EPSILON) high = middle - 1;
-    else return span;
+    if (span.end <= time + EPSILON) {
+      low = middle + 1;
+    } else if (span.start >= time - EPSILON) {
+      high = middle - 1;
+    } else {
+      return span;
+    }
   }
   return undefined;
 }
@@ -66,7 +75,9 @@ export function breakRange(chart: EditorChart, lineId: number): { min: number; m
   const around = linesAround(chart, lineId);
   const line = around?.lines[around.index];
   const next = around?.lines[around.index + 1];
-  if (!line || !next) return null;
+  if (!line || !next) {
+    return null;
+  }
   return { min: line.notes[0]!.start + gridStep(chart), max: next.notes.at(-1)!.start };
 }
 
@@ -85,14 +96,20 @@ export function breakLanding(chart: EditorChart, lineId: number, time: number): 
   const line = around?.lines[around.index];
   const next = around?.lines[around.index + 1];
   const range = breakRange(chart, lineId);
-  if (!line || !next || !range) return null;
+  if (!line || !next || !range) {
+    return null;
+  }
   const low = gridCeil(chart, range.min);
   const high = gridFloor(chart, range.max);
   const at = snapBreak(chart, range, time);
   const span = spanAt(occupied([...line.notes, ...next.notes]), at);
-  if (!span) return at;
+  if (!span) {
+    return at;
+  }
   const edges = [span.start, span.end].filter((edge) => edge >= low - EPSILON && edge <= high + EPSILON);
-  if (edges.length === 0) return null;
+  if (edges.length === 0) {
+    return null;
+  }
   return edges.reduce((best, edge) => (Math.abs(edge - time) < Math.abs(best - time) ? edge : best));
 }
 
@@ -105,11 +122,17 @@ export function stepBreak(chart: EditorChart, lineId: number, time: number, dire
   const line = around?.lines[around.index];
   const next = around?.lines[around.index + 1];
   const range = breakRange(chart, lineId);
-  if (!line || !next || !range) return null;
+  if (!line || !next || !range) {
+    return null;
+  }
   let at = onGrid(chart, time) + direction * gridStep(chart);
   const span = spanAt(occupied([...line.notes, ...next.notes]), at);
-  if (span) at = direction === 1 ? span.end : span.start;
-  if (at < gridCeil(chart, range.min) - EPSILON || at > gridFloor(chart, range.max) + EPSILON) return null;
+  if (span) {
+    at = direction === 1 ? span.end : span.start;
+  }
+  if (at < gridCeil(chart, range.min) - EPSILON || at > gridFloor(chart, range.max) + EPSILON) {
+    return null;
+  }
   return at;
 }
 
@@ -123,15 +146,21 @@ export function moveBreak(tx: EditRecorder, chart: EditorChart, lineId: number, 
   const line = around?.lines[around.index];
   const next = around?.lines[around.index + 1];
   const at = breakLanding(chart, lineId, time);
-  if (!line || !next || at === null) return false;
+  if (!line || !next || at === null) {
+    return false;
+  }
   let end = -Infinity;
   for (const note of [...line.notes, ...next.notes]) {
     const target = note.start < at - EPSILON ? line.id : next.id;
-    if (target === line.id) end = Math.max(end, note.start + note.duration);
+    if (target === line.id) {
+      end = Math.max(end, note.start + note.duration);
+    }
     // Changing line isn't changing the note: it keeps its `edited`.
     // Its `edited` as it is now (an auto pitch result may have landed during the drag).
     const current = tx.note(note.id);
-    if (current && current.lineId !== target) tx.updateNote(note.id, { lineId: target, edited: current.edited });
+    if (current && current.lineId !== target) {
+      tx.updateNote(note.id, { lineId: target, edited: current.edited });
+    }
   }
   tx.updateLine(line.id, { switchStart: Math.max(at, end), switchEnd: null });
   return true;
@@ -155,14 +184,20 @@ export function addBreak(
   let at = onGrid(chart, time);
   // The line `at` falls in: the last one starting before it.
   const line = lines.findLast((item) => item.notes[0]!.start < at - EPSILON);
-  if (!line) return null;
+  if (!line) {
+    return null;
+  }
   // Inside notes: after them (overlapping ones count as one stretch).
   at = spanAt(occupied(line.notes), at)?.end ?? at;
   const before = line.notes.filter((note) => note.start < at - EPSILON);
   const after = line.notes.filter((note) => note.start >= at - EPSILON);
-  if (before.length === 0 || after.length === 0) return null;
+  if (before.length === 0 || after.length === 0) {
+    return null;
+  }
   const created = tx.createLine({ singerId, switchStart: line.switchStart, switchEnd: line.switchEnd });
-  for (const note of after) tx.updateNote(note.id, { lineId: created, edited: note.edited });
+  for (const note of after) {
+    tx.updateNote(note.id, { lineId: created, edited: note.edited });
+  }
   tx.updateLine(line.id, { switchStart: automatic ? null : at, switchEnd: null });
   return { split: line.id, created };
 }
@@ -180,14 +215,20 @@ export function breakAfter(
   const found = chart.singers.flatMap((singer) =>
     singer.lines.flatMap((line) => line.notes.filter((note) => ids.has(note.id)).map((note) => ({ singer, note }))),
   );
-  if (new Set(found.map((item) => item.singer.id)).size > 1) return "Select notes of one singer.";
+  if (new Set(found.map((item) => item.singer.id)).size > 1) {
+    return "Select notes of one singer.";
+  }
   const last = found.reduce<(typeof found)[number] | undefined>(
     (latest, item) => (!latest || item.note.start > latest.note.start ? item : latest),
     undefined,
   );
-  if (!last) return "Select a note first.";
+  if (!last) {
+    return "Select a note first.";
+  }
   const added = addBreak(tx, chart, last.singer.id, last.note.start + last.note.duration, true);
-  if (added) return { singerId: last.singer.id, ...added };
+  if (added) {
+    return { singerId: last.singer.id, ...added };
+  }
   // Nothing after it, or only notes inside a longer one it is in too.
   const line = last.singer.lines.find((item) => item.notes.includes(last.note))!;
   return line.notes.some((note) => note.start > last.note.start)
@@ -203,8 +244,12 @@ export function removeBreak(tx: EditRecorder, chart: EditorChart, lineId: number
   const around = linesAround(chart, lineId);
   const line = around?.lines[around.index];
   const next = around?.lines[around.index + 1];
-  if (!line || !next) return null;
-  for (const note of next.notes) tx.updateNote(note.id, { lineId: line.id, edited: note.edited });
+  if (!line || !next) {
+    return null;
+  }
+  for (const note of next.notes) {
+    tx.updateNote(note.id, { lineId: line.id, edited: note.edited });
+  }
   tx.updateLine(line.id, { switchStart: next.switchStart, switchEnd: next.switchEnd });
   tx.deleteLine(next.id);
   return next.id;
@@ -225,26 +270,38 @@ export function nearestGap(chart: EditorChart, singerId: number, time: number): 
     : -1;
   const line = lines?.[index];
   const noGap = "There's no gap between notes here for a line break.";
-  if (!lines || !line) return noGap;
+  if (!lines || !line) {
+    return noGap;
+  }
   const distance = (gapStart: number, gapEnd: number) =>
     time < gapStart ? gapStart - time : time > gapEnd ? time - gapEnd : 0;
-  if (index === lines.length - 1 && time >= lastEnd(line.notes)) return noGap;
+  if (index === lines.length - 1 && time >= lastEnd(line.notes)) {
+    return noGap;
+  }
   let best: { distance: number; at: number | null } | null = null;
   const consider = (gapStart: number, gapEnd: number, at: number | null) => {
     const far = distance(gapStart, gapEnd);
-    if (!best || far < best.distance) best = { distance: far, at };
+    if (!best || far < best.distance) {
+      best = { distance: far, at };
+    }
   };
   // The gaps on either side of the line have their breaks already.
   const previous = lines[index - 1];
-  if (previous) consider(lastEnd(previous.notes), line.notes[0]!.start, null);
+  if (previous) {
+    consider(lastEnd(previous.notes), line.notes[0]!.start, null);
+  }
   const next = lines[index + 1];
-  if (next) consider(lastEnd(line.notes), next.notes[0]!.start, null);
+  if (next) {
+    consider(lastEnd(line.notes), next.notes[0]!.start, null);
+  }
   for (let i = 0; i < line.notes.length - 1; i++) {
     const gapStart = line.notes[i]!.start + line.notes[i]!.duration;
     const gapEnd = line.notes[i + 1]!.start;
     consider(gapStart, gapEnd, Math.min(defaultSwitch(gapStart, Math.max(gapStart, gapEnd), gridStep(chart)), gapEnd));
   }
   const found = best as { distance: number; at: number | null } | null;
-  if (!found) return noGap;
+  if (!found) {
+    return noGap;
+  }
   return found.at ?? "There's already a line break here.";
 }

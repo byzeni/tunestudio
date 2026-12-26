@@ -13,9 +13,13 @@ function carriesFiles(event: DragEvent) {
 }
 
 function over(event: DragEvent) {
-  if (!carriesFiles(event)) return;
+  if (!carriesFiles(event)) {
+    return;
+  }
   event.preventDefault();
-  if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = "copy";
+  }
 }
 
 /**
@@ -28,25 +32,35 @@ export function createWindowDrop(onDrop: (drop: Drop) => void) {
   onSettled(() => {
     let depth = 0;
     const enter = (event: DragEvent) => {
-      if (!carriesFiles(event)) return;
+      if (!carriesFiles(event)) {
+        return;
+      }
       event.preventDefault();
       depth++;
       setDragging(true);
     };
     const leave = (event: DragEvent) => {
-      if (!carriesFiles(event)) return;
+      if (!carriesFiles(event)) {
+        return;
+      }
       depth = Math.max(0, depth - 1);
-      if (depth === 0) setDragging(false);
+      if (depth === 0) {
+        setDragging(false);
+      }
     };
     const drop = (event: DragEvent) => {
       // Text dragged in or within a field drops there as usual.
-      if (!carriesFiles(event)) return;
+      if (!carriesFiles(event)) {
+        return;
+      }
       event.preventDefault();
       depth = 0;
       setDragging(false);
       const entry = event.dataTransfer?.items[0]?.webkitGetAsEntry();
       const file = event.dataTransfer?.files[0];
-      if (file) onDrop({ file, isDirectory: entry?.isDirectory ?? false });
+      if (file) {
+        onDrop({ file, isDirectory: entry?.isDirectory ?? false });
+      }
     };
 
     window.addEventListener("dragenter", enter);

@@ -6,8 +6,10 @@ import type { EditorChart } from "~/lib/native/types";
 import { createBreakEditing } from "./break-editing";
 import { drawnNotes, lineBreaks } from "./chart";
 import { createChartDocument } from "./document";
-import { createNoteEditing, type NotePart } from "./note-editing";
-import { NOTHING, type Selection } from "./selection";
+import { createNoteEditing } from "./note-editing";
+import type { NotePart } from "./note-editing";
+import { NOTHING } from "./selection";
+import type { Selection } from "./selection";
 import { testNote as note, testSong } from "./test-chart";
 
 /** Grid: 0.05 s steps from 1 s. */
@@ -98,7 +100,7 @@ function setup(playhead = 0, start: EditorChart = chart, viewStart?: () => numbe
       flush();
     };
     /** Presses `part` of a note at (0, 0) and drags through `moves` (px; 100 px a second, 10 px a semitone). */
-    const drag = (id: number, part: NotePart, moves: [number, number, boolean?][], release = true) => {
+    const drag = (id: number, part: NotePart, moves: Array<[number, number, boolean?]>, release = true) => {
       editing.noteDown(
         notes().find((item) => item.id === id)!,
         { clientX: 0, clientY: 0, shiftKey: false, metaKey: false, ctrlKey: false },
@@ -124,7 +126,9 @@ function setup(playhead = 0, start: EditorChart = chart, viewStart?: () => numbe
           rowHeight: 10,
         },
       );
-      if (dx !== undefined) pointer.dispatchEvent(Object.assign(new Event("pointermove"), { clientX: dx, clientY: 0 }));
+      if (dx !== undefined) {
+        pointer.dispatchEvent(Object.assign(new Event("pointermove"), { clientX: dx, clientY: 0 }));
+      }
       pointer.dispatchEvent(new Event("pointerup"));
       flush();
     };
@@ -134,14 +138,16 @@ function setup(playhead = 0, start: EditorChart = chart, viewStart?: () => numbe
     /** Presses the first break's marker (with `modifiers`) and drags it through `moves` (px, 100 px a second). */
     const markerDown = (
       modifiers: Partial<Record<"shiftKey" | "metaKey" | "ctrlKey", boolean>> = {},
-      moves: number[] = [],
+      moves: Array<number> = [],
     ) => {
       editing.breakDown(
         marker(),
         { clientX: 0, clientY: 0, shiftKey: false, metaKey: false, ctrlKey: false, ...modifiers },
         100,
       );
-      for (const clientX of moves) pointer.dispatchEvent(Object.assign(new Event("pointermove"), { clientX }));
+      for (const clientX of moves) {
+        pointer.dispatchEvent(Object.assign(new Event("pointermove"), { clientX }));
+      }
       flush();
       pointer.dispatchEvent(new Event("pointerup"));
       flush();
@@ -229,7 +235,9 @@ describe("note editing", () => {
     const { click, press, find, doc } = setup();
     click(100);
     // 1 s from the start: 20 steps back fit, the 21st doesn't.
-    for (let i = 0; i < 21; i++) press("ArrowLeft");
+    for (let i = 0; i < 21; i++) {
+      press("ArrowLeft");
+    }
     expect(find(100)!.start).toBeCloseTo(0, 9);
     expect(doc.undoLabel()).toBe("Move note");
   });
@@ -557,7 +565,7 @@ describe("note editing", () => {
     flush();
     const moved = notes().find((item) => item.lyric === "la")!;
     expect(moved.singer).toBe(1);
-    expect(selection().notes.toSorted()).toEqual([102, moved.id].toSorted());
+    expect(selection().notes.toSorted((a, b) => a - b)).toEqual([102, moved.id].toSorted((a, b) => a - b));
     expect(doc.undoLabel()).toBe("Move note to P1");
     doc.undo();
     flush();
@@ -886,7 +894,9 @@ describe("note editing", () => {
       flush();
       // From 2.3 s a step at a time to "walk"'s end (1.8 s), then over it to its start.
       markerDown();
-      for (let i = 0; i < 11; i++) press("ArrowLeft");
+      for (let i = 0; i < 11; i++) {
+        press("ArrowLeft");
+      }
       expect(lines(doc)).toEqual([
         { notes: [100], at: expect.closeTo(1.5, 9) },
         { notes: [101, 102], at: null },
@@ -905,7 +915,9 @@ describe("note editing", () => {
       ]);
       expect(doc.undoLabel()).toBe("Move note and line break");
       // Line 10 ends at 1.8 s: the break goes no further.
-      for (let i = 0; i < 20; i++) press("ArrowLeft");
+      for (let i = 0; i < 20; i++) {
+        press("ArrowLeft");
+      }
       expect(lines(doc)[0]!.at).toBeCloseTo(1.8, 9);
       expect(lines(doc)[1]!.notes).toEqual([102]);
     });

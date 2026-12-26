@@ -17,11 +17,11 @@ const MAX_COVERS = 5;
 export function normalize(text: string): string {
   return text
     .normalize("NFKD")
-    .replace(/\p{Diacritic}/gu, "")
+    .replaceAll(/\p{Diacritic}/gu, "")
     .toLowerCase()
-    .replace(/[([{].*?[)\]}]/g, " ")
-    .replace(/&/g, " and ")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replaceAll(/[([{].*?[)\]}]/g, " ")
+    .replaceAll("&", " and ")
+    .replaceAll(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
 
@@ -29,9 +29,15 @@ export function normalize(text: string): string {
 export function similarity(a: string, b: string): number {
   const left = normalize(a);
   const right = normalize(b);
-  if (!left || !right) return 0;
-  if (left === right) return 1;
-  if (left.includes(right) || right.includes(left)) return 0.9;
+  if (!left || !right) {
+    return 0;
+  }
+  if (left === right) {
+    return 1;
+  }
+  if (left.includes(right) || right.includes(left)) {
+    return 0.9;
+  }
   const words = new Set(left.split(" "));
   const other = right.split(" ");
   const shared = other.filter((word) => words.has(word)).length;
@@ -54,8 +60,10 @@ const SAME_VERSION_WORDS = /\b(radio|single) (edit|version)\b|\boriginal (mix|ve
 /** Whether `name` says it is a version that `other` doesn't: a remix, a live take, a bracketed addition. */
 function addsVersion(name: string, other: string): boolean {
   const song = other.toLowerCase();
-  const word = VARIANT.exec(name.replace(/[([][^)\]]*[)\]]/g, " ").replace(SAME_VERSION_WORDS, " "));
-  if (word && !song.includes(word[0].toLowerCase())) return true;
+  const word = VARIANT.exec(name.replaceAll(/[([][^)\]]*[)\]]/g, " ").replaceAll(SAME_VERSION_WORDS, " "));
+  if (word && !song.includes(word[0].toLowerCase())) {
+    return true;
+  }
   const additions = [...name.matchAll(/[([]([^)\]]+)[)\]]/g)].map((match) => match[1]!.trim());
   return additions.some((addition) => !SAME_VERSION.test(addition) && !song.includes(addition.toLowerCase()));
 }
@@ -156,7 +164,9 @@ const itunesArtwork = (url: string, size: number) => url.replace(/\/\d+x\d+bb\.(
  * asks (iTunes' 5000 px artwork, the Cover Art Archive's original), where `url` is the 1200 px one downloaded.
  */
 export function coverTagUrl(url: string): string {
-  if (/^https:\/\/[^/]+\.mzstatic\.com\//.test(url)) return itunesArtwork(url, 5000);
+  if (/^https:\/\/[^/]+\.mzstatic\.com\//.test(url)) {
+    return itunesArtwork(url, 5000);
+  }
   return url.replace(/^(https:\/\/coverartarchive\.org\/release-group\/[^/]+\/front)-1200$/, "$1");
 }
 
@@ -170,8 +180,10 @@ function searchItunes(song: { artist: string; title: string }) {
       `https://itunes.apple.com/search?term=${term}&entity=song&media=music&limit=25&country=${country}`,
     );
     const { results } = yield* Schema.decodeUnknownEffect(ItunesSearch)(json);
-    return results.flatMap((result): CatalogMatch[] => {
-      if (!result.trackName || !result.artworkUrl100) return [];
+    return results.flatMap((result): Array<CatalogMatch> => {
+      if (!result.trackName || !result.artworkUrl100) {
+        return [];
+      }
       const collection = result.collectionName ?? null;
       const single = collection !== null && / - (Single|EP)$/.test(collection);
       return [
@@ -231,7 +243,7 @@ function searchDeezer(song: { artist: string; title: string }) {
       ],
       { concurrency: "unbounded" },
     );
-    const singles = albums.data.flatMap((album): CatalogMatch[] =>
+    const singles = albums.data.flatMap((album): Array<CatalogMatch> =>
       album.record_type === "single" || album.record_type === "ep"
         ? [
             {
@@ -310,7 +322,9 @@ let musicBrainzLast = 0;
 function musicBrainzJson(url: string) {
   const request = Effect.gen(function* () {
     const wait = musicBrainzLast + 1100 - Date.now();
-    if (wait > 0) yield* Effect.sleep(`${wait} millis`);
+    if (wait > 0) {
+      yield* Effect.sleep(`${wait} millis`);
+    }
     musicBrainzLast = Date.now();
     return yield* Downloads.use((downloads) => downloads.json(url));
   });
@@ -320,13 +334,13 @@ function musicBrainzJson(url: string) {
 }
 
 /** Quotes a phrase for MusicBrainz's Lucene search. */
-const phrase = (text: string) => `"${text.replace(/["\\]/g, " ")}"`;
+const phrase = (text: string) => `"${text.replaceAll(/["\\]/g, " ")}"`;
 
 /** The Cover Art Archive's front cover of a release group, full size and as a preview. */
 const coverArt = (group: string) => `https://coverartarchive.org/release-group/${group}/front-1200`;
 const coverArtPreview = (group: string) => `https://coverartarchive.org/release-group/${group}/front-250`;
 
-const credits = (credit: readonly { name: string }[] | undefined) =>
+const credits = (credit: ReadonlyArray<{ name: string }> | undefined) =>
   credit?.map((entry) => entry.name).join(", ") ?? "";
 
 /**
@@ -358,14 +372,16 @@ function searchMusicBrainz(song: { artist: string; title: string }) {
     const { recordings } = yield* musicBrainzJson(
       `https://musicbrainz.org/ws/2/recording?query=${recordingsQuery}&fmt=json&limit=10`,
     ).pipe(Effect.flatMap(Schema.decodeUnknownEffect(MusicBrainzRecordings)));
-    const albums = recordings.flatMap((recording): CatalogMatch[] => {
+    const albums = recordings.flatMap((recording): Array<CatalogMatch> => {
       const releases = (recording.releases ?? []).filter((release) => release["release-group"]);
       const release =
         releases.find(
           (candidate) => candidate.status === "Official" && candidate["release-group"]?.["primary-type"] === "Album",
         ) ?? releases[0];
       const group = release?.["release-group"];
-      if (!release || !group) return [];
+      if (!release || !group) {
+        return [];
+      }
       return [
         {
           artist: credits(recording["artist-credit"]),
@@ -386,17 +402,17 @@ function searchMusicBrainz(song: { artist: string; title: string }) {
 }
 
 /** A catalog search, or nothing when it fails or takes too long. */
-const quietly = <A, E, R>(search: Effect.Effect<A[], E, R>) =>
+const quietly = <A, E, R>(search: Effect.Effect<Array<A>, E, R>) =>
   search.pipe(
     Effect.timeout("10 seconds"),
-    Effect.orElseSucceed((): A[] => []),
+    Effect.orElseSucceed((): Array<A> => []),
   );
 
 /** Covers and thumbnails are a few MB at most; anything bigger isn't one. */
 export const MOST_IMAGE_BYTES = 20 * 1024 ** 2;
 
 /** A small JPEG data URL of an image from one of `hosts`, or null when it can't be had. */
-export function previewImage(url: string, hosts: readonly string[]) {
+export function previewImage(url: string, hosts: ReadonlyArray<string>) {
   return Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const downloads = yield* Downloads;
@@ -418,9 +434,9 @@ export function previewImage(url: string, hosts: readonly string[]) {
 const releaseKey = (match: CatalogMatch) =>
   `${match.release} ${(match.album ?? match.title)
     .normalize("NFKD")
-    .replace(/\p{Diacritic}/gu, "")
+    .replaceAll(/\p{Diacritic}/gu, "")
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replaceAll(/[^\p{L}\p{N}]+/gu, " ")
     .trim()}`;
 
 /**
@@ -430,7 +446,9 @@ const releaseKey = (match: CatalogMatch) =>
  */
 export function findCovers(song: { artist: string; title: string; duration: number | null }) {
   return Effect.gen(function* () {
-    if (!song.artist.trim() || !song.title.trim()) return [];
+    if (!song.artist.trim() || !song.title.trim()) {
+      return [];
+    }
     const found = yield* Effect.all(
       [quietly(searchItunes(song)), quietly(searchDeezer(song)), quietly(searchMusicBrainz(song))],
       {
@@ -450,7 +468,9 @@ export function findCovers(song: { artist: string; title: string; duration: numb
     const releases = new Map<string, typeof ranked>();
     const urls = new Set<string>();
     for (const entry of ranked) {
-      if (urls.has(entry.match.url)) continue;
+      if (urls.has(entry.match.url)) {
+        continue;
+      }
       urls.add(entry.match.url);
       const key = releaseKey(entry.match);
       releases.set(key, [...(releases.get(key) ?? []), entry]);
@@ -462,7 +482,9 @@ export function findCovers(song: { artist: string; title: string; duration: numb
         Effect.gen(function* () {
           for (const entry of entries) {
             const preview = yield* previewImage(entry.match.preview, COVER_HOSTS);
-            if (!preview) continue;
+            if (!preview) {
+              continue;
+            }
             return {
               url: entry.match.url,
               preview,

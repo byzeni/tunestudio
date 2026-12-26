@@ -25,25 +25,37 @@ export function listenForKeyHints(target: Window = window, modifier = platform =
     setShown(false);
   };
   const down = (event: KeyboardEvent) => {
-    if (event.repeat) return;
+    if (event.repeat) {
+      return;
+    }
     hide();
-    if (event.key !== modifier || event.shiftKey || event.altKey) return;
+    if (event.key !== modifier || event.shiftKey || event.altKey) {
+      return;
+    }
     // Typing in a field, or in a dialog (which holds the focus); toasts don't count.
-    if (isTyping(document.activeElement)) return;
+    if (isTyping(document.activeElement)) {
+      return;
+    }
     timer = setTimeout(() => setShown(true), HINT_DELAY_MS);
   };
   // The window losing focus, not an element in it (blur doesn't bubble, but capturing sees every element's).
   const blur = (event: Event) => {
-    if (event.target === target) hide();
+    if (event.target === target) {
+      hide();
+    }
   };
   const events = ["keyup", "pointerdown", "wheel"] as const;
   target.addEventListener("keydown", down, true);
   target.addEventListener("blur", blur, true);
-  for (const name of events) target.addEventListener(name, hide, true);
+  for (const name of events) {
+    target.addEventListener(name, hide, true);
+  }
   return () => {
     hide();
     target.removeEventListener("keydown", down, true);
     target.removeEventListener("blur", blur, true);
-    for (const name of events) target.removeEventListener(name, hide, true);
+    for (const name of events) {
+      target.removeEventListener(name, hide, true);
+    }
   };
 }

@@ -72,7 +72,9 @@ export function createLoop(options: {
         return true;
       }
       const next = selection ? between(selection.start, selection.end) : range();
-      if (!next) return false;
+      if (!next) {
+        return false;
+      }
       setRange(next);
       setOn(true);
       return true;
@@ -94,17 +96,25 @@ export function createLoop(options: {
         // An edge moves; the other stays.
         gesture = { fixed: edge === "start" ? current.end : current.start, at: time, x, moved: true };
         setDraft(current);
-      } else gesture = { fixed: time, at: time, x, moved: false };
+      } else {
+        gesture = { fixed: time, at: time, x, moved: false };
+      }
     },
     move(time: number, x: number) {
-      if (!gesture) return;
+      if (!gesture) {
+        return;
+      }
       gesture.at = time;
-      if (!gesture.moved && Math.abs(x - gesture.x) < DRAG_PX) return;
+      if (!gesture.moved && Math.abs(x - gesture.x) < DRAG_PX) {
+        return;
+      }
       gesture.moved = true;
       setDraft(between(gesture.fixed, time));
     },
     up() {
-      if (!gesture) return;
+      if (!gesture) {
+        return;
+      }
       const done = gesture;
       gesture = null;
       setActiveGesture(false);

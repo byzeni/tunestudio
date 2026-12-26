@@ -1,12 +1,13 @@
 import { SqliteClient } from "@effect/sql-sqlite-node";
 import { eq, sql } from "drizzle-orm";
-import { type EffectSQLiteNodeDatabase, makeWithDefaults } from "drizzle-orm/effect-sqlite-node";
-import { Effect, FileSystem, Option, type Scope } from "effect";
+import { makeWithDefaults } from "drizzle-orm/effect-sqlite-node";
+import type { EffectSQLiteNodeDatabase } from "drizzle-orm/effect-sqlite-node";
+import { Effect, FileSystem, Option } from "effect";
+import type { Scope } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
 
 import {
   DiskFull,
-  type FileError,
   isDiskFull,
   mapFileError,
   NewerProjectVersion,
@@ -14,6 +15,7 @@ import {
   ProjectDamaged,
   quoted,
 } from "../errors";
+import type { FileError } from "../errors";
 import { migrations } from "./migrations.gen";
 import { meta } from "./schema";
 
@@ -27,13 +29,13 @@ export type ProjectTx = Parameters<Parameters<ProjectDb["transaction"]>[0]>[0];
 export type Queryable = ProjectDb | ProjectTx;
 
 /** `PRAGMA application_id`: "TSTD" marks a Tune Studio project. */
-export const APPLICATION_ID = 0x54535444;
+export const APPLICATION_ID = 0x54_53_54_44;
 
 /** The schema version this app writes: one per migration it ships. */
 export const FORMAT_VERSION = migrations.length;
 
 /** Migrations to apply, oldest first; tests pass their own to check upgrades. */
-export type Migrations = ReadonlyArray<{ readonly name: string; readonly statements: readonly string[] }>;
+export type Migrations = ReadonlyArray<{ readonly name: string; readonly statements: ReadonlyArray<string> }>;
 
 const SQLITE_MAGIC = "SQLite format 3\u0000";
 
@@ -131,7 +133,9 @@ function migrate(db: ProjectDb, list: Migrations, from: number, extraMeta: Recor
       .transaction((tx) =>
         Effect.gen(function* () {
           for (const migration of list.slice(from)) {
-            for (const statement of migration.statements) yield* tx.run(sql.raw(statement));
+            for (const statement of migration.statements) {
+              yield* tx.run(sql.raw(statement));
+            }
           }
           const broken = yield* tx.all(sql`PRAGMA foreign_key_check`);
           if (broken.length > 0) {

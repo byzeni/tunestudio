@@ -7,7 +7,8 @@ import type { NativeRpcs } from "../../../src/lib/native/contract";
 import type { OpenedProject } from "../../../src/lib/native/types";
 import { FileSystemFailure, quoted } from "../../errors";
 import { recentEntry } from "../../project/overview";
-import { Projects, type ProjectSession } from "../../project/projects";
+import { Projects } from "../../project/projects";
+import type { ProjectSession } from "../../project/projects";
 import { AppLog } from "../../services/app-log";
 import { Desktop } from "../../services/desktop";
 import { Drafts } from "../../services/drafts";
@@ -38,7 +39,9 @@ export const windowOf = (client: { readonly id: number }) => Callers.useSync((ca
 export const allowedPath = (path: string) =>
   Effect.gen(function* () {
     const grants = yield* PathGrants;
-    if (!(yield* grants.allows(path))) return yield* notAllowed();
+    if (!(yield* grants.allows(path))) {
+      return yield* notAllowed();
+    }
     return normalizePath(path);
   });
 
@@ -82,7 +85,9 @@ export const openedIn = (client: { readonly id: number }, session: ProjectSessio
     const opened = yield* remember(session);
     const window = yield* windowOf(client);
     const { windows } = yield* Callers;
-    if (window) windows?.show(window, { id: opened.id, path: session.path });
+    if (window) {
+      windows?.show(window, { id: opened.id, path: session.path });
+    }
     return opened;
   });
 
@@ -93,7 +98,9 @@ export const openedIn = (client: { readonly id: number }, session: ProjectSessio
 export const notShown = (target: string) =>
   Effect.gen(function* () {
     const { windows } = yield* Callers;
-    if (!windows?.showing(target)) return;
+    if (!windows?.showing(target)) {
+      return;
+    }
     const name = (yield* Path.Path).basename(target);
     return yield* new FileSystemFailure({
       message: `${quoted(name)} is open in Tune Studio. Close it first, or save the new project under another name.`,

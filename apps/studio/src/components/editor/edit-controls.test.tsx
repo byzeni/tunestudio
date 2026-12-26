@@ -82,7 +82,7 @@ describe("the Edit toolbar", () => {
   it("is one tab stop whose arrows move focus without switching the tool or the singer", async () => {
     const { tool, onAssign, user } = setup();
     await user.tab();
-    const names: (string | null)[] = [];
+    const names: Array<string | null> = [];
     for (let step = 0; step < 7; step++) {
       names.push(document.activeElement!.getAttribute("aria-label"));
       await user.keyboard("{ArrowRight}");
@@ -105,7 +105,9 @@ describe("the Edit toolbar", () => {
   it("lets an agent pick a tool and a singer", async () => {
     const { tool, onAssign } = setup();
     const agent = createAgent();
-    for (const entry of agent.snapshot()) expect(entry.label, `${entry.component} has no name`).toBeTruthy();
+    for (const entry of agent.snapshot()) {
+      expect(entry.label, `${entry.component} has no name`).toBeTruthy();
+    }
     const result = await agent.act({
       steps: [
         { ref: "Tool", action: "setValue", args: [["draw"]] },

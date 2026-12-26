@@ -2,11 +2,13 @@
  * For tests: the renderer's client (`src/lib/native/client.ts`) connected to the server (`server.ts`) over a Node
  * MessageChannel, as a window's would be over Electron's. Not bundled into the app.
  */
-import { MessageChannel, type MessagePort } from "node:worker_threads";
+import { MessageChannel } from "node:worker_threads";
+import type { MessagePort } from "node:worker_threads";
 
 import type { Layer, ManagedRuntime } from "effect";
 
-import { type ClientPort, makeNative } from "../../src/lib/native/client";
+import { makeNative } from "../../src/lib/native/client";
+import type { ClientPort } from "../../src/lib/native/client";
 import type { AppLog } from "../services/app-log";
 import type { RpcPort } from "./port-protocol";
 import type { Callers, nativeHandlers } from "./procedures";

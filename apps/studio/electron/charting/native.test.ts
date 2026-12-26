@@ -16,10 +16,13 @@ import { beatTimes } from "./beats";
 import { goldenProbabilities, pick, PICK, structure } from "./golden";
 import { callsOf, goldenSongs, loadGolden, namedArray } from "./goldens";
 import type { Grid } from "./grid";
-import { gameRequest, type GameNote, type Note, type SyllableSpan, type TraceEntry } from "./notes";
-import { makeChart, type ChartEngines } from "./pipeline";
+import { gameRequest } from "./notes";
+import type { GameNote, Note, SyllableSpan, TraceEntry } from "./notes";
+import { makeChart } from "./pipeline";
+import type { ChartEngines } from "./pipeline";
 import { midiFromHz, pitchTrack } from "./pitch-track";
-import { applyEnds, applyPitchShifts, endFeatures, featureMatrix, noteFeatures, type PitchTrack } from "./refiners";
+import { applyEnds, applyPitchShifts, endFeatures, featureMatrix, noteFeatures } from "./refiners";
+import type { PitchTrack } from "./refiners";
 
 const LOADER = path.join(import.meta.dirname, "../../native/index.cjs");
 const MODELS = process.env.TUNESTUDIO_CHART_MODELS;
@@ -39,8 +42,11 @@ function worst(a: ArrayLike<number>, b: ArrayLike<number>): number {
   expect(a.length).toBe(b.length);
   let most = 0;
   for (let i = 0; i < a.length; i++) {
-    if (Number.isNaN(a[i]!) || Number.isNaN(b[i]!)) expect([i, Number.isNaN(a[i]!)]).toEqual([i, Number.isNaN(b[i]!)]);
-    else most = Math.max(most, Math.abs(a[i]! - b[i]!));
+    if (Number.isNaN(a[i]!) || Number.isNaN(b[i]!)) {
+      expect([i, Number.isNaN(a[i]!)]).toEqual([i, Number.isNaN(b[i]!)]);
+    } else {
+      most = Math.max(most, Math.abs(a[i]! - b[i]!));
+    }
   }
   return most;
 }
@@ -74,7 +80,7 @@ describe.skipIf(!addon)("native chart functions against the PoC", { timeout: 600
     it(`aligns like ctc-forced-aligner: ${song}`, async () => {
       const golden = loadGolden(song);
       for (const call of callsOf(golden, "ctc_forced_aligner.get_alignments")) {
-        const [emissions, tokens] = call.args as [Float32Array, string[]];
+        const [emissions, tokens] = call.args as [Float32Array, Array<string>];
         const targets = Int32Array.from(
           tokens.flatMap((t) =>
             t === "<star>"
@@ -89,7 +95,7 @@ describe.skipIf(!addon)("native chart functions against the PoC", { timeout: 600
         const frames = emissions.length / 32;
         const { path: got, scores } = await addon!.forcedAlignPath(emissions, 32, 0, frames, targets);
         const [segments, expectedScores] = call.result as [
-          { label: string; start: number; end: number }[],
+          Array<{ label: string; start: number; end: number }>,
           Float32Array,
         ];
         const expected = Int32Array.from(
@@ -102,7 +108,9 @@ describe.skipIf(!addon)("native chart functions against the PoC", { timeout: 600
 
     it.skipIf(!MODELS)(`tracks pitch, loudness, emissions and syllable starts like the PoC: ${song}`, async () => {
       const vocals = namedArray(song, "audio.vocals16k");
-      if (!vocals) return;
+      if (!vocals) {
+        return;
+      }
       const golden = loadGolden(song);
       const f0 = await addon!.trackPitch(model("fcpe-onnx/fcpe.onnx"), vocals);
       const track = pitchTrack(f0, vocals);
@@ -127,8 +135,14 @@ describe.skipIf(!addon)("native chart functions against the PoC", { timeout: 600
       for (let t = 0; t < outputs.frames; t++) {
         const row = outputs.emissions.subarray(t * 31, t * 31 + 31);
         const want = expected.subarray(t * 32, t * 32 + 31);
-        for (let c = 0; c < 31; c++) if (want[c]! > -10) most = Math.max(most, Math.abs(row[c]! - want[c]!));
-        if (row.indexOf(Math.max(...row)) === want.indexOf(Math.max(...want))) argmaxSame++;
+        for (let c = 0; c < 31; c++) {
+          if (want[c]! > -10) {
+            most = Math.max(most, Math.abs(row[c]! - want[c]!));
+          }
+        }
+        if (row.indexOf(Math.max(...row)) === want.indexOf(Math.max(...want))) {
+          argmaxSame++;
+        }
       }
       expect(most).toBeLessThan(0.05);
       expect(argmaxSame / outputs.frames).toBeGreaterThan(0.999);
@@ -138,7 +152,9 @@ describe.skipIf(!addon)("native chart functions against the PoC", { timeout: 600
 
     it.skipIf(!MODELS)(`finds the beats like the PoC: ${song}`, async () => {
       const mix = namedArray(song, "audio.mix22k");
-      if (!mix) return;
+      if (!mix) {
+        return;
+      }
       const [fit] = callsOf(loadGolden(song), "Beats.fit_grid");
       const expected = fit!.args[0] as { beats: Float64Array; downbeats: Float64Array };
       const logits = await addon!.beatLogits(
@@ -154,16 +170,18 @@ describe.skipIf(!addon)("native chart functions against the PoC", { timeout: 600
       const order = golden.calls.filter(
         (c) => c.fn === "autotuner.chart.notes_for_line_game" || c.fn === "Game.extract",
       );
-      const lines: { spans: SyllableSpan[]; expected: GameNote[] }[] = [];
+      const lines: Array<{ spans: Array<SyllableSpan>; expected: Array<GameNote> }> = [];
       let wav: Float32Array | null = null;
       let language = 0;
       order.forEach((call, i) => {
-        if (call.fn !== "autotuner.chart.notes_for_line_game" || order[i + 1]?.fn !== "Game.extract") return;
+        if (call.fn !== "autotuner.chart.notes_for_line_game" || order[i + 1]?.fn !== "Game.extract") {
+          return;
+        }
         wav = call.args[1] as Float32Array;
         language = (call.kwargs as { language: number }).language;
         lines.push({
-          spans: (call.args[0] as (SyllableSpan & { $type: string })[]).map(untagged),
-          expected: (order[i + 1]!.result as (GameNote & { $type: string })[]).map(untagged),
+          spans: (call.args[0] as Array<SyllableSpan & { $type: string }>).map(untagged),
+          expected: (order[i + 1]!.result as Array<GameNote & { $type: string }>).map(untagged),
         });
       });
       const requests = lines.map(({ spans }) => gameRequest(spans, wav!.length, 44_100)!);
@@ -186,7 +204,9 @@ describe.skipIf(!addon)("native chart functions against the PoC", { timeout: 600
         }));
         at += count;
         total += expected.length;
-        if (got.length !== expected.length) return;
+        if (got.length !== expected.length) {
+          return;
+        }
         same += got.filter((g, n) => {
           const e = expected[n]!;
           return (
@@ -205,9 +225,15 @@ describe.skipIf(!addon)("native chart functions against the PoC", { timeout: 600
       const golden = loadGolden(song);
       const vocals16k = namedArray(song, "audio.vocals16k");
       const mix22k = namedArray(song, "audio.mix22k");
-      if (!vocals16k || !mix22k) return;
+      if (!vocals16k || !mix22k) {
+        return;
+      }
       const [stage] = callsOf(golden, "autotuner.pipeline._align_stage");
-      const [, rawLines, languageName] = stage!.args as [string, (LyricLine & { alt_starts: number[] })[], string];
+      const [, rawLines, languageName] = stage!.args as [
+        string,
+        Array<LyricLine & { alt_starts: Array<number> }>,
+        string,
+      ];
       const [line] = callsOf(golden, "autotuner.chart.notes_for_line_game");
       const lines = rawLines.map((l): LyricLine => ({
         text: l.text,
@@ -228,9 +254,9 @@ describe.skipIf(!addon)("native chart functions against the PoC", { timeout: 600
       );
       // The finished lines with their golden notes (marked last, in place).
       const [marked] = callsOf(golden, "autotuner.golden.mark");
-      const expected = (marked!.args_after![0] as (Note & { $type: string })[][]).map((l) => l.map(untagged));
+      const expected = (marked!.args_after![0] as Array<Array<Note & { $type: string }>>).map((l) => l.map(untagged));
       const got = result.lines;
-      const flat = (ls: Note[][]) =>
+      const flat = (ls: Array<Array<Note>>) =>
         ls.flatMap((l) => l.map((n) => `${n.type} ${n.start} ${n.length} ${n.pitch} ${n.text}`));
       const [a, b] = [flat(got), flat(expected)];
       const same = a.filter((n, i) => n === b[i]).length;
@@ -252,7 +278,9 @@ describe.skipIf(!addon)("native chart functions against the PoC", { timeout: 600
       );
       calls.forEach((call, i) => {
         const expected = call.result as [number, number] | null;
-        if (!expected) return expect([ratios[2 * i], ratios[2 * i + 1]]).toEqual([Number.NaN, Number.NaN]);
+        if (!expected) {
+          return expect([ratios[2 * i], ratios[2 * i + 1]]).toEqual([Number.NaN, Number.NaN]);
+        }
         expect(Math.abs(ratios[2 * i]! - expected[0])).toBeLessThan(1e-9);
         expect(Math.abs(ratios[2 * i + 1]! - expected[1])).toBeLessThan(1e-9);
       });
@@ -262,11 +290,11 @@ describe.skipIf(!addon)("native chart functions against the PoC", { timeout: 600
       const golden = loadGolden(song);
       for (const call of callsOf(golden, "autotuner.notefix.apply")) {
         const [notes, trace, track, tuning, scale] = call.args as [
-          (Note & { $type: string })[],
-          TraceEntry[],
+          Array<Note & { $type: string }>,
+          Array<TraceEntry>,
           PitchTrack,
           number,
-          number[] | null,
+          Array<number> | null,
         ];
         const fixed = notes.map(untagged);
         const probabilities = await addon!.predictPitchShifts(
@@ -274,13 +302,13 @@ describe.skipIf(!addon)("native chart functions against the PoC", { timeout: 600
           featureMatrix(noteFeatures(fixed, trace, track, tuning, scale)),
         );
         applyPitchShifts(fixed, probabilities);
-        expect(fixed).toEqual((call.args_after![0] as (Note & { $type: string })[]).map(untagged));
+        expect(fixed).toEqual((call.args_after![0] as Array<Note & { $type: string }>).map(untagged));
       }
       for (const call of callsOf(golden, "autotuner.ends.apply")) {
         const [notes, trace, base, grid] = call.args as [
-          (Note & { $type: string })[],
-          TraceEntry[],
-          number[][],
+          Array<Note & { $type: string }>,
+          Array<TraceEntry>,
+          Array<Array<number>>,
           Grid & { $type: string },
         ];
         const moved = notes.map(untagged);
@@ -289,7 +317,7 @@ describe.skipIf(!addon)("native chart functions against the PoC", { timeout: 600
           featureMatrix(endFeatures(base, trace)),
         );
         applyEnds(moved, trace, deltas, untagged(grid), (call.args[5] as number | undefined) ?? 1);
-        expect(moved).toEqual((call.args_after![0] as (Note & { $type: string })[]).map(untagged));
+        expect(moved).toEqual((call.args_after![0] as Array<Note & { $type: string }>).map(untagged));
       }
       const [byProbabilities] = callsOf(golden, "autotuner.golden.probabilities");
       const X = Float32Array.from(byProbabilities!.args[1] as ArrayLike<number>);
@@ -299,7 +327,7 @@ describe.skipIf(!addon)("native chart functions against the PoC", { timeout: 600
       expect(Math.max(...proba.map((p, k) => Math.abs(p - want[k]!)))).toBeLessThan(1e-6);
       const [byPick] = callsOf(golden, "autotuner.golden.pick");
       const [marked] = callsOf(golden, "autotuner.golden.mark");
-      const [lines, grid] = marked!.args as [(Note & { $type: string })[][], Grid & { $type: string }];
+      const [lines, grid] = marked!.args as [Array<Array<Note & { $type: string }>>, Grid & { $type: string }];
       const s = structure(
         lines.map((l) => l.map(untagged)),
         untagged(grid),

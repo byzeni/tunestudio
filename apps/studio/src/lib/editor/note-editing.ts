@@ -35,10 +35,13 @@ import { createSignal } from "solid-js";
 import type { EditorChart } from "~/lib/native/types";
 
 import type { AutoScroll } from "./autoscroll";
-import { type DrawnNote, drawnNotes, gridStep, type LineBreak, notesAt, onGrid } from "./chart";
-import { type Clip, copyNotes, pasteNotes } from "./clipboard";
+import { drawnNotes, gridStep, notesAt, onGrid } from "./chart";
+import type { DrawnNote, LineBreak } from "./chart";
+import { copyNotes, pasteNotes } from "./clipboard";
+import type { Clip } from "./clipboard";
 import type { ChartDocument } from "./document";
-import { type DragMove, followDrag } from "./drag";
+import { followDrag } from "./drag";
+import type { DragMove } from "./drag";
 import {
   addNote,
   canMerge,
@@ -49,10 +52,8 @@ import {
   hasFlag,
   lengthLimits,
   mergeNotes,
-  type MovePlan,
   moveSelection,
   NOTE_FLAGS,
-  type NoteFlag,
   pitchFits,
   pitchLimits,
   placeNotes,
@@ -65,6 +66,7 @@ import {
   startLimits,
   toggleFlag,
 } from "./edits";
+import type { MovePlan, NoteFlag } from "./edits";
 import {
   adjacentNote,
   breaksInBox,
@@ -73,11 +75,12 @@ import {
   notesInBox,
   notesOnly,
   rangeSelection,
-  type Selection,
   toggled,
 } from "./selection";
+import type { Selection } from "./selection";
 import { otherSinger, singerLabel, singerOf, transferNotes } from "./singers";
-import { createSingersView, type SingersView } from "./singers-view";
+import { createSingersView } from "./singers-view";
+import type { SingersView } from "./singers-view";
 import { pitchName } from "./view";
 
 /** Held past the roll's top or bottom, a dragged note goes a semitone further this often (ms), the rows growing along. */
@@ -120,9 +123,15 @@ export function previewed<T extends { id: number; start: number; duration: numbe
   note: T,
   drag: DragPreview | null,
 ): T {
-  if (!drag?.ids.has(note.id)) return note;
-  if (drag.part === "body") return { ...note, start: note.start + drag.time, pitch: note.pitch + drag.pitch };
-  if (drag.part === "start") return { ...note, start: note.start + drag.time, duration: note.duration - drag.time };
+  if (!drag?.ids.has(note.id)) {
+    return note;
+  }
+  if (drag.part === "body") {
+    return { ...note, start: note.start + drag.time, pitch: note.pitch + drag.pitch };
+  }
+  if (drag.part === "start") {
+    return { ...note, start: note.start + drag.time, duration: note.duration - drag.time };
+  }
   return { ...note, duration: note.duration + drag.time };
 }
 
@@ -149,7 +158,9 @@ export function previewChart(chart: EditorChart, drag: DragPreview): EditorChart
 
 /** "+2 steps", "−1 step" (empty for none). */
 function stepsLabel(steps: number): string {
-  if (steps === 0) return "";
+  if (steps === 0) {
+    return "";
+  }
   return `${steps > 0 ? "+" : "−"}${Math.abs(steps)} ${Math.abs(steps) === 1 ? "step" : "steps"}`;
 }
 
@@ -178,7 +189,7 @@ export interface PointerPress {
 export function createNoteEditing(options: {
   doc: () => ChartDocument<Selection>;
   /** The notes as drawn, by start time. */
-  notes: () => DrawnNote[];
+  notes: () => Array<DrawnNote>;
   selection: () => Selection;
   setSelection: (selection: Selection) => void;
   /** The song's length (seconds): notes stay inside it. */
@@ -195,11 +206,11 @@ export function createNoteEditing(options: {
   /** A pitch (MIDI) the user just landed on: a note dragged or moved up or down, or one drawn (to hear it). */
   onPitch?: (midi: number) => void;
   /** A: works out the selected notes' pitch (in main; slow), then hands it to `applyPitches`. */
-  onAutoPitch?: (ids: number[]) => void;
+  onAutoPitch?: (ids: Array<number>) => void;
   /** Where the view starts (seconds): a drag counts how far it scrolled. */
   viewStart?: () => number;
   /** The line breaks as drawn, by time. */
-  breaks: () => LineBreak[];
+  breaks: () => Array<LineBreak>;
   /** The active singer (new notes and paste go to them) and the hidden ones; one of its own when not given. */
   singers?: SingersView;
   /** Moving one break on its own, across notes too (`break-editing.ts`): a drag of its marker, or ← / →. */
@@ -241,9 +252,11 @@ export function createNoteEditing(options: {
    * Copies the selected notes (and the selected breaks around them): the breaks it took, null when no note is
    * selected, or false when it can't copy them (it said why).
    */
-  const copy = (): number[] | null | false => {
+  const copy = (): Array<number> | null | false => {
     const ids = selected();
-    if (ids.length === 0) return null;
+    if (ids.length === 0) {
+      return null;
+    }
     const copied = copyNotes(chart(), new Set(ids), new Set(selectedBreaks()));
     if (!copied) {
       options.onRefused("Copy one singer's notes at a time.");
@@ -253,32 +266,40 @@ export function createNoteEditing(options: {
     return copied.breaks;
   };
 
-  const select = (ids: readonly number[], breaks: readonly number[] = []) =>
+  const select = (ids: ReadonlyArray<number>, breaks: ReadonlyArray<number> = []) =>
     options.setSelection({ notes: ids, breaks });
   const chart = () => options.doc().chart();
 
-  const nudge = (ids: number[], breaks: number[], delta: number) => {
+  const nudge = (ids: Array<number>, breaks: Array<number>, delta: number) => {
     const current = chart();
     const plan = planMove(current, options.length(), new Set(ids), new Set(breaks));
-    if (!fits(delta, plan.limits)) return;
+    if (!fits(delta, plan.limits)) {
+      return;
+    }
     options.doc().edit(`Move ${things(ids.length, breaks.length)}`, (tx) => moveSelection(tx, current, plan, delta), {
       merge: `move:${ids.join()}:${breaks.join()}`,
     });
   };
 
-  const lengthen = (ids: number[], delta: number) => {
+  const lengthen = (ids: Array<number>, delta: number) => {
     const current = chart();
     const limits = lengthLimits(placeNotes(current, options.length()), new Set(ids), gridStep(current));
-    if (!fits(delta, limits)) return;
+    if (!fits(delta, limits)) {
+      return;
+    }
     options.doc().edit(`Change length of ${count(ids.length)}`, (tx) => resizeNotes(tx, current, ids, delta), {
       merge: `length:${ids.join()}`,
     });
   };
 
-  const repitch = (ids: number[], semitones: number) => {
-    if (!pitchFits(chart(), new Set(ids), semitones)) return;
+  const repitch = (ids: Array<number>, semitones: number) => {
+    if (!pitchFits(chart(), new Set(ids), semitones)) {
+      return;
+    }
     const first = options.notes().find((note) => note.id === ids[0]);
-    if (first) options.onPitch?.(first.pitch + semitones);
+    if (first) {
+      options.onPitch?.(first.pitch + semitones);
+    }
     options.doc().edit(`Change pitch of ${count(ids.length)}`, (tx) => shiftPitch(tx, ids, semitones), {
       merge: `pitch:${ids.join()}`,
     });
@@ -287,7 +308,9 @@ export function createNoteEditing(options: {
   /** Selects the next (or previous) note; false when there is none (Tab then moves focus on as usual). */
   const step = (direction: 1 | -1): boolean => {
     const next = adjacentNote(options.notes(), selected(), direction, options.playheadTime());
-    if (!next) return false;
+    if (!next) {
+      return false;
+    }
     anchor = next.id;
     singers.choose(next.singer);
     select([next.id]);
@@ -323,17 +346,21 @@ export function createNoteEditing(options: {
   };
 
   /** Splits `targets` at `time` (those it can), as one edit; selects both parts of each. */
-  const split = (targets: DrawnNote[], time: number) => {
+  const split = (targets: Array<DrawnNote>, time: number) => {
     const current = chart();
     const fitting = targets.filter((note) => canSplit(current, note, time));
-    if (fitting.length === 0) return false;
-    const seconds: number[] = [];
+    if (fitting.length === 0) {
+      return false;
+    }
+    const seconds: Array<number> = [];
     options.doc().edit(
       `Split ${count(fitting.length)}`,
       (tx) => {
         for (const note of fitting) {
           const second = splitNote(tx, current, note.id, time);
-          if (second !== null) seconds.push(second);
+          if (second !== null) {
+            seconds.push(second);
+          }
         }
       },
       { selectionAfter: () => notesOnly([...fitting.map((note) => note.id), ...seconds]) },
@@ -346,8 +373,9 @@ export function createNoteEditing(options: {
   const commands = {
     /** Splits the selected notes the playhead is in, or any it is in with nothing selected. */
     splitAtPlayhead() {
-      if (!split(playheadNotes(), options.playheadTime()))
+      if (!split(playheadNotes(), options.playheadTime())) {
         options.onRefused("Put the playhead inside a note, a step or more from its ends, to split it.");
+      }
     },
     canSplitAtPlayhead: () => playheadNotes().some((note) => canSplit(chart(), note, options.playheadTime())),
     merge() {
@@ -356,11 +384,13 @@ export function createNoteEditing(options: {
       options.doc().edit(`Merge ${count(ids.length)}`, (tx) => (merged = mergeNotes(tx, chart(), new Set(ids))), {
         selectionAfter: () => notesOnly(merged === null ? ids : [merged]),
       });
-      if (merged === null) options.onRefused("Select notes next to each other in one line to merge them.");
+      if (merged === null) {
+        options.onRefused("Select notes next to each other in one line to merge them.");
+      }
     },
     canMerge: () => canMerge(chart(), new Set(selected())),
     /** In a duet: which singers (indexes) sing the selected notes (none selected: empty). */
-    sungBy(): number[] {
+    sungBy(): Array<number> {
       const ids = new Set(selected());
       return chart()
         .singers.filter((singer) => singer.lines.some((line) => line.notes.some((note) => ids.has(note.id))))
@@ -376,7 +406,9 @@ export function createNoteEditing(options: {
       const ids = new Set(selected());
       const from = to && otherSinger(current, to.id);
       const moving = from ? from.lines.flatMap((line) => line.notes).filter((note) => ids.has(note.id)) : [];
-      if (!to || moving.length === 0) return;
+      if (!to || moving.length === 0) {
+        return;
+      }
       const kept = [...ids].filter((id) => !moving.some((note) => note.id === id));
       // Empty when no edit ran (the document stopped after a failed save).
       const done: { result?: ReturnType<typeof transferNotes> } = {};
@@ -390,8 +422,11 @@ export function createNoteEditing(options: {
               notesOnly(done.result && "ids" in done.result ? [...kept, ...done.result.ids] : [...ids]),
           },
         );
-      if (done.result && "refused" in done.result) options.onRefused(done.result.refused);
-      else if (done.result) singers.choose(to.index);
+      if (done.result && "refused" in done.result) {
+        options.onRefused(done.result.refused);
+      } else if (done.result) {
+        singers.choose(to.index);
+      }
     },
     /** The singer Copy to would copy the selected notes to: the other one of a duet, if they are one singer's. */
     copyTarget() {
@@ -403,7 +438,9 @@ export function createNoteEditing(options: {
     copyToOther() {
       const ids = selected();
       const to = commands.copyTarget();
-      if (ids.length === 0 || !to) return;
+      if (ids.length === 0 || !to) {
+        return;
+      }
       const current = chart();
       const done: { result?: ReturnType<typeof transferNotes> } = {};
       options
@@ -413,12 +450,17 @@ export function createNoteEditing(options: {
           (tx) => (done.result = transferNotes(tx, current, new Set(ids), { copy: true })),
           { selectionAfter: () => notesOnly(done.result && "ids" in done.result ? done.result.ids : ids) },
         );
-      if (done.result && "refused" in done.result) options.onRefused(done.result.refused);
-      else if (done.result) singers.choose(to.index);
+      if (done.result && "refused" in done.result) {
+        options.onRefused(done.result.refused);
+      } else if (done.result) {
+        singers.choose(to.index);
+      }
     },
     autoPitch() {
       const ids = selected();
-      if (ids.length) options.onAutoPitch?.(ids);
+      if (ids.length) {
+        options.onAutoPitch?.(ids);
+      }
     },
     toggleFlag(flag: NoteFlag) {
       const ids = selected();
@@ -491,7 +533,9 @@ export function createNoteEditing(options: {
   ) => {
     const current = chart();
     const ids = new Set(selection.notes);
-    if (!ids.has(note.id)) return;
+    if (!ids.has(note.id)) {
+      return;
+    }
     // Only a move takes the selected breaks along.
     const plan = part === "body" ? planMove(current, options.length(), ids, new Set(selection.breaks)) : null;
     const unit = gridStep(current);
@@ -510,12 +554,16 @@ export function createNoteEditing(options: {
      */
     let edge: { way: 1 | -1; pitch: number; timer: ReturnType<typeof setInterval> } | null = null;
     const leaveEdge = () => {
-      if (edge) clearInterval(edge.timer);
+      if (edge) {
+        clearInterval(edge.timer);
+      }
       edge = null;
     };
     /** How far the pointer has moved in pitch, by the rows as drawn now (null: no rows given, go by px). */
     const pitchMoved = (clientY: number): number | null => {
-      if (pressPitch === undefined || !scale.pitchAt) return null;
+      if (pressPitch === undefined || !scale.pitchAt) {
+        return null;
+      }
       const at = scale.pitchAt(clientY);
       const rows = scale.rows?.();
       const way = !rows ? 0 : at > rows.high + 0.5 ? 1 : at < rows.low - 0.5 ? -1 : 0;
@@ -528,8 +576,12 @@ export function createNoteEditing(options: {
         // One past the last row, then on.
         const start = (way === 1 ? rows!.high : rows!.low) + way;
         const timer = setInterval(() => {
-          if (edge) edge.pitch += way;
-          if (lastMove) onMove(lastMove);
+          if (edge) {
+            edge.pitch += way;
+          }
+          if (lastMove) {
+            onMove(lastMove);
+          }
         }, EDGE_STEP_MS);
         edge = { way, pitch: start, timer };
       }
@@ -545,11 +597,16 @@ export function createNoteEditing(options: {
     const onMove = (move: DragMove) => {
       lastMove = move;
       const { dx, dy, scrolled, event } = move;
-      if (event.shiftKey && part === "body") locked ??= Math.abs(dx) >= Math.abs(dy) ? "time" : "pitch";
-      else locked = null;
+      if (event.shiftKey && part === "body") {
+        locked ??= Math.abs(dx) >= Math.abs(dy) ? "time" : "pitch";
+      } else {
+        locked = null;
+      }
       const seconds = locked === "pitch" ? 0 : snapDelta(dx / scale.pxPerSecond + scrolled, unit, time);
       // Locked to time, the pitch doesn't change: nothing to step past the roll's edge for.
-      if (locked === "time") leaveEdge();
+      if (locked === "time") {
+        leaveEdge();
+      }
       const semitones =
         part !== "body" || locked === "time"
           ? 0
@@ -559,7 +616,9 @@ export function createNoteEditing(options: {
         part === "body"
           ? [stepsLabel(steps), pitchName(note.pitch + semitones)].filter(Boolean).join(" · ")
           : stepsLabel(steps) || "±0";
-      if (semitones !== (latest?.pitch ?? 0)) options.onPitch?.(note.pitch + semitones);
+      if (semitones !== (latest?.pitch ?? 0)) {
+        options.onPitch?.(note.pitch + semitones);
+      }
       latest = { ids, plan, part, time: seconds, pitch: semitones, anchor: { note: note.id }, label };
       setDrag(latest);
     };
@@ -578,8 +637,11 @@ export function createNoteEditing(options: {
         setDrag(null);
       },
       onUp: (dragged) => {
-        if (latest && (latest.time !== 0 || latest.pitch !== 0)) commitDrag(latest);
-        else if (!dragged && justThis) select([note.id]);
+        if (latest && (latest.time !== 0 || latest.pitch !== 0)) {
+          commitDrag(latest);
+        } else if (!dragged && justThis) {
+          select([note.id]);
+        }
       },
     });
   };
@@ -611,8 +673,11 @@ export function createNoteEditing(options: {
         setDrag(null);
       },
       onUp: (dragged) => {
-        if (latest && latest.time !== 0) commitDrag(latest);
-        else if (!dragged) options.setSelection(breaksOnly([item.lineId]));
+        if (latest && latest.time !== 0) {
+          commitDrag(latest);
+        } else if (!dragged) {
+          options.setSelection(breaksOnly([item.lineId]));
+        }
       },
     });
   };
@@ -666,7 +731,9 @@ export function createNoteEditing(options: {
           if (drawn) {
             lastLength = drawn.duration;
             add(drawn.start, drawn.duration, drawn.pitch);
-          } else if (!dragged) add(start, clickLength(), at.pitch);
+          } else if (!dragged) {
+            add(start, clickLength(), at.pitch);
+          }
         },
       });
     },
@@ -702,15 +769,24 @@ export function createNoteEditing(options: {
     finishLyric(text: string | null, move?: 1 | -1) {
       const id = editingLyric();
       setEditingLyric(null);
-      if (id === null) return;
+      if (id === null) {
+        return;
+      }
       // An unchanged syllable isn't an edit (nor does it make the note count as changed by hand).
-      if (text !== null)
+      if (text !== null) {
         options.doc().edit("Change syllable", (tx) => {
-          if (tx.note(id)?.lyric !== text) tx.updateNote(id, { lyric: text });
+          if (tx.note(id)?.lyric !== text) {
+            tx.updateNote(id, { lyric: text });
+          }
         });
-      if (!move) return;
+      }
+      if (!move) {
+        return;
+      }
       const next = adjacentNote(options.notes(), [id], move, 0);
-      if (!next) return;
+      if (!next) {
+        return;
+      }
       startLyric(next.id);
       options.onReveal(next);
     },
@@ -734,11 +810,15 @@ export function createNoteEditing(options: {
       } else {
         anchor = note.id;
         lastLength = note.duration;
-        if (!next.notes.includes(note.id)) next = notesOnly([note.id]);
+        if (!next.notes.includes(note.id)) {
+          next = notesOnly([note.id]);
+        }
       }
       select(next.notes, next.breaks);
       const justThis = !press.shiftKey && next.notes.length + next.breaks.length > 1;
-      if (scale) follow(note, press, part, scale, next, justThis);
+      if (scale) {
+        follow(note, press, part, scale, next, justThis);
+      }
     },
 
     /**
@@ -751,9 +831,11 @@ export function createNoteEditing(options: {
       singers.choose(item.singer);
       const ids = selected();
       const breaks = selectedBreaks();
-      if (press.metaKey || press.ctrlKey) select(ids, toggled(breaks, item.lineId));
-      else if (press.shiftKey) select(ids, [...new Set([...breaks, item.lineId])]);
-      else if (breaks.includes(item.lineId) && ids.length + breaks.length > 1) {
+      if (press.metaKey || press.ctrlKey) {
+        select(ids, toggled(breaks, item.lineId));
+      } else if (press.shiftKey) {
+        select(ids, [...new Set([...breaks, item.lineId])]);
+      } else if (breaks.includes(item.lineId) && ids.length + breaks.length > 1) {
         followTime(item, press, pxPerSecond, { notes: ids, breaks });
       } else {
         options.setSelection(breaksOnly([item.lineId]));
@@ -764,7 +846,9 @@ export function createNoteEditing(options: {
     /** The selection being dragged by one of its break markers: where that break would go, and the drag's label. */
     markerDrag(): { lineId: number; time: number; label: string } | null {
       const moving = drag();
-      if (!moving?.plan || !("lineBreak" in moving.anchor)) return null;
+      if (!moving?.plan || !("lineBreak" in moving.anchor)) {
+        return null;
+      }
       const lineId = moving.anchor.lineBreak;
       const moved = moving.plan.breakAt(lineId, moving.time);
       return moved && { lineId, time: moved.time, label: moving.label };
@@ -782,7 +866,9 @@ export function createNoteEditing(options: {
     /** Copies the selected notes and deletes them, with the breaks the copy took (others selected stay). */
     cutSelection(): string | null | false {
       const breaks = copy();
-      if (!breaks) return breaks;
+      if (!breaks) {
+        return breaks;
+      }
       commands.remove("Cut", breaks);
       return clip!.text;
     },
@@ -792,7 +878,9 @@ export function createNoteEditing(options: {
      * (`text`; something else copied since isn't notes). Returns whether it did.
      */
     pasteClip(text?: string): boolean {
-      if (!clip || (text !== undefined && text !== clip.text)) return false;
+      if (!clip || (text !== undefined && text !== clip.text)) {
+        return false;
+      }
       const singerId = singerFor();
       if (singerId === null) {
         options.onRefused("This chart has no singer to add notes to.");
@@ -800,13 +888,15 @@ export function createNoteEditing(options: {
       }
       const pasted = clip;
       const target = { singerId, at: options.playheadTime(), length: options.length() };
-      let ids: number[] = [];
+      let ids: Array<number> = [];
       options
         .doc()
         .edit(`Paste ${count(pasted.notes.length)}`, (tx) => (ids = pasteNotes(tx, chart(), pasted, target)), {
           selectionAfter: () => notesOnly(ids),
         });
-      if (ids.length === 0) options.onRefused("There's no room to paste here: it would be past the song's end.");
+      if (ids.length === 0) {
+        options.onRefused("There's no room to paste here: it would be past the song's end.");
+      }
       return true;
     },
 
@@ -815,7 +905,7 @@ export function createNoteEditing(options: {
      * id: start and length), since it worked from their timing.
      */
     applyPitches(
-      pitches: readonly { id: number; pitch: number }[],
+      pitches: ReadonlyArray<{ id: number; pitch: number }>,
       asked: ReadonlyMap<number, { start: number; duration: number; pitch: number }>,
     ): number {
       // Every singer's notes: one hidden meanwhile still gets its pitch.
@@ -836,7 +926,9 @@ export function createNoteEditing(options: {
         );
       });
       options.doc().edit(`Auto pitch ${count(changed.length)}`, (tx) => {
-        for (const { id, pitch } of changed) tx.updateNote(id, { pitch });
+        for (const { id, pitch } of changed) {
+          tx.updateNote(id, { pitch });
+        }
       });
       return changed.length;
     },
@@ -848,7 +940,9 @@ export function createNoteEditing(options: {
     menuOpen(note: DrawnNote) {
       cancelDrag?.();
       singers.choose(note.singer);
-      if (selected().includes(note.id)) return;
+      if (selected().includes(note.id)) {
+        return;
+      }
       anchor = note.id;
       select([note.id]);
     },
@@ -868,8 +962,11 @@ export function createNoteEditing(options: {
           .map((note) => note.singer),
       );
       const breaks = breaksInBox(options.breaks(), area, singers);
-      if (add) select([...new Set([...selected(), ...notes])], [...new Set([...selectedBreaks(), ...breaks])]);
-      else select(notes, breaks);
+      if (add) {
+        select([...new Set([...selected(), ...notes])], [...new Set([...selectedBreaks(), ...breaks])]);
+      } else {
+        select(notes, breaks);
+      }
     },
 
     /** Handles a key for the selection; returns whether it did (so the caller prevents the default). */
@@ -883,7 +980,9 @@ export function createNoteEditing(options: {
     }): boolean {
       if (cancelDrag) {
         // During a drag only Esc counts: it puts the notes back.
-        if (event.key === "Escape") cancelDrag();
+        if (event.key === "Escape") {
+          cancelDrag();
+        }
         return event.key === "Escape";
       }
       const command = event.metaKey || event.ctrlKey;
@@ -895,11 +994,17 @@ export function createNoteEditing(options: {
         commands.splitAtPlayhead();
         return true;
       }
-      if (command || event.altKey) return false;
-      if (event.key === "Tab") return step(event.shiftKey ? -1 : 1);
+      if (command || event.altKey) {
+        return false;
+      }
+      if (event.key === "Tab") {
+        return step(event.shiftKey ? -1 : 1);
+      }
       const ids = selected();
       const breaks = selectedBreaks();
-      if (ids.length === 0 && breaks.length === 0) return false;
+      if (ids.length === 0 && breaks.length === 0) {
+        return false;
+      }
       if (event.key === "Escape") {
         select([]);
         return true;
@@ -910,9 +1015,14 @@ export function createNoteEditing(options: {
           const direction = event.key === "ArrowRight" ? 1 : -1;
           // Just a break: on its own, over notes too.
           if (ids.length === 0 && breaks.length === 1) {
-            if (!event.shiftKey) options.oneBreak?.nudge(breaks[0]!, direction);
-          } else if (!event.shiftKey) nudge(ids, breaks, direction * gridStep(chart()));
-          else if (ids.length > 0) lengthen(ids, direction * gridStep(chart()));
+            if (!event.shiftKey) {
+              options.oneBreak?.nudge(breaks[0]!, direction);
+            }
+          } else if (!event.shiftKey) {
+            nudge(ids, breaks, direction * gridStep(chart()));
+          } else if (ids.length > 0) {
+            lengthen(ids, direction * gridStep(chart()));
+          }
           return true;
         }
         case "Delete":
@@ -921,7 +1031,9 @@ export function createNoteEditing(options: {
           return true;
       }
       // The rest is for notes.
-      if (ids.length === 0) return false;
+      if (ids.length === 0) {
+        return false;
+      }
       if (event.key === "Enter" && ids.length === 1) {
         startLyric(ids[0]!);
         return true;
@@ -933,13 +1045,22 @@ export function createNoteEditing(options: {
           return true;
       }
       const key = event.key.toLowerCase();
-      if (event.shiftKey) return false;
-      if (key === "m") commands.merge();
+      if (event.shiftKey) {
+        return false;
+      }
+      if (key === "m") {
+        commands.merge();
+      }
       // Held down, A doesn't start it again each time a run ends.
       else if (key === "a") {
-        if (!event.repeat) commands.autoPitch();
-      } else if (flagFor(key)) commands.toggleFlag(flagFor(key)!);
-      else return false;
+        if (!event.repeat) {
+          commands.autoPitch();
+        }
+      } else if (flagFor(key)) {
+        commands.toggleFlag(flagFor(key)!);
+      } else {
+        return false;
+      }
       return true;
     },
   };

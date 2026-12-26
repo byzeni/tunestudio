@@ -5,7 +5,8 @@ import {
   SliderThumb,
   SliderTrack,
 } from "@ui-sdk/solid/slider";
-import { For, omit, type ComponentProps } from "solid-js";
+import { For, omit } from "solid-js";
+import type { ComponentProps } from "solid-js";
 
 import { cn, stateClass } from "~/lib/utils";
 

@@ -3,8 +3,10 @@ import path from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { launchStudio, type Studio } from "./app.ts";
-import { answerDialogs, type SongFixture, songFixture, stubDesktop } from "./fixtures.ts";
+import { launchStudio } from "./app.ts";
+import type { Studio } from "./app.ts";
+import { answerDialogs, songFixture, stubDesktop } from "./fixtures.ts";
+import type { SongFixture } from "./fixtures.ts";
 
 let studio: Studio;
 let song: SongFixture;

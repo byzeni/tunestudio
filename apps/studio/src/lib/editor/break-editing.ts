@@ -22,7 +22,8 @@ import {
   removeBreak,
   stepBreak,
 } from "./breaks";
-import { type LineBreak, lineBreaks } from "./chart";
+import { lineBreaks } from "./chart";
+import type { LineBreak } from "./chart";
 import type { ChartDocument } from "./document";
 import { followDrag } from "./drag";
 import type { Selection } from "./selection";
@@ -42,7 +43,7 @@ export function createBreakEditing(options: {
   /** The singer (id) new breaks go to. */
   singer: () => number | null;
   /** In a duet: the singers (ids) a double-click on the lane may add a break for, the active one first. */
-  singers?: () => number[];
+  singers?: () => Array<number>;
   /** A double-click or Line break after added a break for this singer (id): it becomes the active one. */
   onSinger?: (singerId: number) => void;
   playheadTime: () => number;
@@ -101,8 +102,11 @@ export function createBreakEditing(options: {
         { selectionAfter: () => (added ? renamed(added.split, added.created, null) : options.selection()) },
       );
     }
-    if (!added) options.onRefused("Put the line break between two notes of a line.");
-    else if (singerId !== null && singerId !== active) options.onSinger?.(singerId);
+    if (!added) {
+      options.onRefused("Put the line break between two notes of a line.");
+    } else if (singerId !== null && singerId !== active) {
+      options.onSinger?.(singerId);
+    }
   };
 
   /** A break with default timing after the selected notes. */
@@ -115,8 +119,11 @@ export function createBreakEditing(options: {
       selectionAfter: () =>
         typeof result === "string" ? options.selection() : renamed(result.split, result.created, null),
     });
-    if (typeof result === "string") options.onRefused(result);
-    else if (result.singerId !== options.singer()) options.onSinger?.(result.singerId);
+    if (typeof result === "string") {
+      options.onRefused(result);
+    } else if (result.singerId !== options.singer()) {
+      options.onSinger?.(result.singerId);
+    }
   };
 
   /** B: after the selected notes, or with none in the gap nearest the playhead, with default timing. */
@@ -126,11 +133,16 @@ export function createBreakEditing(options: {
         .singers.flatMap((singer) => singer.lines.flatMap((line) => line.notes))
         .map((note) => note.id),
     );
-    if (options.selection().notes.some((id) => notes.has(id))) return addAfter();
+    if (options.selection().notes.some((id) => notes.has(id))) {
+      return addAfter();
+    }
     const singerId = options.singer();
     const at = singerId === null ? null : nearestGap(chart(), singerId, options.playheadTime());
-    if (typeof at === "number") add(at, true);
-    else options.onRefused(at ?? "There's no gap between notes here for a line break.");
+    if (typeof at === "number") {
+      add(at, true);
+    } else {
+      options.onRefused(at ?? "There's no gap between notes here for a line break.");
+    }
   };
 
   /** How many notes a break at `time` moves to the other line. */
@@ -138,7 +150,9 @@ export function createBreakEditing(options: {
     const around = linesAround(chart(), lineId);
     const line = around?.lines[around.index];
     const next = around?.lines[around.index + 1];
-    if (!line || !next) return 0;
+    if (!line || !next) {
+      return 0;
+    }
     return (
       line.notes.filter((note) => note.start >= time).length + next.notes.filter((note) => note.start < time).length
     );
@@ -159,7 +173,9 @@ export function createBreakEditing(options: {
       cancelDrag?.();
       const current = chart();
       const range = breakRange(current, item.lineId);
-      if (!range) return;
+      if (!range) {
+        return;
+      }
       /** The drag as last shown (the signal is written on the next microtask; a release can come first). */
       let latest: BreakDrag | null = null;
       setActive(true);
@@ -198,7 +214,9 @@ export function createBreakEditing(options: {
       const current = chart();
       const item = lineBreaks(current).find((each) => each.lineId === lineId);
       const time = item && stepBreak(current, lineId, item.time, direction);
-      if (time === null || time === undefined) return;
+      if (time === null || time === undefined) {
+        return;
+      }
       options
         .doc()
         .edit("Move line break", (tx) => void moveBreak(tx, current, lineId, time), { merge: `break:${lineId}` });
@@ -211,7 +229,9 @@ export function createBreakEditing(options: {
 
     /** Reset timing (a marker's menu): the break follows the default rule again, as the gap around it changes. */
     resetTiming(item: LineBreak) {
-      if (item.auto) return;
+      if (item.auto) {
+        return;
+      }
       options
         .doc()
         .edit("Reset line break timing", (tx) => tx.updateLine(item.lineId, { switchStart: null, switchEnd: null }));
@@ -237,13 +257,19 @@ export function createBreakEditing(options: {
       repeat?: boolean;
     }): boolean {
       if (cancelDrag) {
-        if (event.key === "Escape") cancelDrag();
+        if (event.key === "Escape") {
+          cancelDrag();
+        }
         return event.key === "Escape";
       }
-      if (event.metaKey || event.ctrlKey || event.altKey) return false;
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return false;
+      }
       if (event.key.toLowerCase() === "b" && !event.shiftKey) {
         // Held, it adds one break, not one per repeat.
-        if (!event.repeat && !options.busy?.()) addHere();
+        if (!event.repeat && !options.busy?.()) {
+          addHere();
+        }
         return true;
       }
       return false;

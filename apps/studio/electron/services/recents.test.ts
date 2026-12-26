@@ -68,7 +68,9 @@ describe("Recents", () => {
     const [removed, restored] = await run(
       Effect.gen(function* () {
         const recents = yield* Recents;
-        for (const entry of [a, b, c]) yield* recents.add(entry);
+        for (const entry of [a, b, c]) {
+          yield* recents.add(entry);
+        }
         yield* recents.remove(b.path);
         const afterRemove = yield* recents.list;
         yield* recents.restore(b);

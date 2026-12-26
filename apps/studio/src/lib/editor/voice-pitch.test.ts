@@ -17,7 +17,9 @@ function tone(hz: number, level = 0.3): Float32Array {
 
 describe("the pitch sung into the microphone", () => {
   it("finds the pitch of sung notes, low and high", () => {
-    for (const hz of [110, 196, 261.63, 440, 880]) expect(detectPitch(tone(hz), RATE)!).toBeCloseTo(hz, 0);
+    for (const hz of [110, 196, 261.63, 440, 880]) {
+      expect(detectPitch(tone(hz), RATE)!).toBeCloseTo(hz, 0);
+    }
     expect(hzToMidi(detectPitch(tone(440), RATE)!)).toBeCloseTo(69, 1);
   });
 
@@ -25,7 +27,7 @@ describe("the pitch sung into the microphone", () => {
     expect(detectPitch(tone(440, 0.001), RATE)).toBeNull();
     let seed = 1;
     const noise = Float32Array.from({ length: 2048 }, () => {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      seed = (Math.imul(seed, 1_664_525) + 1_013_904_223) >>> 0;
       return (seed / 2 ** 32 - 0.5) * 0.5;
     });
     expect(detectPitch(noise, RATE)).toBeNull();

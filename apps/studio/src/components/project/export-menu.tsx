@@ -16,7 +16,8 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import { type Game, tryLabel } from "~/lib/games";
+import { tryLabel } from "~/lib/games";
+import type { Game } from "~/lib/games";
 
 /**
  * The title bar's Export menu: for games (a song folder: the chart with its audio, video and cover), for USDB (the
@@ -26,7 +27,7 @@ import { type Game, tryLabel } from "~/lib/games";
 export function ExportMenu(props: {
   busy: boolean;
   /** The games available, in `GAMES` order. */
-  games: readonly Game[];
+  games: ReadonlyArray<Game>;
   /** The game the try key starts, whose item shows the key. */
   shortcutGame: Game | null;
   /** The try key, as shown. */
@@ -41,7 +42,9 @@ export function ExportMenu(props: {
   return (
     <DropdownMenu
       onOpenChange={(open: boolean) => {
-        if (open) props.onOpen?.();
+        if (open) {
+          props.onOpen?.();
+        }
       }}
     >
       <DropdownMenuTrigger

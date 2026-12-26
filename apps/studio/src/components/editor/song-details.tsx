@@ -11,9 +11,11 @@ import type { Selection } from "~/lib/editor/selection";
 import type { SongMarkers } from "~/lib/editor/song-markers";
 import type { EditorChart, LyricsLine, ProjectMedia } from "~/lib/native/types";
 
-import { type ArtworkActions, CoverDialog } from "./song-artwork";
+import { CoverDialog } from "./song-artwork";
+import type { ArtworkActions } from "./song-artwork";
 import { SongDetailsDialog } from "./song-details-dialog";
-import { type MediaActions, SongFiles } from "./song-files";
+import { SongFiles } from "./song-files";
+import type { MediaActions } from "./song-files";
 import { SongTiming } from "./song-timing";
 
 export function SongDetails(props: {
@@ -21,18 +23,18 @@ export function SongDetails(props: {
   onOpenChange: (open: boolean) => void;
   doc: ChartDocument<Selection>;
   chart: EditorChart;
-  media: readonly ProjectMedia[];
+  media: ReadonlyArray<ProjectMedia>;
   artwork: ArtworkActions;
   songMedia: MediaActions;
   markers: SongMarkers;
   /** The lines of the selected notes (the medley is set from them). */
-  selectedLines: () => readonly LineSpan[];
+  selectedLines: () => ReadonlyArray<LineSpan>;
   playheadTime: () => number;
   /** How long the audio is (seconds; Infinity before it is known): notes stay inside it. */
   audioLength: () => number;
   /** Plays from `seconds`. */
   onPlayFrom: (seconds: number) => void;
-  lyrics?: readonly LyricsLine[];
+  lyrics?: ReadonlyArray<LyricsLine>;
 }) {
   const [coverOpen, setCoverOpen] = createSignal(false);
   const edit = (label: string, build: Parameters<ChartDocument<Selection>["edit"]>[1]) => props.doc.edit(label, build);
@@ -40,7 +42,9 @@ export function SongDetails(props: {
   const setGap = (seconds: number) => {
     const chart = props.doc.chart();
     const length = props.audioLength();
-    if (Math.abs(seconds - chart.gap) < 1e-9) return null;
+    if (Math.abs(seconds - chart.gap) < 1e-9) {
+      return null;
+    }
     return props.doc.tryEdit("Change gap", (tx) => changeGap(tx, chart, seconds, length));
   };
   return (

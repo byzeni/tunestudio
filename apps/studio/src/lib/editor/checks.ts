@@ -15,7 +15,7 @@ export interface ChartProblem {
   key: string;
   message: string;
   /** The notes it is about (none for a line break). */
-  noteIds: number[];
+  noteIds: Array<number>;
   /** The line break it is about, by the line it ends. */
   lineId?: number;
   /** Where it is (seconds), from its start to its end. */
@@ -30,8 +30,8 @@ interface CheckedNote {
 }
 
 /** Runs of notes that touch each other's time, as one problem each. */
-function runs(notes: CheckedNote[], key: string, message: string): ChartProblem[] {
-  const problems: ChartProblem[] = [];
+function runs(notes: Array<CheckedNote>, key: string, message: string): Array<ChartProblem> {
+  const problems: Array<ChartProblem> = [];
   for (const note of notes) {
     const last = problems.at(-1);
     if (last && note.start < last.end + EPSILON) {
@@ -45,17 +45,19 @@ function runs(notes: CheckedNote[], key: string, message: string): ChartProblem[
 }
 
 /** `notes` as one problem, if there are any. */
-function together(notes: CheckedNote[], key: string, message: string): ChartProblem[] {
+function together(notes: Array<CheckedNote>, key: string, message: string): Array<ChartProblem> {
   const first = notes[0];
-  if (!first) return [];
+  if (!first) {
+    return [];
+  }
   const ids = notes.map((note) => note.id);
   const end = Math.max(...notes.map((note) => note.end));
   return [{ key: `${key}:${first.id}`, message, noteIds: ids, start: first.start, end }];
 }
 
 /** Every problem in the chart, by time. `length` is the song's (seconds; 0 while unknown). */
-export function chartProblems(chart: EditorChart, length: number): ChartProblem[] {
-  const problems: ChartProblem[] = [];
+export function chartProblems(chart: EditorChart, length: number): Array<ChartProblem> {
+  const problems: Array<ChartProblem> = [];
   const { start: played, end: stops } = chart.song;
   const overlapping = overlappingNotes(chart);
   for (const singer of chart.singers) {
@@ -117,7 +119,9 @@ export function chartProblems(chart: EditorChart, length: number): ChartProblem[
   const stored = new Map(chart.singers.flatMap((singer) => singer.lines).map((line) => [line.id, line.switchStart]));
   for (const item of lineBreaks(chart)) {
     const time = stored.get(item.lineId);
-    if (time === null || time === undefined) continue;
+    if (time === null || time === undefined) {
+      continue;
+    }
     if (time < item.gapStart - EPSILON || time > item.gapEnd + EPSILON) {
       problems.push({
         key: `break:${item.lineId}`,

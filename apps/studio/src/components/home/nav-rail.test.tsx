@@ -21,7 +21,9 @@ describe("NavRail", () => {
     const onSelect = vi.fn();
     render(() => <NavRail active="home" onSelect={onSelect} />);
     const components = agent.snapshot().filter((entry) => !entry.offPage);
-    for (const entry of components) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    for (const entry of components) {
+      expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    }
     expect(components.map((entry) => entry.label)).toEqual(["Home", "Recent", "Settings"]);
     const result = await agent.act({ steps: [{ ref: "Recent", action: "press" }] });
     expect(result.ok, result.error?.message).toBe(true);

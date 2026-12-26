@@ -1,8 +1,10 @@
-import { type BrowserWindow, ipcMain } from "electron";
+import { ipcMain } from "electron";
+import type { BrowserWindow } from "electron";
 
 import { RPC_CONNECT_CHANNEL } from "../../src/lib/native/channel";
 import { originOf } from "../protocols/schemes";
-import { fromMessagePortMain, type RpcPort } from "./port-protocol";
+import { fromMessagePortMain } from "./port-protocol";
+import type { RpcPort } from "./port-protocol";
 
 /**
  * Serves the calls on every MessagePort a window's preload forwards (`accept`, from `startRpcServer`, which can still
@@ -16,10 +18,16 @@ export function listenForRpc(
 ) {
   ipcMain.on(RPC_CONNECT_CHANNEL, (event) => {
     const frame = event.senderFrame;
-    if (!frame || frame.parent || originOf(frame.url) !== appOrigin) return;
+    if (!frame || frame.parent || originOf(frame.url) !== appOrigin) {
+      return;
+    }
     const window = windowFor(event.sender.id);
-    if (!window || window.webContents !== event.sender) return;
+    if (!window || window.webContents !== event.sender) {
+      return;
+    }
     const [port] = event.ports;
-    if (port) void accept.then((serve) => serve(fromMessagePortMain(port), window));
+    if (port) {
+      void accept.then((serve) => serve(fromMessagePortMain(port), window));
+    }
   });
 }

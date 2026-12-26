@@ -6,14 +6,17 @@ import { Effect } from "effect";
 
 import type { Progress, SungPitch } from "../../src/lib/native/types";
 import { CHART_STEPS } from "../../src/lib/steps";
-import { type FullPitchTrack, HOP_SECONDS, PITCH_SAMPLE_RATE, pitchTrack } from "../charting/pitch-track";
+import { HOP_SECONDS, PITCH_SAMPLE_RATE, pitchTrack } from "../charting/pitch-track";
+import type { FullPitchTrack } from "../charting/pitch-track";
 import { ChartFailed } from "../errors";
 import { Models } from "../models/models";
 import { Native } from "../native/native";
 import { Tools } from "../tools/tools";
-import { decodeMedia, type F32Analysis, readF32Analysis, writeF32Analysis } from "./analysis-store";
+import { decodeMedia, readF32Analysis, writeF32Analysis } from "./analysis-store";
+import type { F32Analysis } from "./analysis-store";
 import type { Queryable } from "./database";
-import { listMedia, type MediaRow } from "./media";
+import { listMedia } from "./media";
+import type { MediaRow } from "./media";
 import type { ProjectSession } from "./projects";
 
 /** Its version changes when what is stored changes, so older tracks are worked out again. */
@@ -52,12 +55,18 @@ export function sungPitch(
   return Effect.gen(function* () {
     const db = session.db;
     const vocals = (yield* listMedia(db)).find((row) => row.role === "vocals");
-    if (!vocals) return null;
+    if (!vocals) {
+      return null;
+    }
     const stored = yield* readF32Analysis(db, PITCH, vocals);
-    if (stored) return toSungPitch(stored);
+    if (stored) {
+      return toSungPitch(stored);
+    }
 
     const { ffmpeg } = (yield* Tools.use((tools) => tools.ensure(["ffmpeg"]))).ffmpeg;
-    if (!ffmpeg) return yield* new ChartFailed({ message: "FFmpeg couldn't be installed. Try again." });
+    if (!ffmpeg) {
+      return yield* new ChartFailed({ message: "FFmpeg couldn't be installed. Try again." });
+    }
     const model = yield* (yield* Models).ensure("chartPitch", (received, total) =>
       onProgress({ step: "Getting the pitch model", done: received, total }),
     );

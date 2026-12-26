@@ -13,7 +13,9 @@ const agent = createAgent();
 function setup() {
   const [stored, setStored] = createSignal("Amazing Grace");
   const onCommit = vi.fn((text: string) => {
-    if (text.trim()) setStored(text.trim());
+    if (text.trim()) {
+      setStored(text.trim());
+    }
   });
   render(() => (
     <>

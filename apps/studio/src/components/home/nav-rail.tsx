@@ -10,7 +10,7 @@ export type RailItem = "home" | "recent" | "settings";
 
 type Item = { id: RailItem; label: string; icon: (props: JSX.SvgSVGAttributes<SVGSVGElement>) => JSX.Element };
 
-const ITEMS: Item[] = [
+const ITEMS: Array<Item> = [
   { id: "home", label: "Home", icon: HouseIcon },
   { id: "recent", label: "Recent", icon: ClockIcon },
 ];

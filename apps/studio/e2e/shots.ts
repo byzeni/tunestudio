@@ -4,12 +4,15 @@
  * Images land in `<repo>/.local/shots/<mode>/` (gitignored). Runs under Node, since
  * Playwright's Electron driver doesn't connect under Bun. Dialogs are stubbed; nothing shows.
  */
-import { type ChildProcess, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 import { DEV_SERVER_PORT } from "../scripts/dev-port.ts";
-import { appDir, launchStudio, resize, type Studio } from "./app.ts";
+import { appDir, launchStudio, resize } from "./app.ts";
+import type { Studio } from "./app.ts";
 import { answerDialogs, songFixture, stubDesktop } from "./fixtures.ts";
 
 const mode = process.argv[2] === "dev" ? "dev" : "prod";
@@ -24,7 +27,7 @@ async function startVite(): Promise<{ url: string; process: ChildProcess }> {
       await fetch(url);
       return { url, process: vite };
     } catch {
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await setTimeout(200);
     }
   }
   vite.kill();
@@ -45,7 +48,9 @@ async function closeDialog(studio: Studio) {
     () => true,
     () => false,
   );
-  if (asked) await discard.getByRole("button", { name: "Discard" }).click();
+  if (asked) {
+    await discard.getByRole("button", { name: "Discard" }).click();
+  }
   await studio.page.getByRole("dialog").first().waitFor({ state: "detached" });
 }
 
@@ -86,7 +91,9 @@ try {
       // Editing: one note lengthened into the next (an overlap).
       const notes = page.getByTestId("roll-note");
       await notes.nth(1).click();
-      for (let i = 0; i < 12; i++) await page.keyboard.press("Shift+ArrowRight");
+      for (let i = 0; i < 12; i++) {
+        await page.keyboard.press("Shift+ArrowRight");
+      }
       // A golden and a rap note, then a range selected.
       await notes.nth(3).click();
       await page.keyboard.press("g");
@@ -100,7 +107,9 @@ try {
       await shot(studio, "03b-project-editing");
       // Undo from the title bar puts the freestyle note back, Redo makes it freestyle again.
       await page.getByTestId("undo").click();
-      if ((await notes.nth(1).getAttribute("data-type")) === "freestyle") throw new Error("Undo didn't undo");
+      if ((await notes.nth(1).getAttribute("data-type")) === "freestyle") {
+        throw new Error("Undo didn't undo");
+      }
       await page.getByTestId("redo").click();
       // Halfway through dragging "good" right and up: the preview and its label.
       const box = (await notes.nth(3).boundingBox())!;
@@ -261,8 +270,12 @@ try {
 
   // Dev builds of Solid 2 print reactivity diagnostics as warnings (a dependency may trigger a
   // few); only errors fail the run.
-  for (const problem of studio.problems) console.log(problem.split("\n")[0]);
-  if (studio.problems.some((problem) => !problem.startsWith("warning:"))) process.exitCode = 1;
+  for (const problem of studio.problems) {
+    console.log(problem.split("\n")[0]);
+  }
+  if (studio.problems.some((problem) => !problem.startsWith("warning:"))) {
+    process.exitCode = 1;
+  }
 } finally {
   await studio.close();
   vite?.process.kill();

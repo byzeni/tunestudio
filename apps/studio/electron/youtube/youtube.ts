@@ -65,13 +65,15 @@ export interface YoutubeTools {
  */
 export function videoLanguage(info: Pick<VideoJson, "language" | "automatic_captions">): string | null {
   const set = languageCode(info.language);
-  if (set) return set;
+  if (set) {
+    return set;
+  }
   const heard = Object.keys(info.automatic_captions ?? {}).filter((key) => key.endsWith("-orig"));
   return heard.length === 1 ? languageCode(heard[0]) : null;
 }
 
 /** yt-dlp's options shared by every run. */
-function baseArgs(tools: YoutubeTools, path: Path.Path): string[] {
+function baseArgs(tools: YoutubeTools, path: Path.Path): Array<string> {
   return [
     "--ignore-config",
     "--no-playlist",
@@ -100,7 +102,9 @@ export function youtubeError(stderr: string): VideoUnavailable | VideoDownloadFa
       .split(/\r?\n/)
       .findLast((line) => line.startsWith("ERROR:"))
       ?.replace(/^ERROR:\s*(\[[^\]]+\]\s*)?([\w-]{11}:\s*)?/, "") ?? lastLine(stderr);
-  if (/private video/i.test(error)) return unavailable("This video is private, so it can't be downloaded.");
+  if (/private video/i.test(error)) {
+    return unavailable("This video is private, so it can't be downloaded.");
+  }
   if (/confirm your age|age.restricted|inappropriate for some users/i.test(error)) {
     return unavailable("YouTube only shows this video to signed-in adults, so it can't be downloaded.");
   }
@@ -156,12 +160,16 @@ function withYtDlp<A, R>(run: (tools: YoutubeTools) => Effect.Effect<A, VideoUna
   return Effect.gen(function* () {
     const tools = yield* youtubeTools();
     const first = yield* Effect.result(run(tools));
-    if (first._tag === "Success") return first.success;
+    if (first._tag === "Success") {
+      return first.success;
+    }
     if (first.failure._tag === "VideoUnavailable" || /internet connection/.test(first.failure.message)) {
       return yield* first.failure;
     }
     const updated = yield* youtubeTools(true).pipe(Effect.orElseSucceed(() => tools));
-    if (updated.ytDlp === tools.ytDlp) return yield* first.failure;
+    if (updated.ytDlp === tools.ytDlp) {
+      return yield* first.failure;
+    }
     yield* AppLog.use((log) => log.write("INFO", "youtube", "Retrying with the updated yt-dlp"));
     return yield* run(updated);
   });
@@ -246,8 +254,12 @@ export function videoFormat(video: Settings["video"]): string {
   const container = containers[video.format] ? `[ext=${containers[video.format]}]` : "";
   const codec = codecs[video.format] ? `[vcodec~='${codecs[video.format]}']` : "";
   const choices = ["bestvideo*"];
-  if (container) choices.unshift(`bestvideo*${container}`);
-  if (codec) choices.unshift(`bestvideo*${container}${codec}`);
+  if (container) {
+    choices.unshift(`bestvideo*${container}`);
+  }
+  if (codec) {
+    choices.unshift(`bestvideo*${container}${codec}`);
+  }
   // `<=?` also lets through formats without size or frame rate information. Every choice keeps
   // the limits; only when nothing fits them does the best of the rest come down.
   const limits = `[width<=?${WIDTHS[video.maxResolution]}][height<=?${video.maxResolution}][fps<=?${video.maxFps}]`;
@@ -312,7 +324,7 @@ function fetchStream(
   options: {
     name: string;
     format: string;
-    extra: string[];
+    extra: Array<string>;
     step: string;
     folder: string;
     /** Seconds: a longer video isn't downloaded (one whose length isn't known is). */
@@ -322,7 +334,8 @@ function fetchStream(
 ) {
   const attempt = Effect.gen(function* () {
     const path = yield* Path.Path;
-    let file: string | null = null;
+    // Written as the assertion: the callback below sets it, which TypeScript's narrowing to `null` misses.
+    let file = null as string | null;
     /** Seconds, as yt-dlp knows it before filtering (null: not known). */
     let duration: number | null = null;
     const result = yield* runTool(
@@ -352,11 +365,17 @@ function fetchStream(
       ],
       (line) => {
         const progress = PROGRESS.exec(line);
-        if (progress) return onProgress(streamProgress(options.step, progress));
+        if (progress) {
+          return onProgress(streamProgress(options.step, progress));
+        }
         const printed = FILE.exec(line);
-        if (printed) file = printed[1]!.trim();
+        if (printed) {
+          file = printed[1]!.trim();
+        }
         const length = DURATION.exec(line);
-        if (length) duration = Number(length[1]);
+        if (length) {
+          duration = Number(length[1]);
+        }
         return Effect.void;
       },
       { uses: helpersOf(tools) },
@@ -376,7 +395,7 @@ function fetchStream(
       }
       return yield* new VideoDownloadFailed({ message: "yt-dlp didn't say where it saved the file." });
     }
-    return file as string;
+    return file;
   });
   // YouTube now and then refuses a download link it just handed out. yt-dlp's own retries reuse
   // that link, so the whole run starts over with a fresh one.
@@ -465,8 +484,11 @@ export function downloadVideo(
           ),
         ),
       );
-      if (result._tag === "Success") video = result.success;
-      else videoProblem = result.failure.message;
+      if (result._tag === "Success") {
+        video = result.success;
+      } else {
+        videoProblem = result.failure.message;
+      }
     }
 
     const { tools } = downloaded;
@@ -483,7 +505,9 @@ export function downloadVideo(
     }
 
     const cover = yield* squareCover(tools.ffmpeg, path.join(folder, "thumbnail.jpg"), path.join(folder, "cover.jpg"));
-    if (cover === null) yield* fs.remove(path.join(folder, "thumbnail.jpg")).pipe(Effect.ignore);
+    if (cover === null) {
+      yield* fs.remove(path.join(folder, "thumbnail.jpg")).pipe(Effect.ignore);
+    }
     return {
       audio: audioFile,
       video,
@@ -499,7 +523,9 @@ export function downloadVideo(
 function squareCover(ffmpeg: string, thumbnail: string, cover: string) {
   return Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    if (!(yield* fs.exists(thumbnail).pipe(Effect.orElseSucceed(() => false)))) return null;
+    if (!(yield* fs.exists(thumbnail).pipe(Effect.orElseSucceed(() => false)))) {
+      return null;
+    }
     const result = yield* runTool(ffmpeg, [
       "-hide_banner",
       "-nostats",

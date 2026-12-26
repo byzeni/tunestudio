@@ -1,6 +1,6 @@
-import type { JSX } from "@solidjs/web";
 import * as MenuPrimitive from "@ui-sdk/solid/menu";
-import { omit, type ComponentProps } from "solid-js";
+import { omit } from "solid-js";
+import type { ComponentProps } from "solid-js";
 import CheckIcon from "~icons/lucide/check";
 import ChevronRightIcon from "~icons/lucide/chevron-right";
 
@@ -75,7 +75,7 @@ export function ContextMenuSubTrigger(props: ComponentProps<typeof MenuPrimitive
       class={(state) => cn(menuItemClass, "data-open:bg-sage-23", stateClass(props.class, state))}
       {...rest}
     >
-      {props.children as JSX.Element}
+      {props.children}
       <MenuPrimitive.MenuItemIcon mirror class="ml-auto flex">
         <ChevronRightIcon />
       </MenuPrimitive.MenuItemIcon>
@@ -96,7 +96,7 @@ export function ContextMenuCheckboxItem(props: ComponentProps<typeof MenuPrimiti
   const rest = omit(props, "class", "children");
   return (
     <MenuPrimitive.MenuCheckboxItem class={(state) => cn(menuCheckItemClass, stateClass(props.class, state))} {...rest}>
-      {props.children as JSX.Element}
+      {props.children}
       <MenuPrimitive.MenuItemIndicator class={menuIndicatorClass}>
         <CheckIcon />
       </MenuPrimitive.MenuItemIndicator>
@@ -112,7 +112,7 @@ export function ContextMenuRadioItem(props: ComponentProps<typeof MenuPrimitive.
   const rest = omit(props, "class", "children");
   return (
     <MenuPrimitive.MenuRadioItem class={(state) => cn(menuCheckItemClass, stateClass(props.class, state))} {...rest}>
-      {props.children as JSX.Element}
+      {props.children}
       <MenuPrimitive.MenuItemIndicator class={menuIndicatorClass}>
         <CheckIcon />
       </MenuPrimitive.MenuItemIndicator>

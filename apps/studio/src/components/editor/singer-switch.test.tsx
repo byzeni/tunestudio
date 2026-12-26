@@ -19,9 +19,9 @@ const anna: EditorSinger = {
 };
 const p2: EditorSinger = { id: 2, index: 2, name: null, lines: [] };
 
-function setup(initial: EditorSinger[]) {
+function setup(initial: Array<EditorSinger>) {
   const [singers, setSingers] = createSignal(initial);
-  const [hidden, setHidden] = createSignal<number[]>([]);
+  const [hidden, setHidden] = createSignal<Array<number>>([]);
   const calls = {
     choose: vi.fn(),
     hide: vi.fn((index: number, hide: boolean) => setHidden(hide ? [index] : [])),

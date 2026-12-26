@@ -7,20 +7,26 @@
 const FPS = 50;
 
 /** Frames that are the largest within ±3 frames (max-pool 7) and above 0 (probability over 0.5). */
-function peaks(logits: Float32Array): number[] {
-  const out: number[] = [];
+function peaks(logits: Float32Array): Array<number> {
+  const out: Array<number> = [];
   for (let i = 0; i < logits.length; i++) {
     let most = -Infinity;
-    for (let k = Math.max(0, i - 3); k <= Math.min(logits.length - 1, i + 3); k++) most = Math.max(most, logits[k]!);
-    if (logits[i] === most && logits[i]! > 0) out.push(i);
+    for (let k = Math.max(0, i - 3); k <= Math.min(logits.length - 1, i + 3); k++) {
+      most = Math.max(most, logits[k]!);
+    }
+    if (logits[i] === most && logits[i]! > 0) {
+      out.push(i);
+    }
   }
   return out;
 }
 
 /** Groups of peaks at most `width` frames apart become their mean frame. */
-function deduplicate(frames: number[], width = 1): number[] {
-  const result: number[] = [];
-  if (!frames.length) return result;
+function deduplicate(frames: Array<number>, width = 1): Array<number> {
+  const result: Array<number> = [];
+  if (!frames.length) {
+    return result;
+  }
   let p = frames[0]!;
   let c = 1;
   for (const p2 of frames.slice(1)) {
@@ -45,9 +51,15 @@ export function beatTimes(
   const beats = Float64Array.from(deduplicate(peaks(beat)), (f) => f / FPS);
   const moved = deduplicate(peaks(downbeat)).map((f) => {
     const t = f / FPS;
-    if (!beats.length) return t;
+    if (!beats.length) {
+      return t;
+    }
     let nearest = 0;
-    for (let i = 1; i < beats.length; i++) if (Math.abs(beats[i]! - t) < Math.abs(beats[nearest]! - t)) nearest = i;
+    for (let i = 1; i < beats.length; i++) {
+      if (Math.abs(beats[i]! - t) < Math.abs(beats[nearest]! - t)) {
+        nearest = i;
+      }
+    }
     return beats[nearest]!;
   });
   // np.unique: sorted, without repeats.

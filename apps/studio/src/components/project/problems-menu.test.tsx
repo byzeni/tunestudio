@@ -7,7 +7,7 @@ import type { ChartProblem } from "~/lib/editor/checks";
 
 import { ProblemsMenu } from "./problems-menu";
 
-const PROBLEMS: ChartProblem[] = [
+const PROBLEMS: Array<ChartProblem> = [
   { key: "overlap:1", message: "Notes overlap", noteIds: [1, 2], start: 12.4, end: 13 },
   { key: "empty:7", message: "Empty syllable", noteIds: [7], start: 64.25, end: 64.5 },
 ];
@@ -36,7 +36,9 @@ describe("ProblemsMenu", () => {
     const onShow = vi.fn();
     render(() => <ProblemsMenu problems={PROBLEMS} onShow={onShow} />);
     const components = agent.snapshot().filter((entry) => !entry.offPage);
-    for (const entry of components) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    for (const entry of components) {
+      expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    }
     const menu = components.find((entry) => entry.component === "menu");
     expect(menu?.label).toBe("2 problems");
     const result = await agent.act({ steps: [{ ref: menu!.ref, action: "press", args: ["Empty syllable"] }] });

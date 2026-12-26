@@ -6,7 +6,7 @@ import { createSignal } from "solid-js";
 
 export type Tool = "select" | "draw" | "split";
 
-export const TOOLS: { tool: Tool; label: string; key: string }[] = [
+export const TOOLS: Array<{ tool: Tool; label: string; key: string }> = [
   { tool: "select", label: "Select", key: "V" },
   { tool: "draw", label: "Draw", key: "D" },
   { tool: "split", label: "Split", key: "C" },
@@ -27,7 +27,9 @@ export function createTools(now: () => number = () => performance.now()) {
     keyDown(event: { key: string; repeat: boolean }): boolean {
       const key = event.key.toLowerCase();
       const next = TOOLS.find((entry) => entry.key.toLowerCase() === key)?.tool;
-      if (!next) return false;
+      if (!next) {
+        return false;
+      }
       if (!event.repeat) {
         held = { key, previous: tool(), at: now() };
         setTool(next);
@@ -36,8 +38,12 @@ export function createTools(now: () => number = () => performance.now()) {
     },
     /** A key came up: after a hold, back to the tool from before. */
     keyUp(event: { key: string }) {
-      if (!held || held.key !== event.key.toLowerCase()) return;
-      if (now() - held.at >= HOLD_MS) setTool(held.previous);
+      if (!held || held.key !== event.key.toLowerCase()) {
+        return;
+      }
+      if (now() - held.at >= HOLD_MS) {
+        setTool(held.previous);
+      }
       held = null;
     },
   };

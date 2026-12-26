@@ -4,11 +4,12 @@ import { describe, expect, it } from "vitest";
 import type { EditorChart } from "~/lib/native/types";
 
 import { createChartDocument } from "./document";
-import { applyLineText, lineText, parseLineText, type Syllables, wordsToSplit } from "./line-text";
+import { applyLineText, lineText, parseLineText, wordsToSplit } from "./line-text";
+import type { Syllables } from "./line-text";
 import { testNote as note, testSong } from "./test-chart";
 
 /** Grid: 0.05 s steps; each note 0.3 s (6 steps) unless said. */
-function chartOf(lyrics: string[], duration = 0.3): EditorChart {
+function chartOf(lyrics: Array<string>, duration = 0.3): EditorChart {
   return {
     bpm: 300,
     gap: 1,
@@ -35,8 +36,8 @@ const LINE = ["Dei", "ne ", "Hand ", "zum ", "Grei", "fen ", "nah,", "~"];
 
 function apply(chart: EditorChart, text: string, syllables?: Syllables) {
   const doc = createRoot(() => {
-    const [selection, setSelection] = createSignal<number[]>([]);
-    return createChartDocument<number[]>({
+    const [selection, setSelection] = createSignal<Array<number>>([]);
+    return createChartDocument<Array<number>>({
       chart,
       save: async () => {},
       onFailed: () => {},
@@ -56,8 +57,8 @@ describe("a line's lyrics as text", () => {
   it("shows words with spaces and syllables with -, held notes as ~ and a hyphen escaped", () => {
     expect(lineText(LINE.map((lyric) => ({ lyric })))).toBe("Dei-ne Hand zum Grei-fen nah,-~");
     // A hyphen that is part of a syllable ("Ba-" sung on one note) shows escaped.
-    expect(lineText(["Ba-", "by ", "go"].map((lyric) => ({ lyric })))).toBe("Ba\\--by go");
-    expect(parseLineText("Ba\\-by go")).toEqual([
+    expect(lineText(["Ba-", "by ", "go"].map((lyric) => ({ lyric })))).toBe(String.raw`Ba\--by go`);
+    expect(parseLineText(String.raw`Ba\-by go`)).toEqual([
       { pieces: ["Ba-by"], text: "Ba-by" },
       { pieces: ["go"], text: "go" },
     ]);
@@ -141,8 +142,8 @@ describe("a line's lyrics as text, with notes still without syllables", () => {
   });
 
   it("keeps a syllable with a space in it whole, and the first note's leading space", () => {
-    expect(lineText(["I'm a ", "girl"].map((lyric) => ({ lyric })))).toBe("I'm\\ a girl");
-    expect(apply(chartOf(["I'm a ", "girl"]), "I'm\\ a boy").lyrics).toEqual(["I’m a ", "boy"]);
+    expect(lineText(["I'm a ", "girl"].map((lyric) => ({ lyric })))).toBe(String.raw`I'm\ a girl`);
+    expect(apply(chartOf(["I'm a ", "girl"]), String.raw`I'm\ a boy`).lyrics).toEqual(["I’m a ", "boy"]);
     expect(apply(chartOf([" Hel", "lo", " world"]), "Hel-lo there").lyrics).toEqual([" Hel", "lo", " there"]);
   });
 

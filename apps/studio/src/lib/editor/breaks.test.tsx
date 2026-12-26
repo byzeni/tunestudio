@@ -32,8 +32,8 @@ const chart: EditorChart = {
 
 function setup() {
   return createRoot(() => {
-    const [selection, setSelection] = createSignal<number[]>([]);
-    const doc = createChartDocument<number[]>({
+    const [selection, setSelection] = createSignal<Array<number>>([]);
+    const doc = createChartDocument<Array<number>>({
       chart,
       save: async () => {},
       onFailed: () => {},
@@ -215,8 +215,8 @@ describe("line breaks", () => {
       ],
     };
     const root = createRoot(() => {
-      const [selection, setSelection] = createSignal<number[]>([]);
-      return createChartDocument<number[]>({
+      const [selection, setSelection] = createSignal<Array<number>>([]);
+      return createChartDocument<Array<number>>({
         chart: overlapping,
         save: async () => {},
         onFailed: () => {},

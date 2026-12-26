@@ -5,7 +5,8 @@
  */
 import { Schema } from "effect";
 
-import { createStored, onOff, type StoredFormat } from "~/lib/stored";
+import { createStored, onOff } from "~/lib/stored";
+import type { StoredFormat } from "~/lib/stored";
 
 /** How loud the song (whichever source plays) and the tones are, 0-1. */
 export interface Volumes {

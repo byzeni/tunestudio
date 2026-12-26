@@ -10,8 +10,8 @@ import {
   timingsFromPath,
   VOCAB,
   wordParts,
-  type WordTiming,
 } from "./align";
+import type { WordTiming } from "./align";
 import { callsOf, goldenSongs, loadGolden } from "./goldens";
 
 /** A recorded WordTiming without its type tag. */
@@ -65,27 +65,27 @@ describe.skipIf(!goldenSongs().length)("align against the PoC", () => {
       const alignments = callsOf(golden, "ctc_forced_aligner.get_alignments");
       expect(aligned.length).toBe(alignments.length);
       aligned.forEach((call, k) => {
-        const [, stride, words, language] = call.args as [unknown, number, string[], string];
+        const [, stride, words, language] = call.args as [unknown, number, Array<string>, string];
         const [segments, scores] = alignments[k]!.result as [
-          { label: string; start: number; end: number }[],
+          Array<{ label: string; start: number; end: number }>,
           Float32Array,
         ];
         const path = segments.flatMap((s) => Array.from({ length: s.end - s.start + 1 }, () => VOCAB[s.label]!));
         expect(alignerTargets(words, language).tokens).toEqual(alignments[k]!.args[1]);
         const got = timingsFromPath(path, scores, words, language, stride, (call.kwargs as { offset: number }).offset);
-        expect(got).toEqual((call.result as WordTiming[]).map(plain));
+        expect(got).toEqual((call.result as Array<WordTiming>).map(plain));
       });
 
       for (const call of callsOf(golden, "autotuner.align.pull_in_edges")) {
-        const words = (call.args[0] as WordTiming[]).map(plain);
+        const words = (call.args[0] as Array<WordTiming>).map(plain);
         pullInEdges(words);
-        expect(words).toEqual((call.args_after![0] as WordTiming[]).map(plain));
+        expect(words).toEqual((call.args_after![0] as Array<WordTiming>).map(plain));
       }
       for (const call of callsOf(golden, "autotuner.align.snap_to_voice")) {
-        const [before, midi, rms, hop] = call.args as [WordTiming[], Float32Array, Float32Array, number];
+        const [before, midi, rms, hop] = call.args as [Array<WordTiming>, Float32Array, Float32Array, number];
         const words = before.map(plain);
         snapToVoice(words, midi, rms, hop);
-        expect(words).toEqual((call.args_after![0] as WordTiming[]).map(plain));
+        expect(words).toEqual((call.args_after![0] as Array<WordTiming>).map(plain));
       }
     });
   }

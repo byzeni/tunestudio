@@ -6,7 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { testSong } from "~/lib/editor/test-chart";
 
-import { SongTiming, type TimingActions } from "./song-timing";
+import { SongTiming } from "./song-timing";
+import type { TimingActions } from "./song-timing";
 
 function setup() {
   const [gap, setGapValue] = createSignal(1.25);
@@ -17,7 +18,9 @@ function setup() {
     playFrom: vi.fn(),
     setVideoGap: vi.fn(),
     setGap: vi.fn((seconds: number) => {
-      if (seconds < 0) return "Notes would start before the song.";
+      if (seconds < 0) {
+        return "Notes would start before the song.";
+      }
       setGapValue(seconds);
       return null;
     }),
@@ -52,7 +55,9 @@ describe("SongTiming", () => {
   it("lets an agent set the gap", async () => {
     const { actions } = setup();
     const agent = createAgent();
-    for (const entry of agent.snapshot()) expect(entry.label, `${entry.component} has no name`).toBeTruthy();
+    for (const entry of agent.snapshot()) {
+      expect(entry.label, `${entry.component} has no name`).toBeTruthy();
+    }
     const result = await agent.act({ steps: [{ ref: "Gap (ms)", action: "setValue", args: ["2000"] }] });
     expect(result.ok, result.error?.message).toBe(true);
     await Promise.resolve();

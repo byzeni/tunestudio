@@ -15,9 +15,11 @@ import { soloChart, syntheticBytes, tempDir, testRuntime, writeSong } from "../t
 import { exportFileNames, exportSong, syncSong } from "./song-export";
 import { importSong, inspectSong } from "./song-import";
 
-let cleanups: (() => void | Promise<void>)[] = [];
+let cleanups: Array<() => void | Promise<void>> = [];
 afterEach(async () => {
-  for (const cleanup of cleanups.toReversed()) await cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    await cleanup();
+  }
   cleanups = [];
 });
 
@@ -80,7 +82,9 @@ describe("exporting an UltraStar song", () => {
           target: path.join(dir, "duet.tunestudio"),
         });
         const result = yield* exportSong(imported, exportDir, false);
-        if (result.status !== "exported") throw new Error("expected an export");
+        if (result.status !== "exported") {
+          throw new Error("expected an export");
+        }
         const again = yield* importSong(yield* inspectSong(result.folder), {
           includeVideo: true,
           target: path.join(dir, "again.tunestudio"),
@@ -240,7 +244,9 @@ describe("exporting an UltraStar song", () => {
           fs.rmSync(exports, { recursive: true, force: true });
           fs.mkdirSync(exports);
           const exported = yield* exportSong(session, exports, false);
-          if (exported.status !== "exported") throw new Error("expected an export");
+          if (exported.status !== "exported") {
+            throw new Error("expected an export");
+          }
           expect(synced).toEqual({
             folder: path.join(root, path.basename(exported.folder)),
             warnings: exported.warnings,

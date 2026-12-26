@@ -18,7 +18,9 @@ export { toast };
 
 /** An error as a toast: `title` says what failed, the error why. A stopped request (an abort) isn't one. */
 export function toastError(title: string, error: unknown) {
-  if (!isAbort(error)) toast.error(title, { description: errorMessage(error) });
+  if (!isAbort(error)) {
+    toast.error(title, { description: errorMessage(error) });
+  }
 }
 
 /**

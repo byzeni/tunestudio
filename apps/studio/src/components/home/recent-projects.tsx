@@ -1,5 +1,6 @@
 import type { JSX } from "@solidjs/web";
-import { type ComponentProps, createMemo, omit, createSignal, For, Match, Show, Switch } from "solid-js";
+import { createMemo, omit, createSignal, For, Match, Show, Switch } from "solid-js";
+import type { ComponentProps } from "solid-js";
 import FolderSearchIcon from "~icons/lucide/folder-search";
 import LayoutGridIcon from "~icons/lucide/layout-grid";
 import ListIcon from "~icons/lucide/list";
@@ -23,8 +24,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip
 import { revealLabel } from "~/lib/desktop";
 import { projectNameExtra } from "~/lib/file-names";
 import { formatFullDate, formatRelativeTime } from "~/lib/format";
-import { type RecentProject, searchRecentProjects } from "~/lib/recent-projects";
-import { createStored, type StoredFormat } from "~/lib/stored";
+import { searchRecentProjects } from "~/lib/recent-projects";
+import type { RecentProject } from "~/lib/recent-projects";
+import { createStored } from "~/lib/stored";
+import type { StoredFormat } from "~/lib/stored";
 
 import { ProjectCover } from "./project-cover";
 
@@ -47,7 +50,7 @@ export interface RecentProjectActions {
 /** The "Recent projects" section: search, grid/list switch, the projects, and the empty states. */
 export function RecentProjects(
   props: RecentProjectActions & {
-    projects: RecentProject[];
+    projects: Array<RecentProject>;
     searchRef: (element: HTMLInputElement) => void;
     /** Buttons at the end of the header, shown with or without projects. */
     headerActions?: JSX.Element;
@@ -97,9 +100,11 @@ export function RecentProjects(
               spacing={0}
               aria-label="Layout"
               value={[view()]}
-              onValueChange={(value: unknown[]) => {
+              onValueChange={(value: Array<unknown>) => {
                 const next = value[0];
-                if (next === "grid" || next === "list") changeView(next);
+                if (next === "grid" || next === "list") {
+                  changeView(next);
+                }
               }}
             >
               <Tooltip>

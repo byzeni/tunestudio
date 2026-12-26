@@ -6,7 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { Progress, ProjectMedia } from "~/lib/native/types";
 
 import type { ArtworkActions } from "./song-artwork";
-import { type MediaActions, SongFiles } from "./song-files";
+import { SongFiles } from "./song-files";
+import type { MediaActions } from "./song-files";
 
 const media = (id: number, role: ProjectMedia["role"], fileName: string, mime: string): ProjectMedia => ({
   id,
@@ -25,7 +26,7 @@ const FILES = [
   media(4, "cover", "front.jpg", "image/jpeg"),
 ];
 
-function setup(files: ProjectMedia[] = FILES) {
+function setup(files: Array<ProjectMedia> = FILES) {
   const actions: ArtworkActions = {
     set: vi.fn(async () => {}),
     findCovers: vi.fn(async () => []),
@@ -115,7 +116,9 @@ describe("song files", () => {
   it("names every file action for its row, so an agent can press one", async () => {
     const { actions } = setup();
     const components = agent.snapshot().filter((entry) => !entry.offPage);
-    for (const entry of components) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    for (const entry of components) {
+      expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    }
     const labels = components.map((entry) => entry.label);
     for (const label of [
       "Replace song",

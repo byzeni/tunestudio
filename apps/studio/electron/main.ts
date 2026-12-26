@@ -32,12 +32,15 @@ import { startRpcServer } from "./rpc/server";
 import { makeRuntime } from "./runtime";
 import { Desktop } from "./services/desktop";
 import { PathGrants } from "./services/path-grants";
-import { apply, installation, type Staged } from "./updates/install";
+import { apply, installation } from "./updates/install";
+import type { Staged } from "./updates/install";
 import { UPDATE_PUBLIC_KEY } from "./updates/key";
-import { UPDATE_TARGETS, type UpdateTarget } from "./updates/manifest";
+import { UPDATE_TARGETS } from "./updates/manifest";
+import type { UpdateTarget } from "./updates/manifest";
 import { Updates } from "./updates/updates";
 import { loadWindowState, saveWindowState } from "./window-state";
-import { createWindows, projectFilesIn, type Windows } from "./windows";
+import { createWindows, projectFilesIn } from "./windows";
+import type { Windows } from "./windows";
 
 /** Set by the dev script; packaged and preview builds load the bundled frontend instead. */
 const devServerUrl = process.env.TUNESTUDIO_DEV_SERVER_URL;
@@ -122,7 +125,9 @@ function installUpdate(staged: Staged) {
   } catch (error) {
     updateFailed(error);
     // macOS and Linux start the old version again themselves.
-    if (staged.kind === "windows") app.relaunch();
+    if (staged.kind === "windows") {
+      app.relaunch();
+    }
   }
 }
 
@@ -138,9 +143,13 @@ function fromAppFrame(frame: Electron.WebFrameMain | null) {
  */
 function handleGrantedPaths() {
   ipcMain.handle(GRANT_PATH_CHANNEL, async (event, value: unknown) => {
-    if (!fromAppFrame(event.senderFrame) || typeof value !== "string" || !value) return null;
+    if (!fromAppFrame(event.senderFrame) || typeof value !== "string" || !value) {
+      return null;
+    }
     const stats = fs.statSync(value, { throwIfNoEntry: false });
-    if (!stats) return null;
+    if (!stats) {
+      return null;
+    }
     await runtime.runPromise(PathGrants.use((grants) => grants.grant(value)));
     return { path: value, kind: stats.isDirectory() ? "directory" : "file" };
   });
@@ -152,17 +161,22 @@ function handleGrantedPaths() {
  */
 function handleClipboard() {
   ipcMain.on(CLIPBOARD_CHANNEL, (event, request: unknown) => {
-    if (!fromAppFrame(event.senderFrame) || typeof request !== "object" || request === null) return;
-    if ("write" in request && typeof request.write === "string") void clipboard.writeText(request.write);
-    else if (
+    if (!fromAppFrame(event.senderFrame) || typeof request !== "object" || request === null) {
+      return;
+    }
+    if ("write" in request && typeof request.write === "string") {
+      void clipboard.writeText(request.write);
+    } else if (
       "native" in request &&
       (request.native === "cut" || request.native === "copy" || request.native === "paste")
-    )
+    ) {
       event.sender[request.native]();
-    else if ("send" in request && request.send === "paste") {
+    } else if ("send" in request && request.send === "paste") {
       // Back to the page that asked (never another window).
       const window = BrowserWindow.fromWebContents(event.sender);
-      if (window) void sendEditCommand("paste", window);
+      if (window) {
+        void sendEditCommand("paste", window);
+      }
     }
   });
 }
@@ -171,7 +185,9 @@ function handleClipboard() {
 function applyDevelopmentCsp(origin: string) {
   const policy = contentSecurityPolicy(true);
   session.defaultSession.webRequest.onHeadersReceived({ urls: [`${origin}/*`] }, (details, callback) => {
-    if (details.resourceType !== "mainFrame") return callback({});
+    if (details.resourceType !== "mainFrame") {
+      return callback({});
+    }
     callback({ responseHeaders: { ...details.responseHeaders, "Content-Security-Policy": [policy] } });
   });
 }
@@ -182,7 +198,9 @@ function createWindow(): BrowserWindow {
   // Another window opens a little below and to the right of the one in front.
   const front = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().at(-1);
   const bounds = front ? { ...front.getContentBounds() } : saved.bounds;
-  if (front && bounds) Object.assign(bounds, { x: bounds.x + 28, y: bounds.y + 28 });
+  if (front && bounds) {
+    Object.assign(bounds, { x: bounds.x + 28, y: bounds.y + 28 });
+  }
 
   const window = new BrowserWindow({
     title: PRODUCT_NAME,
@@ -213,8 +231,12 @@ function createWindow(): BrowserWindow {
     },
   });
 
-  if (!front && saved.maximized) window.maximize();
-  if (!front && saved.fullscreen) window.setFullScreen(true);
+  if (!front && saved.maximized) {
+    window.maximize();
+  }
+  if (!front && saved.fullscreen) {
+    window.setFullScreen(true);
+  }
   if (!background) {
     window.once("ready-to-show", () => {
       window.show();
@@ -226,13 +248,19 @@ function createWindow(): BrowserWindow {
   let flushed = false;
   let flushing = false;
   window.on("close", (event) => {
-    if (flushed || quitting) return saveWindowState(dataDir, window);
+    if (flushed || quitting) {
+      return saveWindowState(dataDir, window);
+    }
     event.preventDefault();
-    if (flushing) return;
+    if (flushing) {
+      return;
+    }
     flushing = true;
     void flushPage(window.webContents).then(() => {
       flushed = true;
-      if (!window.isDestroyed()) window.close();
+      if (!window.isDestroyed()) {
+        window.close();
+      }
     });
   });
 
@@ -243,12 +271,16 @@ function createWindow(): BrowserWindow {
 
   // Links to other sites open in the browser; the app never opens windows of its own from the page.
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("https:")) void shell.openExternal(url);
+    if (url.startsWith("https:")) {
+      void shell.openExternal(url);
+    }
     return { action: "deny" };
   });
   // The window never navigates away from the app, e.g. when a file is dropped outside a drop zone.
   window.webContents.on("will-navigate", (event, url) => {
-    if (originOf(url) !== appOrigin) event.preventDefault();
+    if (originOf(url) !== appOrigin) {
+      event.preventDefault();
+    }
   });
   window.webContents.on("will-attach-webview", (event) => event.preventDefault());
 
@@ -264,20 +296,26 @@ let dockIconSet = app.isPackaged || process.platform !== "darwin";
  * 60 ms, so it waits until the first window shows (a background run has no Dock icon).
  */
 function setDockIcon() {
-  if (dockIconSet) return;
+  if (dockIconSet) {
+    return;
+  }
   dockIconSet = true;
   app.dock?.setIcon(path.join(__dirname, "../resources/icons/icon.png"));
 }
 
 function start() {
   // No Dock icon and no activation: a background run never steals focus on macOS.
-  if (background && process.platform === "darwin") app.setActivationPolicy("accessory");
+  if (background && process.platform === "darwin") {
+    app.setActivationPolicy("accessory");
+  }
   setApplicationMenu(
     () => windows?.add(),
     () => {
       const front = BrowserWindow.getFocusedWindow();
       void runtime.runPromise(Desktop.use((desktop) => desktop.chooseProject(front))).then((file) => {
-        if (file) void windows?.open(file);
+        if (file) {
+          void windows?.open(file);
+        }
       });
     },
   );
@@ -287,8 +325,12 @@ function start() {
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
     // The frame asking, not the page it is in; the microphone only for the page itself.
     const mediaTypes = "mediaTypes" in details && details.isMainFrame ? (details.mediaTypes ?? []) : [];
-    if (!allowsPermission(originOf(details.requestingUrl), appOrigin, permission, mediaTypes)) return callback(false);
-    if (permission !== "media" || process.platform !== "darwin") return callback(true);
+    if (!allowsPermission(originOf(details.requestingUrl), appOrigin, permission, mediaTypes)) {
+      return callback(false);
+    }
+    if (permission !== "media" || process.platform !== "darwin") {
+      return callback(true);
+    }
     systemPreferences.askForMediaAccess("microphone").then(callback, () => callback(false));
   });
   session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin, details) =>
@@ -299,9 +341,13 @@ function start() {
     applyDevelopmentCsp(appOrigin);
     // A new preload only applies to pages loaded after it was built.
     onDevReload(() => {
-      for (const window of BrowserWindow.getAllWindows()) flushThenReload(window.webContents, true);
+      for (const window of BrowserWindow.getAllWindows()) {
+        flushThenReload(window.webContents, true);
+      }
     });
-  } else handleRendererProtocol(rendererDir, contentSecurityPolicy(false));
+  } else {
+    handleRendererProtocol(rendererDir, contentSecurityPolicy(false));
+  }
 
   protocol.handle(MEDIA_SCHEME, (request) => mediaResponse(request, (effect) => runtime.runPromise(effect), appOrigin));
   handleGrantedPaths();
@@ -321,6 +367,7 @@ function start() {
     setProjectItemsEnabled(front !== null && opened.showsProject(front));
   };
   app.on("browser-window-focus", () => updateProjectItems());
+  // oxlint-disable-next-line typescript/no-unsafe-argument -- RpcGroup types what its handlers need as `any`
   listenForRpc(startRpcServer(runtime, nativeHandlers, opened), appOrigin, (id) => {
     const contents = webContents.fromId(id);
     return contents ? BrowserWindow.fromWebContents(contents) : null;
@@ -332,13 +379,21 @@ function start() {
   let released = false;
   let staged: Staged | null = null;
   app.on("before-quit", (event) => {
-    if (released) return;
+    if (released) {
+      return;
+    }
     event.preventDefault();
-    if (quitStarted) return;
+    if (quitStarted) {
+      return;
+    }
     quitStarted = true;
     const open = BrowserWindow.getAllWindows();
-    for (const window of open) window.hide();
-    const timeout = new Promise((resolve) => setTimeout(resolve, QUIT_TIMEOUT_MS));
+    for (const window of open) {
+      window.hide();
+    }
+    const timeout = new Promise((resolve) => {
+      setTimeout(resolve, QUIT_TIMEOUT_MS);
+    });
     void Promise.all(open.map((window) => flushPage(window.webContents)))
       .then(async () => {
         quitting = true;
@@ -347,7 +402,9 @@ function start() {
       })
       .catch((error: unknown) => logger.write("ERROR", "main", `Quitting: ${String(error)}`))
       .finally(() => {
-        if (staged) installUpdate(staged);
+        if (staged) {
+          installUpdate(staged);
+        }
         // A turn later: an installer that fails to start says so on the next tick, and its log line must be flushed.
         setImmediate(() => {
           void logger.flush().finally(() => {
@@ -360,19 +417,32 @@ function start() {
 
   // Project files the OS handed over before the app was ready open now; without any, the start screen.
   const files = pendingFiles.splice(0);
-  if (files.length === 0) opened.add();
-  for (const file of files) void opened.open(file);
+  if (files.length === 0) {
+    opened.add();
+  }
+  for (const file of files) {
+    void opened.open(file);
+  }
   // Starting Tune Studio again (or opening a project file on Windows and Linux) comes to this one.
   app.on("second-instance", (_event, argv) => {
     const asked = projectFilesIn(argv.slice(1));
-    for (const file of asked) void opened.open(file);
-    if (asked.length > 0) return;
+    for (const file of asked) {
+      void opened.open(file);
+    }
+    if (asked.length > 0) {
+      return;
+    }
     const front = BrowserWindow.getFocusedWindow() ?? opened.all().at(-1);
-    if (front) opened.focus(front);
-    else opened.add();
+    if (front) {
+      opened.focus(front);
+    } else {
+      opened.add();
+    }
   });
   app.on("activate", () => {
-    if (opened.all().length === 0) opened.add();
+    if (opened.all().length === 0) {
+      opened.add();
+    }
   });
 }
 
@@ -391,11 +461,16 @@ if (!app.requestSingleInstanceLock()) {
   // macOS hands over project files (double-clicked, dropped on the Dock icon) as events, also before the app is ready.
   app.on("open-file", (event, file) => {
     event.preventDefault();
-    if (windows) void windows.open(file);
-    else pendingFiles.push(file);
+    if (windows) {
+      void windows.open(file);
+    } else {
+      pendingFiles.push(file);
+    }
   });
   app.on("window-all-closed", () => {
-    if (process.platform !== "darwin") app.quit();
+    if (process.platform !== "darwin") {
+      app.quit();
+    }
   });
   app.whenReady().then(start, (error: unknown) => {
     logger.write("ERROR", "main", `Failed to start: ${error instanceof Error ? error.stack : String(error)}`);

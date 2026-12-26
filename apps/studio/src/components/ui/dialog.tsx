@@ -6,7 +6,8 @@ import {
   DialogDescription as DialogPrimitiveDescription,
   DialogTitle as DialogPrimitiveTitle,
 } from "@ui-sdk/solid/dialog";
-import { type ComponentProps, Show, omit } from "solid-js";
+import { Show, omit } from "solid-js";
+import type { ComponentProps } from "solid-js";
 import XIcon from "~icons/lucide/x";
 
 import { cn, stateClass } from "~/lib/utils";
@@ -79,7 +80,7 @@ export function DialogHeader(props: JSX.HTMLAttributes<HTMLDivElement>) {
       data-slot="dialog-header"
       class={cn(
         "flex shrink-0 flex-col gap-[9px] border-b border-popover-line px-[25px] pt-[25px] pr-16 pb-5",
-        props.class as string,
+        props.class,
       )}
       {...rest}
     />
@@ -93,10 +94,7 @@ export function DialogBody(props: JSX.HTMLAttributes<HTMLDivElement>) {
     // The body scrolls on a small window; the header and the footer (with its buttons) stay.
     <div
       data-slot="dialog-body"
-      class={cn(
-        "flex min-h-0 flex-1 scrollbar-thin flex-col gap-4 overflow-y-auto px-[25px] py-5",
-        props.class as string,
-      )}
+      class={cn("flex min-h-0 flex-1 scrollbar-thin flex-col gap-4 overflow-y-auto px-[25px] py-5", props.class)}
       {...rest}
     />
   );
@@ -110,7 +108,7 @@ export function DialogFooter(props: JSX.HTMLAttributes<HTMLDivElement>) {
       data-slot="dialog-footer"
       class={cn(
         "flex shrink-0 justify-end gap-[9px] rounded-b-[13px] border-t border-popover-line bg-sage-11 px-[25px] py-[17px]",
-        props.class as string,
+        props.class,
       )}
       {...rest}
     />

@@ -4,7 +4,7 @@
  * on Windows, and DirectML on Windows on ARM. Linux on ARM runs on the CPU and needs none.
  * `scripts/native.ts` puts them beside the addon; `scripts/check-package.ts` checks the app has them.
  */
-export const GPU_LIBRARIES: Record<string, string[]> = {
+export const GPU_LIBRARIES: Record<string, Array<string>> = {
   "darwin-arm64": ["libwebgpu_dawn.dylib"],
   "linux-x64": ["libwebgpu_dawn.so"],
   "linux-arm64": [],

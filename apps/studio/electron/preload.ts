@@ -2,15 +2,13 @@ import { contextBridge, ipcRenderer, webUtils } from "electron";
 
 import {
   CLIPBOARD_CHANNEL,
-  type ClipboardRequest,
   EDIT_COMMAND_CHANNEL,
-  type EditCommand,
   GRANT_PATH_CHANNEL,
   MENU_COMMAND_CHANNEL,
-  type MenuCommand,
   OPEN_REQUEST_CHANNEL,
   RPC_CONNECT_CHANNEL,
 } from "../src/lib/native/channel";
+import type { ClipboardRequest, EditCommand, MenuCommand } from "../src/lib/native/channel";
 import { FLUSH_CHANNEL, FLUSH_DONE_CHANNEL } from "./flush-channel";
 import { VERSION_ARGUMENT } from "./identity";
 
@@ -19,9 +17,13 @@ import { VERSION_ARGUMENT } from "./identity";
 // window message and hands it to the main process. Only messages the page posts to its own
 // window count.
 window.addEventListener("message", (event) => {
-  if (event.source !== window || event.data !== RPC_CONNECT_CHANNEL) return;
+  if (event.source !== window || event.data !== RPC_CONNECT_CHANNEL) {
+    return;
+  }
   const [port] = event.ports;
-  if (port) ipcRenderer.postMessage(RPC_CONNECT_CHANNEL, null, [port]);
+  if (port) {
+    ipcRenderer.postMessage(RPC_CONNECT_CHANNEL, null, [port]);
+  }
 });
 
 // Main asks the page to save what is still waiting before its window closes, the app quits or the page reloads; the
@@ -75,7 +77,9 @@ contextBridge.exposeInMainWorld("tunestudio", {
   onFlushRequest: (handler: () => Promise<void>): (() => void) => {
     flushHandler = handler;
     return () => {
-      if (flushHandler === handler) flushHandler = null;
+      if (flushHandler === handler) {
+        flushHandler = null;
+      }
     };
   },
   /** Answers Cut, Copy or Paste from the Edit menu: text for the system clipboard, or "do it natively". */

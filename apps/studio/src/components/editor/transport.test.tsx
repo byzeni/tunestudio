@@ -71,7 +71,7 @@ describe("Transport", () => {
     const toolbar = screen.getByRole("toolbar", { name: "Playback" });
     await user.tab();
     expect(screen.getByRole("button", { name: "Play" })).toHaveFocus();
-    const names: (string | null)[] = [];
+    const names: Array<string | null> = [];
     for (let step = 0; step < 4; step++) {
       await user.keyboard("{ArrowRight}");
       names.push(document.activeElement!.getAttribute("aria-label") ?? document.activeElement!.textContent);

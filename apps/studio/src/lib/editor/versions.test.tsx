@@ -67,8 +67,8 @@ const withoutIds = (chart: EditorChart) => ({
 
 function setup(chart: EditorChart) {
   return createRoot(() => {
-    const saved: { changes: ChartChange[]; label: string; keepVersion?: boolean }[] = [];
-    const doc = createChartDocument<number[]>({
+    const saved: Array<{ changes: Array<ChartChange>; label: string; keepVersion?: boolean }> = [];
+    const doc = createChartDocument<Array<number>>({
       chart,
       save: async (changes, edit) => void saved.push({ changes, ...edit }),
       onFailed: () => {},

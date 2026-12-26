@@ -1,7 +1,8 @@
 import { Show } from "solid-js";
 
 import type { AutoScroll } from "~/lib/editor/autoscroll";
-import { formatTime, timeToX, type TimeView, xToTime } from "~/lib/editor/view";
+import { formatTime, timeToX, xToTime } from "~/lib/editor/view";
+import type { TimeView } from "~/lib/editor/view";
 
 import { GUTTER_PX } from "./piano-roll";
 
@@ -43,12 +44,16 @@ export function Playhead(props: {
         class="absolute top-0 z-20 h-[15px] w-[13px] -translate-x-1/2 cursor-ew-resize touch-none rounded-t-[3px] bg-primary [clip-path:polygon(0_0,100%_0,100%_62%,50%_100%,0_62%)]"
         style={at()}
         onPointerDown={(event) => {
-          if (event.button !== 0) return;
+          if (event.button !== 0) {
+            return;
+          }
           event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
         onPointerMove={(event) => {
-          if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+          if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
+            return;
+          }
           const element = event.currentTarget;
           const scrub = () => scrubTo(event, element);
           scrub();

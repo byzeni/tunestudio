@@ -6,19 +6,20 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ChartVersion } from "~/lib/native/types";
 
-import { type VersionActions, VersionsDialog } from "./versions-dialog";
+import { VersionsDialog } from "./versions-dialog";
+import type { VersionActions } from "./versions-dialog";
 
 let approve = false;
 const agent = createAgent({ allow: (step) => !step.confirm || approve });
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
-const kept: ChartVersion[] = [
+const kept: Array<ChartVersion> = [
   { id: 2, createdAt: ago(5), label: "Before Auto pitch", kind: "auto", notes: 212, lines: 31 },
   { id: 1, createdAt: ago(120), label: "First draft", kind: "named", notes: 1, lines: 1 },
 ];
 
-function setup(initial: readonly ChartVersion[] = kept) {
+function setup(initial: ReadonlyArray<ChartVersion> = kept) {
   let versions = [...initial];
   const actions: VersionActions = {
     list: vi.fn(async () => versions),

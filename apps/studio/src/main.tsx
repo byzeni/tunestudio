@@ -9,7 +9,7 @@ import "./styles.css";
 // Renderer warnings and errors also land in the log file.
 for (const level of ["warn", "error"] as const) {
   const original = console[level].bind(console);
-  console[level] = (...args: unknown[]) => {
+  console[level] = (...args: Array<unknown>) => {
     original(...args);
     const message = args.map((arg) => (arg instanceof Error ? (arg.stack ?? arg.message) : String(arg))).join(" ");
     void native.app.log({ level, message }).catch(() => {});
@@ -29,4 +29,6 @@ declare module "@tanstack/solid-router" {
 }
 
 const rootElement = document.getElementById("app");
-if (rootElement) render(() => <RouterProvider router={router} />, rootElement);
+if (rootElement) {
+  render(() => <RouterProvider router={router} />, rootElement);
+}

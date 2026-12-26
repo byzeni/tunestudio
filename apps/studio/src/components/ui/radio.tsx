@@ -1,5 +1,6 @@
 import { Radio as RadioPrimitive } from "@ui-sdk/solid/radio";
-import { type ComponentProps, omit } from "solid-js";
+import { omit } from "solid-js";
+import type { ComponentProps } from "solid-js";
 
 import { cn, stateClass } from "~/lib/utils";
 

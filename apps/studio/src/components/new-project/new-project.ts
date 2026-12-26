@@ -18,7 +18,8 @@ import type { Settings } from "~/lib/settings";
 
 import { chartUnavailable } from "./chart-choice";
 import type { CoverSelection } from "./cover-picker";
-import { hasFound, type HeardLanguage, type Listening, type LyricsSearch, type LyricsSource } from "./lyrics-review";
+import { hasFound } from "./lyrics-review";
+import type { HeardLanguage, Listening, LyricsSearch, LyricsSource } from "./lyrics-review";
 
 /** How long typing in artist or title pauses before covers are searched again. */
 const SEARCH_DELAY = 600;
@@ -49,7 +50,7 @@ export function createNewProject() {
   /** Which models are downloaded, checked when the song is downloaded. */
   const [models, setModels] = createSignal<ModelStatus | null>(null);
   /** Found covers, or null while searching. */
-  const [covers, setCovers] = createSignal<readonly CoverCandidate[] | null>(null);
+  const [covers, setCovers] = createSignal<ReadonlyArray<CoverCandidate> | null>(null);
   /** The chosen cover: the source's own picture (none without one) until the user picks another. */
   const [cover, setCover] = createSignal<CoverSelection>({ kind: "thumbnail" });
   /** The cover when nothing else is chosen. */
@@ -94,7 +95,9 @@ export function createNewProject() {
       listenController?.abort();
       clearTimeout(searchTimer);
       // A closed dialog leaves nothing behind.
-      if (currentDraft && !saved) native.drafts.discard({ draftId: currentDraft.draftId }).catch(() => {});
+      if (currentDraft && !saved) {
+        native.drafts.discard({ draftId: currentDraft.draftId }).catch(() => {});
+      }
     };
   });
 
@@ -104,8 +107,10 @@ export function createNewProject() {
     setCovers(null);
     const results = await native.youtube
       .findCovers({ artist: song.artist.trim(), title: song.title.trim(), duration: song.duration })
-      .catch((): readonly CoverCandidate[] => []);
-    if (search !== coverSearch) return;
+      .catch((): ReadonlyArray<CoverCandidate> => []);
+    if (search !== coverSearch) {
+      return;
+    }
     setCovers(results);
     // The source's picture stays chosen until the user picks a cover; a picked one that a new search no longer
     // offers falls back to it.
@@ -142,20 +147,28 @@ export function createNewProject() {
         duration: basis()?.duration ?? null,
       });
     } catch (error) {
-      if (search === lyricsSearchCount) setLyricsSearch({ status: "failed", message: errorMessage(error) });
+      if (search === lyricsSearchCount) {
+        setLyricsSearch({ status: "failed", message: errorMessage(error) });
+      }
       return;
     }
-    if (search !== lyricsSearchCount) return;
+    if (search !== lyricsSearchCount) {
+      return;
+    }
     const done: LyricsSearch = { status: "done", found: result };
     setLyricsSearch(done);
     // Nothing online: listening to the song is the next best thing (it starts on request).
-    if (!lyricsSourcePicked) setLyricsSource(hasFound(done) ? "found" : "heard");
+    if (!lyricsSourcePicked) {
+      setLyricsSource(hasFound(done) ? "found" : "heard");
+    }
   };
 
   /** What Whisper hears in the draft's vocals, in the languages asked for. */
   const listen = async (heard: HeardLanguage) => {
     const downloaded = draft();
-    if (!downloaded) return;
+    if (!downloaded) {
+      return;
+    }
     listenController?.abort();
     const current = new AbortController();
     listenController = current;
@@ -167,7 +180,9 @@ export function createNewProject() {
       );
       for (;;) {
         const next = await iterator.next();
-        if (current !== listenController) return;
+        if (current !== listenController) {
+          return;
+        }
         if (next.done) {
           setListening({ status: "done", heard: next.value });
           return;
@@ -175,7 +190,9 @@ export function createNewProject() {
         setListening({ status: "listening", progress: next.value });
       }
     } catch (error) {
-      if (current !== listenController || isAbort(error) || current.signal.aborted) return;
+      if (current !== listenController || isAbort(error) || current.signal.aborted) {
+        return;
+      }
       setListening({ status: "failed", message: errorMessage(error), request: heard });
     }
   };
@@ -189,7 +206,7 @@ export function createNewProject() {
         ? {
             source: "whisper",
             language: heard.heard.language,
-            ...(heard.heard.mixed ? { mixed: true } : {}),
+            ...(heard.heard.mixed ? { mixed: true } : null),
             lines: heard.heard.lines.map((line) => ({ start: line.start, text: line.text })),
           }
         : null;
@@ -218,10 +235,16 @@ export function createNewProject() {
   /** The song's language: the chosen one, else what Whisper heard, else a guess from the lyrics. */
   const songLanguage = (): string | null => {
     const chosen = chosenLanguage();
-    if (chosen) return chosen;
+    if (chosen) {
+      return chosen;
+    }
     const lyrics = projectLyrics();
-    if (!lyrics) return null;
-    if (lyrics.language && !lyrics.mixed) return lyrics.language;
+    if (!lyrics) {
+      return null;
+    }
+    if (lyrics.language && !lyrics.mixed) {
+      return lyrics.language;
+    }
     return guessLyricsLanguage(lyrics.lines.map((line) => line.text).join("\n"));
   };
 
@@ -276,7 +299,9 @@ export function createNewProject() {
     /** The source found the song: its details become the starting point, and covers are searched for them. */
     setBasis: (song: SongBasis) => {
       setBasis(song);
-      if (!song.picture && cover().kind === "thumbnail") setCover({ kind: "none" });
+      if (!song.picture && cover().kind === "thumbnail") {
+        setCover({ kind: "none" });
+      }
       setArtist(song.artist);
       setTitle(song.title);
       // Signals written just now still read their old value, so the search gets the details directly.
@@ -296,7 +321,9 @@ export function createNewProject() {
     chooseCoverFile: async () => {
       try {
         const image = await native.dialogs.chooseCoverImage();
-        if (!image) return;
+        if (!image) {
+          return;
+        }
         setCustomCover(image);
         setCover({ kind: "file", image });
       } catch (error) {
@@ -305,7 +332,9 @@ export function createNewProject() {
     },
     /** Looks the lyrics up again, but only when artist or title changed since the last time. */
     searchLyricsIfChanged: () => {
-      if (lyricsFor !== `${artist().trim()}\n${title().trim()}`) void searchLyrics();
+      if (lyricsFor !== `${artist().trim()}\n${title().trim()}`) {
+        void searchLyrics();
+      }
     },
     retryLyrics: () => void searchLyrics(),
     pickLyricsSource: (source: LyricsSource) => {

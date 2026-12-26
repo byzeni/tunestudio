@@ -35,7 +35,11 @@ export function lineRooms(chart: EditorChart, length: number): Map<number, { bef
         after: next ? (line.switchStart ?? Math.min(...next.notes.map((note) => note.start))) : length,
       });
     });
-    for (const line of singer.lines) if (!rooms.has(line.id)) rooms.set(line.id, { before: 0, after: length });
+    for (const line of singer.lines) {
+      if (!rooms.has(line.id)) {
+        rooms.set(line.id, { before: 0, after: length });
+      }
+    }
   }
   return rooms;
 }
@@ -55,14 +59,16 @@ export function placeNotes(chart: EditorChart, length: number): Map<number, Plac
   for (const singer of chart.singers) {
     for (const line of singer.lines) {
       const room = rooms.get(line.id)!;
-      for (const note of line.notes) placed.set(note.id, { ...note, singerId: singer.id, lineId: line.id, ...room });
+      for (const note of line.notes) {
+        placed.set(note.id, { ...note, singerId: singer.id, lineId: line.id, ...room });
+      }
     }
   }
   return placed;
 }
 
 /** When the notes start; over no notes, Infinity (no limit). They end at `lastEnd`. */
-const firstStart = (notes: readonly EditorNote[]) => Math.min(...notes.map((note) => note.start));
+const firstStart = (notes: ReadonlyArray<EditorNote>) => Math.min(...notes.map((note) => note.start));
 
 /**
  * Moving the selected notes and line breaks (by the line they end) together in time, worked out once for a drag or a
@@ -118,7 +124,9 @@ export function planMove(
       if (breaks.has(line.id)) {
         atLeast(Math.max(lastEnd(still), 0) - item.time);
         atMost(Math.min(firstStart(next.still), length) - item.time);
-        if (item.auto && still.length === 0 && next.still.length === 0) withGap.add(line.id);
+        if (item.auto && still.length === 0 && next.still.length === 0) {
+          withGap.add(line.id);
+        }
       } else if (line.switchStart !== null) {
         atMost(item.time - lastEnd(moving));
         atLeast(item.time - firstStart(next.moving));
@@ -134,10 +142,16 @@ export function planMove(
     limits: { min: Math.min(min, 0), max: Math.max(max, 0) },
     breakAt(lineId, delta) {
       const item = drawn.get(lineId);
-      if (!item || !breaks.has(lineId)) return null;
+      if (!item || !breaks.has(lineId)) {
+        return null;
+      }
       // Not moved in time (a drag only up or down): as it is.
-      if (delta === 0) return { time: item.time, auto: item.auto };
-      if (withGap.has(lineId)) return { time: item.time + delta, auto: true };
+      if (delta === 0) {
+        return { time: item.time, auto: item.auto };
+      }
+      if (withGap.has(lineId)) {
+        return { time: item.time + delta, auto: true };
+      }
       return { time: onGrid(chart, item.time + delta), auto: false };
     },
   };
@@ -148,7 +162,9 @@ export function moveSelection(tx: EditRecorder, chart: EditorChart, plan: MovePl
   moveNotes(tx, chart, plan.notes, delta);
   for (const lineId of plan.breaks) {
     const moved = plan.breakAt(lineId, delta);
-    if (moved && !moved.auto) tx.updateLine(lineId, { switchStart: moved.time, switchEnd: null });
+    if (moved && !moved.auto) {
+      tx.updateLine(lineId, { switchStart: moved.time, switchEnd: null });
+    }
   }
 }
 
@@ -158,7 +174,9 @@ export function lengthLimits(placed: Map<number, Placed>, ids: ReadonlySet<numbe
   let max = Infinity;
   for (const id of ids) {
     const note = placed.get(id);
-    if (!note) continue;
+    if (!note) {
+      continue;
+    }
     min = Math.max(min, Math.min(0, step - note.duration));
     max = Math.min(max, note.after - (note.start + note.duration));
   }
@@ -172,7 +190,9 @@ export function startLimits(placed: Map<number, Placed>, ids: ReadonlySet<number
   let max = Infinity;
   for (const id of ids) {
     const note = placed.get(id);
-    if (!note) continue;
+    if (!note) {
+      continue;
+    }
     min = Math.max(min, note.before - note.start);
     max = Math.min(max, Math.max(0, note.duration - step));
   }
@@ -186,7 +206,9 @@ export function pitchLimits(chart: EditorChart, ids: ReadonlySet<number>) {
   for (const singer of chart.singers) {
     for (const line of singer.lines) {
       for (const note of line.notes) {
-        if (!ids.has(note.id)) continue;
+        if (!ids.has(note.id)) {
+          continue;
+        }
         min = Math.max(min, -note.pitch);
         max = Math.min(max, HIGHEST_PITCH - note.pitch);
       }
@@ -202,7 +224,9 @@ export function pitchLimits(chart: EditorChart, ids: ReadonlySet<number>) {
 export function snapDelta(raw: number, unit: number, limits: { min: number; max: number }): number {
   const low = Math.ceil(limits.min / unit - EPSILON);
   const high = Math.floor(limits.max / unit + EPSILON);
-  if (low > high) return 0;
+  if (low > high) {
+    return 0;
+  }
   return Math.min(high, Math.max(low, Math.round(raw / unit))) * unit;
 }
 
@@ -214,7 +238,9 @@ export const fits = (delta: number, limits: { min: number; max: number }) =>
 export function moveNotes(tx: EditRecorder, chart: EditorChart, ids: Iterable<number>, delta: number) {
   for (const id of ids) {
     const note = tx.note(id);
-    if (note) tx.updateNote(id, { start: onGrid(chart, note.start + delta) });
+    if (note) {
+      tx.updateNote(id, { start: onGrid(chart, note.start + delta) });
+    }
   }
 }
 
@@ -227,13 +253,20 @@ export function moveNotes(tx: EditRecorder, chart: EditorChart, ids: Iterable<nu
 export function changeGap(tx: EditRecorder, chart: EditorChart, gap: number, length = Infinity): string | null {
   const delta = gap - chart.gap;
   const notes = chart.singers.flatMap((singer) => singer.lines.flatMap((line) => line.notes));
-  if (notes.some((note) => note.start + delta < -EPSILON)) return "Notes would start before the song.";
-  if (notes.some((note) => note.start + note.duration + delta > length + EPSILON))
+  if (notes.some((note) => note.start + delta < -EPSILON)) {
+    return "Notes would start before the song.";
+  }
+  if (notes.some((note) => note.start + note.duration + delta > length + EPSILON)) {
     return "Notes would go past the end of the song.";
+  }
   // Not a change to the notes themselves: they keep whether they were edited.
-  for (const note of notes) tx.updateNote(note.id, { start: Math.max(0, note.start + delta), edited: note.edited });
+  for (const note of notes) {
+    tx.updateNote(note.id, { start: Math.max(0, note.start + delta), edited: note.edited });
+  }
   for (const line of chart.singers.flatMap((singer) => singer.lines)) {
-    if (line.switchStart === null && line.switchEnd === null) continue;
+    if (line.switchStart === null && line.switchEnd === null) {
+      continue;
+    }
     tx.updateLine(line.id, {
       switchStart: line.switchStart === null ? null : line.switchStart + delta,
       switchEnd: line.switchEnd === null ? null : line.switchEnd + delta,
@@ -252,7 +285,9 @@ export function changeGap(tx: EditRecorder, chart: EditorChart, gap: number, len
 export function resizeNotes(tx: EditRecorder, chart: EditorChart, ids: Iterable<number>, delta: number) {
   for (const id of ids) {
     const note = tx.note(id);
-    if (note) tx.updateNote(id, { duration: onGrid(chart, note.start + note.duration + delta) - note.start });
+    if (note) {
+      tx.updateNote(id, { duration: onGrid(chart, note.start + note.duration + delta) - note.start });
+    }
   }
 }
 
@@ -260,7 +295,9 @@ export function resizeNotes(tx: EditRecorder, chart: EditorChart, ids: Iterable<
 export function resizeStarts(tx: EditRecorder, chart: EditorChart, ids: Iterable<number>, delta: number) {
   for (const id of ids) {
     const note = tx.note(id);
-    if (!note) continue;
+    if (!note) {
+      continue;
+    }
     const start = onGrid(chart, note.start + delta);
     tx.updateNote(id, { start, duration: onGrid(chart, note.start + note.duration) - start });
   }
@@ -280,7 +317,9 @@ export function pitchFits(chart: EditorChart, ids: ReadonlySet<number>, semitone
 export function shiftPitch(tx: EditRecorder, ids: Iterable<number>, semitones: number) {
   for (const id of ids) {
     const note = tx.note(id);
-    if (note) tx.updateNote(id, { pitch: note.pitch + semitones });
+    if (note) {
+      tx.updateNote(id, { pitch: note.pitch + semitones });
+    }
   }
 }
 
@@ -296,30 +335,46 @@ export function deleteSelection(
 ) {
   for (const singer of chart.singers) {
     // The singer's lines with notes, in runs joined by deleted breaks.
-    const runs: EditorLine[][] = [];
+    const runs: Array<Array<EditorLine>> = [];
     let joined = false;
     for (const line of singer.lines.filter((item) => item.notes.length > 0)) {
-      if (joined) runs.at(-1)!.push(line);
-      else runs.push([line]);
+      if (joined) {
+        runs.at(-1)!.push(line);
+      } else {
+        runs.push([line]);
+      }
       joined = breaks.has(line.id);
     }
     for (const run of runs) {
       const [head, ...rest] = run;
       const kept = run.flatMap((line) => line.notes).filter((note) => !notes.has(note.id));
-      for (const line of run) for (const note of line.notes) if (notes.has(note.id)) tx.deleteNote(note.id);
+      for (const line of run) {
+        for (const note of line.notes) {
+          if (notes.has(note.id)) {
+            tx.deleteNote(note.id);
+          }
+        }
+      }
       if (kept.length === 0) {
-        for (const line of run) tx.deleteLine(line.id);
+        for (const line of run) {
+          tx.deleteLine(line.id);
+        }
         continue;
       }
       // Changing line isn't changing the note: it keeps its `edited`.
       for (const line of rest) {
-        for (const note of line.notes)
-          if (!notes.has(note.id)) tx.updateNote(note.id, { lineId: head!.id, edited: note.edited });
+        for (const note of line.notes) {
+          if (!notes.has(note.id)) {
+            tx.updateNote(note.id, { lineId: head!.id, edited: note.edited });
+          }
+        }
       }
       if (rest.length > 0) {
         const last = rest.at(-1)!;
         tx.updateLine(head!.id, { switchStart: last.switchStart, switchEnd: last.switchEnd });
-        for (const line of rest) tx.deleteLine(line.id);
+        for (const line of rest) {
+          tx.deleteLine(line.id);
+        }
       }
     }
   }
@@ -332,14 +387,18 @@ export function deleteSelection(
  */
 export function mergeNotes(tx: EditRecorder, chart: EditorChart, ids: ReadonlySet<number>): number | null {
   const run = mergeRun(chart, ids);
-  if (!run) return null;
+  if (!run) {
+    return null;
+  }
   const [head, ...rest] = run;
   const last = run.at(-1)!;
   tx.updateNote(head!.id, {
     duration: last.start + last.duration - head!.start,
     lyric: head!.lyric + rest.map((note) => note.lyric.replaceAll("~", "")).join(""),
   });
-  for (const note of rest) tx.deleteNote(note.id);
+  for (const note of rest) {
+    tx.deleteNote(note.id);
+  }
   return head!.id;
 }
 
@@ -350,11 +409,15 @@ export function canMerge(chart: EditorChart, ids: ReadonlySet<number>): boolean 
 
 /** The notes in their line's order when they are two or more next to each other in one line, else null. */
 function mergeRun(chart: EditorChart, ids: ReadonlySet<number>) {
-  if (ids.size < 2) return null;
+  if (ids.size < 2) {
+    return null;
+  }
   for (const singer of chart.singers) {
     for (const line of singer.lines) {
       const first = line.notes.findIndex((note) => ids.has(note.id));
-      if (first < 0) continue;
+      if (first < 0) {
+        continue;
+      }
       const run = line.notes.slice(first, first + ids.size);
       return run.length === ids.size && run.every((note) => ids.has(note.id)) ? run : null;
     }
@@ -372,8 +435,12 @@ const FLAGS: Record<NoteType, { golden: boolean; rap: boolean; freestyle: boolea
 };
 
 function typeOf(flags: { golden: boolean; rap: boolean; freestyle: boolean }): NoteType {
-  if (flags.freestyle) return "freestyle";
-  if (flags.golden) return flags.rap ? "golden-rap" : "golden";
+  if (flags.freestyle) {
+    return "freestyle";
+  }
+  if (flags.golden) {
+    return flags.rap ? "golden-rap" : "golden";
+  }
   return flags.rap ? "rap" : "normal";
 }
 
@@ -381,7 +448,7 @@ function typeOf(flags: { golden: boolean; rap: boolean; freestyle: boolean }): N
 export type NoteFlag = "golden" | "rap" | "freestyle";
 
 /** The note types a note can be toggled to, with their names and keys (the keys and the note menu use these). */
-export const NOTE_FLAGS: readonly { flag: NoteFlag; label: string; key: string }[] = [
+export const NOTE_FLAGS: ReadonlyArray<{ flag: NoteFlag; label: string; key: string }> = [
   { flag: "golden", label: "Golden", key: "G" },
   { flag: "rap", label: "Rap", key: "R" },
   { flag: "freestyle", label: "Freestyle", key: "F" },
@@ -398,8 +465,12 @@ export function toggleFlag(tx: EditRecorder, chart: EditorChart, ids: ReadonlySe
   const on = !notes.every((note) => FLAGS[note.type][flag]);
   for (const note of notes) {
     const flags = { ...FLAGS[note.type], [flag]: on };
-    if (on && flag === "freestyle") Object.assign(flags, { golden: false, rap: false });
-    if (on && flag !== "freestyle") flags.freestyle = false;
+    if (on && flag === "freestyle") {
+      Object.assign(flags, { golden: false, rap: false });
+    }
+    if (on && flag !== "freestyle") {
+      flags.freestyle = false;
+    }
     tx.updateNote(note.id, { type: typeOf(flags) });
   }
 }
@@ -421,7 +492,9 @@ export function overlapping(chart: EditorChart): Set<number> {
         found.add(reach.id);
       }
       const end = note.start + note.duration;
-      if (!reach || end > reach.end) reach = { end, id: note.id };
+      if (!reach || end > reach.end) {
+        reach = { end, id: note.id };
+      }
     }
   }
   return found;
@@ -439,7 +512,9 @@ export function defaultLength(chart: EditorChart): number {
  */
 export function lineAt(chart: EditorChart, singerId: number, time: number): number | null {
   const lines = chart.singers.find((singer) => singer.id === singerId)?.lines.filter((line) => line.notes.length > 0);
-  if (!lines?.length) return null;
+  if (!lines?.length) {
+    return null;
+  }
   const ids = new Set(lines.map((line) => line.id));
   return lineBreaks(chart).find((item) => ids.has(item.lineId) && time < item.time)?.lineId ?? lines.at(-1)!.id;
 }
@@ -460,7 +535,9 @@ export function addNote(
   const room = (existing === null ? undefined : lineRooms(chart, length).get(existing)) ?? { before: 0, after: length };
   const start = Math.max(gridCeil(chart, room.before), onGrid(chart, note.start));
   const end = Math.min(gridFloor(chart, room.after), Math.max(start + step, onGrid(chart, start + note.duration)));
-  if (end - start < step - EPSILON) return null;
+  if (end - start < step - EPSILON) {
+    return null;
+  }
   const lineId =
     existing ??
     chart.singers.find((singer) => singer.id === note.singerId)?.lines[0]?.id ??
@@ -475,17 +552,23 @@ export function addNote(
  */
 export function splitNote(tx: EditRecorder, chart: EditorChart, id: number, time: number): number | null {
   const note = tx.note(id);
-  if (!note) return null;
+  if (!note) {
+    return null;
+  }
   const step = gridStep(chart);
   const at = onGrid(chart, time);
   const end = note.start + note.duration;
-  if (at < note.start + step - EPSILON || at > end - step + EPSILON) return null;
+  if (at < note.start + step - EPSILON || at > end - step + EPSILON) {
+    return null;
+  }
   // A note reaching into the next line can't be split there: its second part would start in that line's notes.
   const lines = chart.singers
     .find((singer) => singer.lines.some((line) => line.id === note.lineId))
     ?.lines.filter((line) => line.notes.length > 0);
   const next = lines?.[lines.findIndex((line) => line.id === note.lineId) + 1];
-  if (next && at > Math.min(...next.notes.map((item) => item.start)) - EPSILON) return null;
+  if (next && at > Math.min(...next.notes.map((item) => item.start)) - EPSILON) {
+    return null;
+  }
   // A space after the word goes with its last part, so the held part doesn't start the next word.
   const space = /\s*$/.exec(note.lyric)![0];
   tx.updateNote(id, { duration: at - note.start, lyric: note.lyric.slice(0, note.lyric.length - space.length) });

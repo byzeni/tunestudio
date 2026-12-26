@@ -19,7 +19,8 @@ import { InputGroup, InputGroupAddon, InputGroupClear, InputGroupInput } from "~
 import { Note } from "~/components/ui/note";
 import { toastError } from "~/components/ui/toast";
 import { chromeVersion } from "~/lib/desktop";
-import { DOWNLOADED_TOOLS, loadNotices, matchesQuery, type Notice, type Notices } from "~/lib/licenses";
+import { DOWNLOADED_TOOLS, loadNotices, matchesQuery } from "~/lib/licenses";
+import type { Notice, Notices } from "~/lib/licenses";
 import { native } from "~/lib/native/client";
 import { errorMessage } from "~/lib/native/errors";
 

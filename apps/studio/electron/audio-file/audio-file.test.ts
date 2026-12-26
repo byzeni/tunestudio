@@ -13,9 +13,11 @@ import { fakeModels, fakeNative, recordingDesktop, tempDir } from "../testing";
 import { Tools } from "../tools/tools";
 import { audioFileIntoDraft, inspectAudioFile } from "./audio-file";
 
-let cleanups: (() => void)[] = [];
+let cleanups: Array<() => void> = [];
 afterEach(() => {
-  for (const cleanup of cleanups.toReversed()) cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    cleanup();
+  }
   cleanups = [];
 });
 
@@ -87,7 +89,7 @@ function setup(probe: unknown) {
       .readFileSync(path.join(bin, "calls.jsonl"), "utf8")
       .trim()
       .split("\n")
-      .map((line) => JSON.parse(line) as { tool: string; args: string[] });
+      .map((line) => JSON.parse(line) as { tool: string; args: Array<string> });
   return { layer, song, calls };
 }
 
@@ -138,7 +140,7 @@ describe("inspectAudioFile", () => {
 describe("audioFileIntoDraft", () => {
   it.effect("copies the file as it is, takes its artwork and separates the voice", () => {
     const { layer, song, calls } = setup({ format: { duration: "180" }, streams: [AUDIO, ARTWORK] });
-    const progress: Progress[] = [];
+    const progress: Array<Progress> = [];
     return Effect.gen(function* () {
       const imported = yield* audioFileIntoDraft(song, (step) => Effect.sync(() => void progress.push(step)));
       const draft = yield* Drafts.use((drafts) => drafts.get(imported.draftId));

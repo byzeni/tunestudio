@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { Context, Effect, FileSystem, Layer, Path, Ref } from "effect";
 
-import { DraftGone, type FileError, mapFileError } from "../errors";
+import { DraftGone, mapFileError } from "../errors";
+import type { FileError } from "../errors";
 import type { ProjectChart } from "../ultrastar/chart-mapping";
 import type { DownloadedMedia } from "../youtube/youtube";
 
@@ -100,12 +101,16 @@ export function draftsLayer(folder: string) {
           Effect.gen(function* () {
             const draft = yield* Ref.modify(drafts, (all) => {
               const found = all.get(id);
-              if (!found) return [undefined, all];
+              if (!found) {
+                return [undefined, all];
+              }
               const next = new Map(all);
               next.delete(id);
               return [found, next];
             });
-            if (draft) yield* fs.remove(draft.folder, { recursive: true, force: true }).pipe(Effect.ignore);
+            if (draft) {
+              yield* fs.remove(draft.folder, { recursive: true, force: true }).pipe(Effect.ignore);
+            }
           }),
       } satisfies DraftsShape;
     }),

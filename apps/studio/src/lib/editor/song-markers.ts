@@ -10,7 +10,8 @@ import { createSignal } from "solid-js";
 import type { SongFields } from "~/lib/native/contract";
 import type { EditorSong } from "~/lib/native/types";
 
-import { type LineSpan, spanOf } from "./chart";
+import { spanOf } from "./chart";
+import type { LineSpan } from "./chart";
 import { DRAG_PX } from "./drag";
 
 export type SongMarker = "start" | "end" | "preview" | "medleyStart" | "medleyEnd";
@@ -45,17 +46,19 @@ const within = (low: number, high: number, value: number) => Math.min(high, Math
 const MIN_PLAYED = 1;
 
 /** The line start (or end) nearest `time`, or null without lines. */
-export function nearestLineEdge(lines: readonly LineSpan[], time: number, edge: "start" | "end"): number | null {
+export function nearestLineEdge(lines: ReadonlyArray<LineSpan>, time: number, edge: "start" | "end"): number | null {
   let best: number | null = null;
   for (const line of lines) {
     const at = edge === "start" ? line.start : line.start + line.duration;
-    if (best === null || Math.abs(at - time) < Math.abs(best - time)) best = at;
+    if (best === null || Math.abs(at - time) < Math.abs(best - time)) {
+      best = at;
+    }
   }
   return best;
 }
 
 /** The medley over the lines with selected notes: from the first one's start to the last one's end. */
-export function medleyOver(lines: readonly LineSpan[]): { start: number; end: number } | null {
+export function medleyOver(lines: ReadonlyArray<LineSpan>): { start: number; end: number } | null {
   return spanOf(lines);
 }
 
@@ -66,7 +69,7 @@ export function createSongMarkers(options: {
   /** Puts a time on the grid. */
   snap: (seconds: number) => number;
   /** The lines the medley snaps to (every singer's). */
-  lines: () => readonly LineSpan[];
+  lines: () => ReadonlyArray<LineSpan>;
   /** Writes a change as an edit called `label`. */
   onChange: (label: string, patch: SongFields) => void;
   /** A click on a marker (a press that didn't move): the playhead goes there. */
@@ -106,15 +109,21 @@ export function createSongMarkers(options: {
 
   /** What is stored for a marker at `time`: a start at the song's start or an end at its end is no start or end. */
   const stored = (marker: SongMarker, time: number): number | null => {
-    if (marker === "start" && time <= 0) return null;
-    if (marker === "end" && time >= options.length()) return null;
+    if (marker === "start" && time <= 0) {
+      return null;
+    }
+    if (marker === "end" && time >= options.length()) {
+      return null;
+    }
     return time;
   };
 
   /** Writes a marker at `time` (placed already) as an edit, unless it is there already. */
   const write = (marker: SongMarker, time: number) => {
     const value = stored(marker, time);
-    if (value !== options.song()[FIELDS[marker]]) options.onChange(LABELS[marker], { [FIELDS[marker]]: value });
+    if (value !== options.song()[FIELDS[marker]]) {
+      options.onChange(LABELS[marker], { [FIELDS[marker]]: value });
+    }
   };
 
   return {
@@ -135,8 +144,12 @@ export function createSongMarkers(options: {
       setActive(true);
     },
     move(time: number, x?: number) {
-      if (!dragging) return;
-      if (!dragging.moved && x !== undefined && Math.abs(x - dragging.x) < DRAG_PX) return;
+      if (!dragging) {
+        return;
+      }
+      if (!dragging.moved && x !== undefined && Math.abs(x - dragging.x) < DRAG_PX) {
+        return;
+      }
       dragging = { ...dragging, time: place(dragging.marker, time), moved: true };
       setDraft({ marker: dragging.marker, time: dragging.time });
     },
@@ -145,7 +158,9 @@ export function createSongMarkers(options: {
       dragging = null;
       setActive(false);
       setDraft(null);
-      if (!done) return;
+      if (!done) {
+        return;
+      }
       if (!done.moved) {
         options.onSeek?.(done.pressed);
         return;
@@ -163,9 +178,11 @@ export function createSongMarkers(options: {
       write(marker, place(marker, time));
     },
     /** The medley over these lines (the selected notes'), as one edit. */
-    setMedley(lines: readonly LineSpan[]) {
+    setMedley(lines: ReadonlyArray<LineSpan>) {
       const medley = medleyOver(lines);
-      if (medley) options.onChange("Set medley", { medleyStart: medley.start, medleyEnd: medley.end });
+      if (medley) {
+        options.onChange("Set medley", { medleyStart: medley.start, medleyEnd: medley.end });
+      }
     },
     /** Unsets a marker (the medley's two together), as an edit. */
     clear(marker: SongMarker) {

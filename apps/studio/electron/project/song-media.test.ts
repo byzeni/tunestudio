@@ -15,9 +15,11 @@ import { listMedia, writeMediaToFile } from "./media";
 import { projectsLayer } from "./projects";
 import { removeVideo, replaceSongMedia, separateSong } from "./song-media";
 
-let cleanups: (() => void)[] = [];
+let cleanups: Array<() => void> = [];
 afterEach(() => {
-  for (const cleanup of cleanups.toReversed()) cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    cleanup();
+  }
   cleanups = [];
 });
 
@@ -92,7 +94,7 @@ function setup() {
   return { dir, layer, open, file, song };
 }
 
-const roles = (rows: { role: string; fileName: string; source: string }[]) =>
+const roles = (rows: Array<{ role: string; fileName: string; source: string }>) =>
   rows.map((row) => [row.role, row.fileName, row.source]);
 
 describe("song media", () => {

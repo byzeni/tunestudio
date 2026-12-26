@@ -1,29 +1,27 @@
-import { isWord, type WordTiming } from "./align";
+import { isWord } from "./align";
+import type { WordTiming } from "./align";
 /**
  * A chart from a song: the vocal stem and the lyrics in, UltraStar notes on a beat grid out. The auto-tuner PoC's
  * `pipeline.run` with its defaults (learned aligner, syllable-start head, pitch corrector and note ends), stage by
  * stage the ports in this folder; the models run in the native addon behind `ChartEngines`.
  */
-import { AlignFailed, alignStage, type LineTimingFit, type LyricLine } from "./align-stage";
+import { AlignFailed, alignStage } from "./align-stage";
+import type { LineTimingFit, LyricLine } from "./align-stage";
 import { splitWords } from "./aligner-text";
 import { beatTimes } from "./beats";
 import { assign } from "./boundary";
 import { codaOnHold, endLinesAtFade, keepNotesApart } from "./charter-style";
 import { markGolden } from "./golden";
-import { fitGrid, makeGrid, roundTempo, startAtFirstNote, tempoMultiple, toSec, type Grid } from "./grid";
-import {
-  gameRequest,
-  notesFromGame,
-  syllableSpans,
-  type GameNote,
-  type GameRequest,
-  type Note,
-  type TraceEntry,
-} from "./notes";
-import { pitchTrack, type FullPitchTrack } from "./pitch-track";
+import { fitGrid, makeGrid, roundTempo, startAtFirstNote, tempoMultiple, toSec } from "./grid";
+import type { Grid } from "./grid";
+import { gameRequest, notesFromGame, syllableSpans } from "./notes";
+import type { GameNote, GameRequest, Note, TraceEntry } from "./notes";
+import { pitchTrack } from "./pitch-track";
+import type { FullPitchTrack } from "./pitch-track";
 import { applyEnds, applyPitchShifts, endFeatures, featureMatrix, noteFeatures } from "./refiners";
 import { estimateScale, tuningOffset } from "./scale";
-import { finishLines, fixOctaves, splitLines, type HarmonicRatios } from "./song";
+import { finishLines, fixOctaves, splitLines } from "./song";
+import type { HarmonicRatios } from "./song";
 import { syllabify } from "./syllables";
 
 /** GAME's sample rate (the vocals it reads) and the CTC classes of the aligner. */
@@ -48,11 +46,20 @@ export interface ChartEngines {
   ): Promise<{ path: Int32Array; scores: Float32Array }>;
   transcribeNotes(
     vocals44k: Float32Array,
-    requests: { from: number; to: number; known: number[] }[],
+    requests: Array<{ from: number; to: number; known: Array<number> }>,
     language: number,
     onProgress: (percent: number) => void,
-  ): Promise<{ counts: number[]; starts: Float64Array; ends: Float64Array; voiced: Uint8Array; midi: Float64Array }>;
-  harmonicRatios(vocals44k: Float32Array, notes: { start: number; end: number; midi: number }[]): Promise<Float64Array>;
+  ): Promise<{
+    counts: Array<number>;
+    starts: Float64Array;
+    ends: Float64Array;
+    voiced: Uint8Array;
+    midi: Float64Array;
+  }>;
+  harmonicRatios(
+    vocals44k: Float32Array,
+    notes: Array<{ start: number; end: number; midi: number }>,
+  ): Promise<Float64Array>;
   predictPitchShifts(features: Float32Array): Promise<Float32Array>;
   predictNoteEnds(features: Float32Array): Promise<Float32Array>;
   predictGolden(features: Float32Array): Promise<Float32Array>;
@@ -70,7 +77,7 @@ export interface ChartInput {
   vocals44k: Float32Array;
   /** The whole song, mono, at 22.05 kHz (beats). */
   mix22k: Float32Array;
-  lines: LyricLine[];
+  lines: Array<LyricLine>;
   /**
    * The user wrote the lyrics: their line breaks stay (no splitting of long lines) and so do words in brackets (found
    * lyrics' backing vocals are left out, but a user's brackets are often parts they want charted).
@@ -87,9 +94,9 @@ export type ChartStep = "melody" | "beat" | "timing" | "notes" | "finishing";
 export interface ChartResult {
   /** The grid the notes are on (unrounded; the headers round it). */
   grid: Grid;
-  lines: Note[][];
+  lines: Array<Array<Note>>;
   /** The beat each line switches to the next at (one fewer than lines). */
-  breaks: number[];
+  breaks: Array<number>;
   /** How LRCLIB's line times were used, when the lyrics had them. */
   fit: LineTimingFit | null;
   /** The singer's pitch it followed (kept with the project for the editor). */
@@ -105,12 +112,12 @@ export function gameLanguage(language: ChartLanguage): number {
 }
 
 /** Backing vocals in brackets ("(oh oh)") left out: forcing them into the alignment drags the next lines along. */
-export function dropBacking(lines: readonly LyricLine[]): LyricLine[] {
+export function dropBacking(lines: ReadonlyArray<LyricLine>): Array<LyricLine> {
   return withWords(
     lines.map((line) => ({
       ...line,
       text: line.text
-        .replace(/\([^)]*\)?/gu, " ")
+        .replaceAll(/\([^)]*\)?/gu, " ")
         .split(/\s+/u)
         .filter(Boolean)
         .join(" "),
@@ -119,12 +126,12 @@ export function dropBacking(lines: readonly LyricLine[]): LyricLine[] {
 }
 
 /** The lines with something to sing (a line of only punctuation has nothing to align). */
-function withWords(lines: readonly LyricLine[]): LyricLine[] {
+function withWords(lines: ReadonlyArray<LyricLine>): Array<LyricLine> {
   return lines.filter((line) => line.text.split(/\s+/u).some((w) => isWord(w)));
 }
 
 /** The whole song's lyrics as they are aligned: found ones without backing vocals, the user's own as written. */
-export function linesToAlign(lines: readonly LyricLine[], own: boolean): LyricLine[] {
+export function linesToAlign(lines: ReadonlyArray<LyricLine>, own: boolean): Array<LyricLine> {
   return own ? withWords(lines) : dropBacking(lines);
 }
 
@@ -155,9 +162,14 @@ export async function makeChart(
     const from = Math.ceil(input.passage.start * 100);
     const to = Math.min(track.midi.length, Math.floor(input.passage.end * 100));
     let voiced = 0;
-    for (let i = from; i < to; i++) if (Number.isFinite(track.midi[i]) && track.rms[i]! > -45) voiced++;
-    if (voiced < Math.min(10, Math.ceil((to - from) * 0.2)) || voiced === 0)
+    for (let i = from; i < to; i++) {
+      if (Number.isFinite(track.midi[i]) && track.rms[i]! > -45) {
+        voiced++;
+      }
+    }
+    if (voiced < Math.min(10, Math.ceil((to - from) * 0.2)) || voiced === 0) {
       throw new AlignFailed("Nothing is sung in this range.");
+    }
   }
 
   onStep("timing", 0);
@@ -189,7 +201,9 @@ export async function makeChart(
     songEnd: track.times.at(-1)!,
   });
   const first = aligned.flat()[0];
-  if (!first) throw new AlignFailed("None of the lyrics could be found in the vocals.");
+  if (!first) {
+    throw new AlignFailed("None of the lyrics could be found in the vocals.");
+  }
 
   onStep("notes", 0);
   const multiple = fitted ? tempoMultiple(fitted.bpm) : 4;
@@ -224,20 +238,25 @@ export async function makeChart(
   const byRequest = splitGameNotes(raw);
   let next = 0;
   // Every line without sung notes for all its syllables, so one retry can fix them all (1-based, as the user typed).
-  const unsung: number[] = [];
-  const outLines: { notes: Note[]; trace: TraceEntry[] }[] = lines.map(({ spans }, i) => {
+  const unsung: Array<number> = [];
+  const outLines: Array<{ notes: Array<Note>; trace: Array<TraceEntry> }> = lines.map(({ spans }, i) => {
     const request = requests[i];
-    if (!request) return { notes: [], trace: [] };
+    if (!request) {
+      return { notes: [], trace: [] };
+    }
     const line = notesFromGame(spans, byRequest[next++]!, request, grid, { scale });
-    if (input.passage && (!line.trace.length || line.trace.some((entry) => entry.parts === 0))) unsung.push(i + 1);
+    if (input.passage && (!line.trace.length || line.trace.some((entry) => entry.parts === 0))) {
+      unsung.push(i + 1);
+    }
     return line;
   });
-  if (unsung.length)
+  if (unsung.length) {
     throw new AlignFailed(
       unsung.length === 1
         ? `Not all syllables have sung notes in line ${unsung[0]}. Check its words and the range.`
         : `Not all syllables have sung notes in lines ${unsung.join(", ")}. Check their words and the range.`,
     );
+  }
 
   // The learned corrections, line by line (their features look at a line's neighbouring notes), in one model run each.
   const pitchFeatures = outLines.flatMap(({ notes, trace }) => noteFeatures(notes, trace, track, tuning, scale));
@@ -275,7 +294,9 @@ export async function makeChart(
   endLinesAtFade(finished.lines, grid, track);
   codaOnHold(finished.lines, input.language.name);
   // Golden notes for whole songs only, on the lines the player sees.
-  if (!input.passage) await markGolden(finished.lines, grid, track, tuning, engines.predictGolden);
+  if (!input.passage) {
+    await markGolden(finished.lines, grid, track, tuning, (features) => engines.predictGolden(features));
+  }
   // A passage keeps the editor's grid; a whole song starts at its first note.
   const chartGrid = input.passage ? grid : startAtFirstNote(finished.lines, finished.breaks, grid);
   return { grid: chartGrid, lines: finished.lines, breaks: finished.breaks, fit, track };
@@ -283,15 +304,17 @@ export async function makeChart(
 
 /** Each aligned line's syllable spans, with their starts moved to the syllable-start head's peaks. */
 function linesWithWords(
-  aligned: WordTiming[][],
+  aligned: Array<Array<WordTiming>>,
   language: ChartLanguage,
   syllableStarts: Float32Array,
   window?: { start: number; end: number },
-  supplied?: readonly LyricLine[],
+  supplied?: ReadonlyArray<LyricLine>,
 ) {
   return aligned.flatMap((words, li) => {
     if (!words.length) {
-      if (window) throw new AlignFailed("A lyric line could not be aligned.");
+      if (window) {
+        throw new AlignFailed("A lyric line could not be aligned.");
+      }
       return [];
     }
     const nextLine = aligned.slice(li + 1).find((ws) => ws.length)?.[0]?.start ?? window?.end ?? null;
@@ -302,9 +325,11 @@ function linesWithWords(
       let word = -1;
       let prefix = "";
       for (const token of splitWords(supplied[li]!.text)) {
-        if (isWord(token)) word++;
-        else if (word < 0) prefix += `${token} `;
-        else {
+        if (isWord(token)) {
+          word++;
+        } else if (word < 0) {
+          prefix += `${token} `;
+        } else {
           const parts = syllables[word]!;
           parts[parts.length - 1] += ` ${token}`;
         }
@@ -326,20 +351,24 @@ function linesWithWords(
     );
     spans.forEach((span, i) => {
       span.start = window ? Math.max(window.start, Math.min(window.end, starts[i]!)) : starts[i]!;
-      if (window) span.end = Math.min(window.end, span.end);
+      if (window) {
+        span.end = Math.min(window.end, span.end);
+      }
     });
-    for (let i = 0; i + 1 < spans.length; i++) spans[i]!.end = Math.min(spans[i]!.end, spans[i + 1]!.start);
+    for (let i = 0; i + 1 < spans.length; i++) {
+      spans[i]!.end = Math.min(spans[i]!.end, spans[i + 1]!.start);
+    }
     return [{ spans }];
   });
 }
 
 export function splitGameNotes(raw: {
-  counts: number[];
+  counts: Array<number>;
   starts: Float64Array;
   ends: Float64Array;
   voiced: Uint8Array;
   midi: Float64Array;
-}): GameNote[][] {
+}): Array<Array<GameNote>> {
   let at = 0;
   return raw.counts.map((count) => {
     const notes = Array.from({ length: count }, (_, k): GameNote => ({

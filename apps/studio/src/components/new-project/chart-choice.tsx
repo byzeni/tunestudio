@@ -11,15 +11,20 @@ import { LanguageSelect } from "./language-select";
 
 /** Why a chart can't be made for the project, or null when it can. */
 export function chartUnavailable(language: string | null, hasLyrics: boolean): string | null {
-  if (!hasLyrics)
+  if (!hasLyrics) {
     return "There are no lyrics to make it from. Go back to add them, or chart the song yourself in the editor.";
-  if (language === null) return "Choose the language the song is sung in first.";
+  }
+  if (language === null) {
+    return "Choose the language the song is sung in first.";
+  }
   return null;
 }
 
 /** What to expect of a chart in a language whose charts haven't been checked against hand-made ones, or null. */
 export function chartCaveat(language: string | null): string | null {
-  if (language === null || CHECKED_CHART_LANGUAGES.includes(language)) return null;
+  if (language === null || CHECKED_CHART_LANGUAGES.includes(language)) {
+    return null;
+  }
   return `Charts in ${languageName(language)} are new: expect to fix more syllables and timing than in English or German.`;
 }
 
@@ -52,8 +57,12 @@ export function ChartChoice(props: {
   const making = () => props.makeChart && unavailable() === null;
   const describe = () => {
     const reason = unavailable();
-    if (reason) return reason;
-    if (!making()) return "The project starts with an empty chart.";
+    if (reason) {
+      return reason;
+    }
+    if (!making()) {
+      return "The project starts with an empty chart.";
+    }
     if (props.made) {
       return `Chart made: ${props.made.notes} notes in ${props.made.lines} lines.`;
     }
@@ -72,7 +81,9 @@ export function ChartChoice(props: {
         value={making() ? "make" : "later"}
         disabled={props.disabled}
         onValueChange={(value) => {
-          if (value === "make" || value === "later") props.onMakeChart(value === "make");
+          if (value === "make" || value === "later") {
+            props.onMakeChart(value === "make");
+          }
         }}
       >
         <SegmentedControlItem value="make" disabled={unavailable() !== null} data-testid="chart-make">

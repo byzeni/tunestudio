@@ -1,7 +1,9 @@
 import * as SelectPrimitive from "@ui-sdk/solid/select";
-import type { ListData, ListItem, SelectContentState } from "@ui-sdk/solid/select";
-import { cva, type VariantProps } from "class-variance-authority";
-import { For, omit, Show, type ComponentProps } from "solid-js";
+import type { ListData, SelectContentState } from "@ui-sdk/solid/select";
+import { cva } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
+import { For, omit, Show } from "solid-js";
+import type { ComponentProps } from "solid-js";
 import CheckIcon from "~icons/lucide/check";
 import ChevronDownIcon from "~icons/lucide/chevron-down";
 
@@ -64,7 +66,7 @@ export function SelectTrigger(props: SelectTriggerProps) {
       }
       {...rest}
     >
-      {props.children as never}
+      {props.children}
       <ChevronDownIcon aria-hidden="true" class="text-muted-foreground" />
     </SelectPrimitive.SelectTrigger>
   );
@@ -103,8 +105,12 @@ function SelectItems(props: { items: ListData<unknown> }) {
   return (
     <For each={props.items}>
       {(entry) => {
-        if (typeof entry === "string") return <SelectItem value={entry}>{entry}</SelectItem>;
-        if ("type" in entry && entry.type === "separator") return <SelectSeparator />;
+        if (typeof entry === "string") {
+          return <SelectItem value={entry}>{entry}</SelectItem>;
+        }
+        if ("type" in entry && entry.type === "separator") {
+          return <SelectSeparator />;
+        }
         if ("type" in entry && entry.type === "group") {
           return (
             <SelectGroup>
@@ -113,7 +119,7 @@ function SelectItems(props: { items: ListData<unknown> }) {
             </SelectGroup>
           );
         }
-        const item = entry as ListItem<unknown>;
+        const item = entry;
         return (
           <SelectItem value={item.value} disabled={item.disabled}>
             {item.label}
@@ -143,7 +149,7 @@ export function SelectItem<T = string>(props: ComponentProps<typeof SelectPrimit
           stateClass(props.class, state),
         )
       }
-      {...(rest as ComponentProps<typeof SelectPrimitive.SelectItem<T>>)}
+      {...rest}
     >
       <span class="flex flex-1 shrink-0 gap-2 whitespace-nowrap">{props.children as never}</span>
       <SelectPrimitive.SelectItemIndicator class="pointer-events-none absolute right-2 flex size-3.5 items-center justify-center text-primary">

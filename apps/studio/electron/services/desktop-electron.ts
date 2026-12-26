@@ -2,16 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { Effect, Layer } from "effect";
-import {
-  app,
-  type BrowserWindow,
-  dialog,
-  type MessageBoxOptions,
-  nativeImage,
-  type OpenDialogOptions,
-  type SaveDialogOptions,
-  shell,
-} from "electron";
+import { app, dialog, nativeImage, shell } from "electron";
+import type { BrowserWindow, MessageBoxOptions, OpenDialogOptions, SaveDialogOptions } from "electron";
 
 import { FileNotFound, FileSystemFailure } from "../../src/lib/errors";
 import { AUDIO_EXTENSIONS, VIDEO_EXTENSIONS } from "../../src/lib/import-files";
@@ -36,10 +28,16 @@ function saveDialog(window: BrowserWindow | null, options: SaveDialogOptions, ex
     for (;;) {
       const asked = { ...options, defaultPath };
       const result = window ? await dialog.showSaveDialog(window, asked) : await dialog.showSaveDialog(asked);
-      if (result.canceled || !result.filePath) return null;
-      if (result.filePath.toLowerCase().endsWith(`.${extension}`)) return result.filePath;
+      if (result.canceled || !result.filePath) {
+        return null;
+      }
+      if (result.filePath.toLowerCase().endsWith(`.${extension}`)) {
+        return result.filePath;
+      }
       const named = `${result.filePath}.${extension}`;
-      if (!fs.existsSync(named)) return named;
+      if (!fs.existsSync(named)) {
+        return named;
+      }
       const box: MessageBoxOptions = {
         type: "warning",
         message: `“${path.basename(named)}” already exists. Replace it?`,
@@ -49,7 +47,9 @@ function saveDialog(window: BrowserWindow | null, options: SaveDialogOptions, ex
         cancelId: 1,
       };
       const answer = window ? await dialog.showMessageBox(window, box) : await dialog.showMessageBox(box);
-      if (answer.response === 0) return named;
+      if (answer.response === 0) {
+        return named;
+      }
       defaultPath = named;
     }
   });
@@ -136,7 +136,9 @@ export const desktopLayer = Layer.sync(Desktop, () => ({
   reveal: (path) => Effect.sync(() => shell.showItemInFolder(path)),
   openChromiumLicenses: Effect.suspend((): Effect.Effect<void, FileNotFound | FileSystemFailure> => {
     const file = chromiumLicensesFile({ execPath: process.execPath, resourcesPath: process.resourcesPath });
-    if (!file) return Effect.fail(new FileNotFound({ message: "Chromium's licenses aren't in the app's folder." }));
+    if (!file) {
+      return Effect.fail(new FileNotFound({ message: "Chromium's licenses aren't in the app's folder." }));
+    }
     return Effect.flatMap(
       Effect.promise(() => shell.openPath(file)),
       (problem) =>
@@ -148,7 +150,9 @@ export const desktopLayer = Layer.sync(Desktop, () => ({
   thumbnail: (image) =>
     Effect.sync(() => {
       const picture = nativeImage.createFromBuffer(Buffer.from(image));
-      if (picture.isEmpty()) return null;
+      if (picture.isEmpty()) {
+        return null;
+      }
       const { width, height } = picture.getSize();
       const scaled = width > height ? picture.resize({ height: 192 }) : picture.resize({ width: 192 });
       return `data:image/jpeg;base64,${scaled.toJPEG(82).toString("base64")}`;

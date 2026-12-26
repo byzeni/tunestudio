@@ -5,7 +5,8 @@ import type { ChartChange } from "~/lib/native/contract";
 import type { EditorChart } from "~/lib/native/types";
 
 import { lineBreaks } from "./chart";
-import { type Clip, copyNotes, pasteNotes } from "./clipboard";
+import { copyNotes, pasteNotes } from "./clipboard";
+import type { Clip } from "./clipboard";
 import { createChartDocument } from "./document";
 import { invert } from "./history";
 import { testNote as note, testSong } from "./test-chart";
@@ -35,9 +36,9 @@ const chart: EditorChart = {
 
 function setup(start: EditorChart = chart) {
   return createRoot(() => {
-    const [selection, setSelection] = createSignal<number[]>([]);
-    const saved: ChartChange[][] = [];
-    const doc = createChartDocument<number[]>({
+    const [selection, setSelection] = createSignal<Array<number>>([]);
+    const saved: Array<Array<ChartChange>> = [];
+    const doc = createChartDocument<Array<number>>({
       chart: start,
       save: async (changes) => void saved.push(changes),
       onFailed: () => {},
@@ -45,7 +46,7 @@ function setup(start: EditorChart = chart) {
       setSelection,
     });
     const paste = (clip: Clip, at: number, length = 10) => {
-      let ids: number[] = [];
+      let ids: Array<number> = [];
       doc.edit("Paste", (tx) => (ids = pasteNotes(tx, doc.chart(), clip, { singerId: 1, at, length })), {
         selectionAfter: () => ids,
       });
@@ -57,38 +58,60 @@ function setup(start: EditorChart = chart) {
 }
 
 /** Problems with the line structure: empty lines, a switch before its line's last note ends or after the next starts. */
-function problems(value: EditorChart): string[] {
-  const found: string[] = [];
+function problems(value: EditorChart): Array<string> {
+  const found: Array<string> = [];
   const breaks = new Map(lineBreaks(value).map((item) => [item.lineId, item]));
   for (const singer of value.singers) {
     singer.lines.forEach((line, i) => {
-      if (line.notes.length === 0) found.push(`line ${line.id} is empty`);
+      if (line.notes.length === 0) {
+        found.push(`line ${line.id} is empty`);
+      }
       const next = singer.lines[i + 1];
-      if (!next || line.notes.length === 0) return;
+      if (!next || line.notes.length === 0) {
+        return;
+      }
       const end = Math.max(...line.notes.map((item) => item.start + item.duration));
       const time = breaks.get(line.id)?.time ?? line.switchStart ?? end;
-      if (time < end - 1e-6) found.push(`line ${line.id} switches at ${time}, before its notes end at ${end}`);
-      if (time > next.notes[0]!.start + 1e-6) found.push(`line ${line.id} switches after line ${next.id} starts`);
-      if (line.switchStart !== null && line.switchStart < end - 1e-6)
+      if (time < end - 1e-6) {
+        found.push(`line ${line.id} switches at ${time}, before its notes end at ${end}`);
+      }
+      if (time > next.notes[0]!.start + 1e-6) {
+        found.push(`line ${line.id} switches after line ${next.id} starts`);
+      }
+      if (line.switchStart !== null && line.switchStart < end - 1e-6) {
         found.push(`line ${line.id} stores a switch inside`);
+      }
     });
   }
   return found;
 }
 
 /** Whether the changes apply in order: notes only on lines that exist by then, lines deleted only once empty. */
-function inOrder(changes: readonly ChartChange[], lines: Iterable<number>, noteLines: Map<number, number>): boolean {
+function inOrder(
+  changes: ReadonlyArray<ChartChange>,
+  lines: Iterable<number>,
+  noteLines: Map<number, number>,
+): boolean {
   const live = new Set(lines);
   const notes = new Map(noteLines);
   for (const change of changes) {
     if (change.table === "line") {
-      if (change.after) live.add(change.id);
-      else if ([...notes.values()].includes(change.id)) return false;
-      else live.delete(change.id);
+      if (change.after) {
+        live.add(change.id);
+      } else if ([...notes.values()].includes(change.id)) {
+        return false;
+      } else {
+        live.delete(change.id);
+      }
     } else if (change.table === "note") {
-      if (change.after && !live.has(change.after.lineId)) return false;
-      if (change.after) notes.set(change.id, change.after.lineId);
-      else notes.delete(change.id);
+      if (change.after && !live.has(change.after.lineId)) {
+        return false;
+      }
+      if (change.after) {
+        notes.set(change.id, change.after.lineId);
+      } else {
+        notes.delete(change.id);
+      }
     }
   }
   return true;
@@ -97,7 +120,7 @@ function inOrder(changes: readonly ChartChange[], lines: Iterable<number>, noteL
 const lines = (value: EditorChart) =>
   value.singers[0]!.lines.map((line) => ({ notes: line.notes.length, at: line.switchStart }));
 
-const clipOf = (value: EditorChart, ids: number[], breaks: number[] = []) =>
+const clipOf = (value: EditorChart, ids: Array<number>, breaks: Array<number> = []) =>
   copyNotes(value, new Set(ids), new Set(breaks))!.clip;
 
 describe("pasting", () => {
@@ -205,7 +228,9 @@ describe("pasting", () => {
     const neither = setup(wide);
     neither.paste(clipOf(chart, [100, 101, 102]), 3);
     expect(lines(neither.doc.chart())).toEqual([{ notes: 7, at: null }]);
-    for (const value of [before, after, neither]) expect(problems(value.doc.chart())).toEqual([]);
+    for (const value of [before, after, neither]) {
+      expect(problems(value.doc.chart())).toEqual([]);
+    }
   });
 
   it("keeps the chart's own break where a copied one meets it with no notes between them", () => {
@@ -355,7 +380,7 @@ describe("pasting", () => {
       id: 1000 + l,
       switchStart: null,
       switchEnd: null,
-      notes: Array.from({ length: 10 }, (_, n) => note(10000 + l * 10 + n, 1 + l * 4 + n * 0.3, "la", 0.2)),
+      notes: Array.from({ length: 10 }, (_, n) => note(10_000 + l * 10 + n, 1 + l * 4 + n * 0.3, "la", 0.2)),
     }));
     const long: EditorChart = { ...chart, singers: [{ id: 1, index: 1, name: null, lines }] };
     const { paste, doc } = setup(long);

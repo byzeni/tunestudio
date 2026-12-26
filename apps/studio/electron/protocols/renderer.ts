@@ -13,7 +13,9 @@ import { APP_ORIGIN, APP_SCHEME, originOf } from "./schemes";
  */
 export function handleRendererProtocol(rendererDir: string, contentSecurityPolicy: string) {
   protocol.handle(APP_SCHEME, async (request) => {
-    if (originOf(request.url) !== APP_ORIGIN) return new Response(null, { status: 404 });
+    if (originOf(request.url) !== APP_ORIGIN) {
+      return new Response(null, { status: 404 });
+    }
 
     const { pathname } = new URL(request.url);
     let decoded: string;
@@ -27,7 +29,9 @@ export function handleRendererProtocol(rendererDir: string, contentSecurityPolic
     const insideRenderer = requested.startsWith(rendererDir + path.sep);
     const isFile = insideRenderer && fs.statSync(requested, { throwIfNoEntry: false })?.isFile();
     // Client routes have no extension; a missing asset is a real 404, not the app shell.
-    if (!isFile && path.extname(pathname)) return new Response(null, { status: 404 });
+    if (!isFile && path.extname(pathname)) {
+      return new Response(null, { status: 404 });
+    }
     const file = isFile ? requested : path.join(rendererDir, "index.html");
 
     const response = await net.fetch(pathToFileURL(file).toString());

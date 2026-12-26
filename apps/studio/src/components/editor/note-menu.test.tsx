@@ -6,10 +6,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { NoteFlag } from "~/lib/editor/edits";
 import { keyOf } from "~/lib/editor/shortcuts";
 
-import { NoteMenu, type NoteMenuActions } from "./note-menu";
+import { NoteMenu } from "./note-menu";
+import type { NoteMenuActions } from "./note-menu";
 
-function setup(sungBy: number[]) {
-  const [flags, setFlags] = createSignal<NoteFlag[]>(["golden"]);
+function setup(sungBy: Array<number>) {
+  const [flags, setFlags] = createSignal<Array<NoteFlag>>(["golden"]);
   const actions: NoteMenuActions = {
     open: () => true,
     canAutoPitch: () => true,

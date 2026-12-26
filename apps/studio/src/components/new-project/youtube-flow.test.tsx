@@ -16,8 +16,8 @@ import type {
   ToolProgress,
   ToolStatus,
   YoutubeVideo,
+  MadeChart,
 } from "~/lib/native/types";
-import type { MadeChart } from "~/lib/native/types";
 import { DEFAULT_SETTINGS } from "~/lib/settings";
 
 import { describeSource } from "./lyrics-review";
@@ -96,13 +96,15 @@ const HEARD: HeardLyrics = {
 };
 
 /** Tools that are ready at once. */
-const toolsReady = (): AsyncIterator<ToolProgress, ToolStatus[]> => ({
+const toolsReady = (): AsyncIterator<ToolProgress, Array<ToolStatus>> => ({
   next: async () => ({ done: true, value: [] }),
 });
 
 /** Progress, then (once `gate` opens) a result, like main's long calls. */
-async function* steps<R>(progress: Progress[], result: R, gate: Promise<void> = Promise.resolve()) {
-  for (const step of progress) yield step;
+async function* steps<R>(progress: Array<Progress>, result: R, gate: Promise<void> = Promise.resolve()) {
+  for (const step of progress) {
+    yield step;
+  }
   await gate;
   return result;
 }
@@ -137,7 +139,10 @@ async function createProject(user: ReturnType<typeof userEvent.setup>) {
 }
 
 /** A chart main made for what it was asked to make it from. */
-const made = (input: { lines: readonly { start: number | null; text: string }[]; language: string }): MadeChart => ({
+const made = (input: {
+  lines: ReadonlyArray<{ start: number | null; text: string }>;
+  language: string;
+}): MadeChart => ({
   notes: 12,
   lines: 2,
   madeFrom: chartInputsKey(input.lines, input.language),
@@ -179,7 +184,7 @@ describe("song stage", () => {
   });
 
   it("shows the search in front of the other choices, and keeps the thumbnail chosen when covers come", async () => {
-    let found!: (covers: CoverCandidate[]) => void;
+    let found!: (covers: Array<CoverCandidate>) => void;
     native.youtube.findCovers.mockReturnValue(new Promise((resolve) => (found = resolve)));
     setup();
     await screen.findByTestId("youtube-video");
@@ -775,7 +780,9 @@ describe("agents", () => {
     await screen.findByTestId("cover-option");
     // The test's dialog has no title; the home screen's flow dialog names it.
     const components = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== "dialog");
-    for (const entry of components) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    for (const entry of components) {
+      expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    }
     expect(components.map((entry) => entry.label)).toEqual(expect.arrayContaining(["Artist", "Title", "Cover"]));
 
     const result = await agent.act({

@@ -13,7 +13,7 @@ describe("Slider", () => {
         max={100}
         value={value()}
         getAriaLabel={() => "Volume"}
-        onValueChange={(next: number | readonly number[]) => setValue(typeof next === "number" ? next : next[0]!)}
+        onValueChange={(next: number | ReadonlyArray<number>) => setValue(typeof next === "number" ? next : next[0]!)}
       />
     ));
     const thumb = screen.getByLabelText("Volume");

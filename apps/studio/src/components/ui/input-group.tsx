@@ -1,13 +1,16 @@
 import type { JSX } from "@solidjs/web";
 import { InputClear, InputGroup as InputGroupPrimitive, Input as InputPrimitive } from "@ui-sdk/solid/input";
-import { cva, type VariantProps } from "class-variance-authority";
-import { omit, type ComponentProps } from "solid-js";
+import { cva } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
+import { omit } from "solid-js";
+import type { ComponentProps } from "solid-js";
 import XIcon from "~icons/lucide/x";
 
 import { cn, stateClass } from "~/lib/utils";
 
 import { buttonVariants } from "./button";
-import { createDraft, type DraftProps } from "./input";
+import { createDraft } from "./input";
+import type { DraftProps } from "./input";
 
 /**
  * ui-sdk InputGroup in the field well: an input with addons (icons, hints, a clear button) on either side. A press on
@@ -79,7 +82,7 @@ export function InputGroupAddon(props: JSX.HTMLAttributes<HTMLDivElement> & { al
       data-align={props.align ?? "start"}
       class={cn(
         "flex shrink-0 items-center gap-1.5 text-sage-63 select-none data-[align=end]:pr-1 data-[align=start]:pl-2.5 [&>svg:not([class*='size-'])]:size-3.5",
-        props.class as string,
+        props.class,
       )}
       {...rest}
     />

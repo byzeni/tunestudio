@@ -31,19 +31,23 @@ const TIMESTAMP = /\[(\d+):(\d+(?:\.\d+)?)\]/g;
  * Lines of an LRC text: `[mm:ss.xx] text`, sorted by time. A line with several timestamps (a
  * repeated chorus written once) appears once per timestamp; empty lines are breaks and dropped.
  */
-export function parseLrc(text: string): LyricsLine[] {
-  const lines: LyricsLine[] = [];
+export function parseLrc(text: string): Array<LyricsLine> {
+  const lines: Array<LyricsLine> = [];
   for (const raw of text.split(/\r?\n/)) {
     const starts = [...raw.matchAll(TIMESTAMP)].map((match) => Number(match[1]) * 60 + Number(match[2]));
-    const lyric = raw.replace(TIMESTAMP, "").trim();
-    if (!lyric) continue;
-    for (const start of starts) lines.push({ start, text: lyric });
+    const lyric = raw.replaceAll(TIMESTAMP, "").trim();
+    if (!lyric) {
+      continue;
+    }
+    for (const start of starts) {
+      lines.push({ start, text: lyric });
+    }
   }
   return lines.toSorted((a, b) => (a.start ?? 0) - (b.start ?? 0));
 }
 
 /** Lines of plain lyrics, without empty ones. */
-export function plainLines(text: string): LyricsLine[] {
+export function plainLines(text: string): Array<LyricsLine> {
   return text
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -54,12 +58,12 @@ export function plainLines(text: string): LyricsLine[] {
 /** The title without recording labels, for a second search when a live take has no lyrics. */
 function studioTitle(title: string): string {
   return title
-    .replace(/[([{].*?[)\]}]/g, " ")
+    .replaceAll(/[([{].*?[)\]}]/g, " ")
     .replace(
       /\s+\p{Dash_Punctuation}\s+(?:live|acoustic|unplugged|remix|remastered|instrumental|karaoke|sped up|slowed)\b.*$/iu,
       "",
     )
-    .replace(/\s+/g, " ")
+    .replaceAll(/\s+/g, " ")
     .trim();
 }
 
@@ -68,7 +72,7 @@ function studioTitle(title: string): string {
  * title beats one that only contains it, then synced lyrics and the closest length win.
  */
 export function pickLyrics(
-  entries: readonly LrclibEntry[],
+  entries: ReadonlyArray<LrclibEntry>,
   song: { artist: string; title: string; duration: number | null },
 ): LrclibEntry | undefined {
   const lengthOff = (entry: LrclibEntry) =>
@@ -104,7 +108,9 @@ export function pickLyrics(
  */
 export function findLyrics(song: { artist: string; title: string; duration: number | null }) {
   return Effect.gen(function* () {
-    if (!song.artist.trim() || !song.title.trim()) return null;
+    if (!song.artist.trim() || !song.title.trim()) {
+      return null;
+    }
     const downloads = yield* Downloads;
     const search = (title: string) => {
       const query = `track_name=${encodeURIComponent(title)}&artist_name=${encodeURIComponent(song.artist)}`;
@@ -128,7 +134,9 @@ export function findLyrics(song: { artist: string; title: string; duration: numb
       );
       entry = pickLyrics([...entries, ...alternatives], song);
     }
-    if (!entry) return null;
+    if (!entry) {
+      return null;
+    }
     // Synced lyrics that don't parse (only tags, or broken times) fall back to the plain ones.
     const synced = entry.syncedLyrics ? parseLrc(entry.syncedLyrics) : [];
     const lines = synced.length > 0 ? synced : plainLines(entry.plainLyrics ?? "");

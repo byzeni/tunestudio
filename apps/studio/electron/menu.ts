@@ -1,19 +1,8 @@
-import {
-  app,
-  type BaseWindow,
-  BrowserWindow,
-  clipboard,
-  Menu,
-  type MenuItemConstructorOptions,
-  type WebContents,
-} from "electron";
+import { app, BrowserWindow, clipboard, Menu } from "electron";
+import type { BaseWindow, MenuItemConstructorOptions, WebContents } from "electron";
 
-import {
-  EDIT_COMMAND_CHANNEL,
-  type EditCommand,
-  MENU_COMMAND_CHANNEL,
-  type MenuCommand,
-} from "../src/lib/native/channel";
+import { EDIT_COMMAND_CHANNEL, MENU_COMMAND_CHANNEL } from "../src/lib/native/channel";
+import type { EditCommand, MenuCommand } from "../src/lib/native/channel";
 import { flushThenReload } from "./flush";
 import { COPYRIGHT } from "./identity";
 
@@ -23,7 +12,9 @@ import { COPYRIGHT } from "./identity";
  */
 export async function sendEditCommand(command: EditCommand, window?: BaseWindow) {
   const target = window instanceof BrowserWindow ? window : BrowserWindow.getFocusedWindow();
-  if (!target) return;
+  if (!target) {
+    return;
+  }
   // The developer tools have their own text fields: they get the command as it is.
   if (target.webContents.isDevToolsFocused()) {
     target.webContents.devToolsWebContents?.[command]();
@@ -35,7 +26,7 @@ export async function sendEditCommand(command: EditCommand, window?: BaseWindow)
 }
 
 /** The File menu's items that act on the project in front (enabled only while one is). */
-const PROJECT_ITEMS: { id: MenuCommand; label: string; accelerator?: string }[] = [
+const PROJECT_ITEMS: Array<{ id: MenuCommand; label: string; accelerator?: string }> = [
   { id: "export-games", label: "Export for Games", accelerator: "CmdOrCtrl+E" },
   { id: "export-usdb", label: "Export for USDB", accelerator: "Shift+CmdOrCtrl+E" },
   // The game's name isn't in the label: the menu is built once, and the game is the one tried last (or found first).
@@ -66,7 +57,9 @@ export function setProjectItemsEnabled(enabled: boolean) {
   const menu = Menu.getApplicationMenu();
   for (const item of PROJECT_ITEMS) {
     const entry = menu?.getMenuItemById(item.id);
-    if (entry) entry.enabled = enabled;
+    if (entry) {
+      entry.enabled = enabled;
+    }
   }
 }
 
@@ -78,7 +71,7 @@ export function setProjectItemsEnabled(enabled: boolean) {
  */
 export function setApplicationMenu(onNewWindow: () => void, onOpenProject: () => void) {
   const development = !app.isPackaged;
-  const developmentItems: MenuItemConstructorOptions[] = development
+  const developmentItems: Array<MenuItemConstructorOptions> = development
     ? [
         { type: "separator" },
         // Not the role: the page saves what is waiting first.
@@ -87,7 +80,9 @@ export function setApplicationMenu(onNewWindow: () => void, onOpenProject: () =>
           accelerator: "CmdOrCtrl+R",
           click: (_item, window) => {
             const target = window instanceof BrowserWindow ? window : BrowserWindow.getFocusedWindow();
-            if (target) flushThenReload(target.webContents);
+            if (target) {
+              flushThenReload(target.webContents);
+            }
           },
         },
         { role: "toggleDevTools" },
@@ -173,7 +168,7 @@ export function setApplicationMenu(onNewWindow: () => void, onOpenProject: () =>
  */
 export function attachContextMenu(contents: WebContents) {
   contents.on("context-menu", (_event, params) => {
-    const items: MenuItemConstructorOptions[] = [];
+    const items: Array<MenuItemConstructorOptions> = [];
 
     if (params.isEditable) {
       items.push(
@@ -187,7 +182,9 @@ export function attachContextMenu(contents: WebContents) {
 
     if (!app.isPackaged) {
       const history = contents.navigationHistory;
-      if (items.length > 0) items.push({ type: "separator" });
+      if (items.length > 0) {
+        items.push({ type: "separator" });
+      }
       items.push(
         { label: "Back", enabled: history.canGoBack(), click: () => history.goBack() },
         { label: "Forward", enabled: history.canGoForward(), click: () => history.goForward() },
@@ -197,6 +194,8 @@ export function attachContextMenu(contents: WebContents) {
       );
     }
 
-    if (items.length > 0) Menu.buildFromTemplate(items).popup();
+    if (items.length > 0) {
+      Menu.buildFromTemplate(items).popup();
+    }
   });
 }

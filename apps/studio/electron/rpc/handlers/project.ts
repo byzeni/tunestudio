@@ -24,17 +24,8 @@ import {
 import { waveform } from "../../project/waveform";
 import { AppSettings } from "../../services/settings";
 import { exportSong, exportUsdb } from "../../ultrastar/song-export";
-import {
-  allowedPath,
-  Callers,
-  grant,
-  type GroupHandlers,
-  openedIn,
-  progressStream,
-  project,
-  windowOf,
-  withProject,
-} from "./shared";
+import { allowedPath, Callers, grant, openedIn, progressStream, project, windowOf, withProject } from "./shared";
+import type { GroupHandlers } from "./shared";
 
 export const projectHandlers = {
   "project.open": (input, { client }) =>
@@ -56,9 +47,13 @@ export const projectHandlers = {
     Effect.gen(function* () {
       const window = yield* windowOf(client);
       const { windows } = yield* Callers;
-      if (window) windows?.show(window, null);
+      if (window) {
+        windows?.show(window, null);
+      }
       // Another window showing it (opened again from its start screen) keeps it open.
-      if (windows?.showsSession(input.id)) return;
+      if (windows?.showsSession(input.id)) {
+        return;
+      }
       yield* Projects.use((projects) => projects.close(input.id));
     }),
   "project.pitch": (input) =>

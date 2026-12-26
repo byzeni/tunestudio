@@ -19,7 +19,8 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "~/components/ui/context-menu";
-import { NOTE_FLAGS, type NoteFlag } from "~/lib/editor/edits";
+import { NOTE_FLAGS } from "~/lib/editor/edits";
+import type { NoteFlag } from "~/lib/editor/edits";
 import { keyOf } from "~/lib/editor/shortcuts";
 
 export interface NoteMenuActions {
@@ -37,9 +38,9 @@ export interface NoteMenuActions {
   /** Edits the lyrics of the selected notes' first line as text. */
   editLineLyrics: () => void;
   /** The singers of a duet (none: solo), for Sung by. */
-  singers: () => { index: number; label: string }[];
+  singers: () => Array<{ index: number; label: string }>;
   /** Which singers (indexes) sing the selected notes. */
-  sungBy: () => number[];
+  sungBy: () => Array<number>;
   assign: (index: number) => void;
   /** The singer Copy to copies to (null: the selection is both singers'), named. */
   copyTarget: () => string | null;

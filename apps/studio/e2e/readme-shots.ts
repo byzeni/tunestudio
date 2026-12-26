@@ -26,7 +26,8 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { appDir, launchStudio, type Studio } from "./app.ts";
+import { appDir, launchStudio } from "./app.ts";
+import type { Studio } from "./app.ts";
 import { answerDialogs, stubDesktop } from "./fixtures.ts";
 
 /** Public domain lyrics, the verses this recording sings. */
@@ -53,7 +54,7 @@ interface Song {
 }
 
 /** Oldest first: the last one opened leads the recent projects. */
-const SONGS: Song[] = [
+const SONGS: Array<Song> = [
   { artist: "Traditional", title: "Shenandoah", colors: ["#1d3b4f", "#6b9a7a"] },
   { artist: "Traditional", title: "Danny Boy", colors: ["#2f2a4a", "#b0705a"] },
   { artist: "Southern Aire", title: "Amazing Grace", colors: ["#22352a", "#c8b46a"], charted: true },
@@ -77,7 +78,9 @@ const projectsDir = path.join(workDir, "projects");
 const coversDir = path.join(workDir, "covers");
 const rawDir = path.join(workDir, "raw");
 const imagesDir = path.join(repo, "docs/images");
-for (const dir of [dataDir, projectsDir, coversDir, rawDir, imagesDir]) fs.mkdirSync(dir, { recursive: true });
+for (const dir of [dataDir, projectsDir, coversDir, rawDir, imagesDir]) {
+  fs.mkdirSync(dir, { recursive: true });
+}
 
 /** Copies the models and tools another data directory already has (clones on APFS, so they take no space). */
 function seedDataDir() {
@@ -86,7 +89,9 @@ function seedDataDir() {
   for (const name of ["models", "tools"]) {
     const from = path.join(source, name);
     const to = path.join(dataDir, name);
-    if (fs.existsSync(to) || !fs.existsSync(from)) continue;
+    if (fs.existsSync(to) || !fs.existsSync(from)) {
+      continue;
+    }
     try {
       execFileSync("cp", ["-cR", from, to]);
     } catch {
@@ -122,7 +127,7 @@ async function drawCover(page: Page, song: Song) {
         context.stroke();
       }
       context.fillStyle = "rgba(255, 255, 255, 0.2)";
-      const heads: [number, number][] = [
+      const heads: Array<[number, number]> = [
         [180, 318],
         [300, 290],
         [430, 352],
@@ -207,7 +212,9 @@ await stubDesktop(app);
 
 try {
   for (const song of SONGS) {
-    if (fs.existsSync(projectFile(song))) continue;
+    if (fs.existsSync(projectFile(song))) {
+      continue;
+    }
     console.log(`Making ${song.title}…`);
     await drawCover(page, song);
     await createProject(studio, song);
@@ -224,8 +231,12 @@ try {
   await page.getByTestId("roll-note").first().waitFor();
   await page.mouse.move(0, 0);
   // A few lines in view: the playhead on the second line, zoomed out around it.
-  for (let i = 0; i < 4; i++) await page.keyboard.press(".");
-  for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Zoom out" }).click();
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press(".");
+  }
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole("button", { name: "Zoom out" }).click();
+  }
   await page.mouse.move(0, 0);
   publish(await shot(studio, "editor"), "editor");
 
@@ -267,10 +278,14 @@ try {
   } finally {
     await page.keyboard.press("Escape");
     const undo = page.getByTestId("undo");
-    while (!(await addSinger.isVisible()) && (await undo.isEnabled())) await undo.click();
+    while (!(await addSinger.isVisible()) && (await undo.isEnabled())) {
+      await undo.click();
+    }
   }
 
-  for (const problem of studio.problems) console.log(problem.split("\n")[0]);
+  for (const problem of studio.problems) {
+    console.log(problem.split("\n")[0]);
+  }
 } finally {
   await studio.close();
 }

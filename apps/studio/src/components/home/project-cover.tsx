@@ -6,7 +6,9 @@ const FALLBACK_TONES = ["sage", "violet", "amber", "slate"] as const;
 
 function toneFor(id: string) {
   let hash = 0;
-  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  for (const char of id) {
+    hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  }
   return FALLBACK_TONES[hash % FALLBACK_TONES.length];
 }
 

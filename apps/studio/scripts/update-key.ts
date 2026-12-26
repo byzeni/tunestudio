@@ -10,7 +10,9 @@ import { generateKeyPairSync } from "node:crypto";
 import fs from "node:fs";
 
 const file = process.argv[2];
-if (!file) throw new Error("Usage: bun scripts/update-key.ts <private key file>");
+if (!file) {
+  throw new Error("Usage: bun scripts/update-key.ts <private key file>");
+}
 
 const { privateKey, publicKey } = generateKeyPairSync("ed25519");
 fs.writeFileSync(file, privateKey.export({ type: "pkcs8", format: "pem" }), { flag: "wx", mode: 0o600 });

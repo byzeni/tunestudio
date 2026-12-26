@@ -10,20 +10,31 @@ import { createHash, createPrivateKey, sign } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-import { assetName, UPDATE_TARGETS, type UpdateFile, updateTarget } from "../electron/updates/manifest.ts";
+import { assetName, UPDATE_TARGETS, updateTarget } from "../electron/updates/manifest.ts";
+import type { UpdateFile } from "../electron/updates/manifest.ts";
 
 const [folder, tag] = process.argv.slice(2);
-if (!folder || !tag) throw new Error("Usage: bun scripts/update-manifest.ts <folder> <version>");
+if (!folder || !tag) {
+  throw new Error("Usage: bun scripts/update-manifest.ts <folder> <version>");
+}
 const version = tag.replace(/^v/, "");
 const key = process.env.TUNESTUDIO_UPDATE_KEY;
-if (!key) throw new Error("TUNESTUDIO_UPDATE_KEY isn't set.");
+if (!key) {
+  throw new Error("TUNESTUDIO_UPDATE_KEY isn't set.");
+}
 
 const files: Record<string, UpdateFile> = {};
 for (const entry of fs.readdirSync(folder, { recursive: true, withFileTypes: true })) {
   const target = entry.isFile() ? updateTarget(entry.name) : null;
-  if (!target) continue;
-  if (!entry.name.includes(`_${version}_`)) throw new Error(`${entry.name} isn't version ${version}.`);
-  if (files[target]) throw new Error(`Two update files for ${target}: ${files[target].name} and ${entry.name}.`);
+  if (!target) {
+    continue;
+  }
+  if (!entry.name.includes(`_${version}_`)) {
+    throw new Error(`${entry.name} isn't version ${version}.`);
+  }
+  if (files[target]) {
+    throw new Error(`Two update files for ${target}: ${files[target].name} and ${entry.name}.`);
+  }
   const bytes = fs.readFileSync(path.join(entry.parentPath, entry.name));
   files[target] = {
     name: assetName(entry.name),
@@ -32,7 +43,9 @@ for (const entry of fs.readdirSync(folder, { recursive: true, withFileTypes: tru
   };
 }
 const missing = UPDATE_TARGETS.filter((target) => !files[target]);
-if (missing.length > 0) throw new Error(`No update file for ${missing.join(", ")}.`);
+if (missing.length > 0) {
+  throw new Error(`No update file for ${missing.join(", ")}.`);
+}
 
 const manifest = `${JSON.stringify({ version, files }, null, 2)}\n`;
 const signature = sign(null, Buffer.from(manifest), createPrivateKey(key)).toString("base64");

@@ -57,8 +57,8 @@ const chart: EditorChart = {
 
 function setup(start: EditorChart = chart) {
   return createRoot(() => {
-    const [selection, setSelection] = createSignal<number[]>([]);
-    const doc = createChartDocument<number[]>({
+    const [selection, setSelection] = createSignal<Array<number>>([]);
+    const doc = createChartDocument<Array<number>>({
       chart: start,
       save: async () => {},
       onFailed: () => {},
@@ -257,8 +257,8 @@ describe("edits", () => {
       ],
     };
     const doc = createRoot(() => {
-      const [selection, setSelection] = createSignal<number[]>([]);
-      return createChartDocument<number[]>({
+      const [selection, setSelection] = createSignal<Array<number>>([]);
+      return createChartDocument<Array<number>>({
         chart: three,
         save: async () => {},
         onFailed: () => {},

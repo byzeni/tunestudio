@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { type BrowserWindow, type Rectangle, screen } from "electron";
+import { screen } from "electron";
+import type { BrowserWindow, Rectangle } from "electron";
 
 /** Remembers the window's size, position, maximized and fullscreen state across launches. */
 

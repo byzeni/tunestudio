@@ -8,33 +8,30 @@ import fs from "node:fs";
 import path from "node:path";
 
 import {
-  type ChartDocument,
   decodeChart,
   gridFromMetadata,
   parseUltraStar,
   secondsToTicks,
   serializeUltraStar,
 } from "@tunestudio/ultrastar";
+import type { ChartDocument } from "@tunestudio/ultrastar";
 import { describe, expect, it } from "vitest";
 
 import type { EditorChart } from "~/lib/native/types";
 
-import {
-  chartToProject,
-  type MediaHeaders,
-  MEDIA_HEADERS,
-  type ProjectChart,
-  projectToChart,
-} from "../../../electron/ultrastar/chart-mapping";
+import { chartToProject, MEDIA_HEADERS, projectToChart } from "../../../electron/ultrastar/chart-mapping";
+import type { MediaHeaders, ProjectChart } from "../../../electron/ultrastar/chart-mapping";
 import { lineBreaks } from "./chart";
 
 const LIBRARY = process.env.TUNESTUDIO_LIBRARY;
 const REPORT = process.env.TUNESTUDIO_LIBRARY_REPORT;
 
-function charts(folder: string): string[] {
+function charts(folder: string): Array<string> {
   return fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(folder, entry.name);
-    if (entry.isDirectory()) return charts(full);
+    if (entry.isDirectory()) {
+      return charts(full);
+    }
     return entry.name.toLowerCase().endsWith(".txt") ? [full] : [];
   });
 }
@@ -44,10 +41,11 @@ function sung(document: ChartDocument) {
   const grid = gridFromMetadata(document.metadata);
   const tick = (seconds: number) => Math.round(secondsToTicks(seconds, grid));
   const breaks = new Map(document.lineBreaks?.map((item) => [item.lineId, item]));
-  const singers = new Map<number, Map<string, { notes: string[]; first: number; switch: string | null }>>();
+  type Line = { notes: Array<string>; first: number; switch: string | null };
+  const singers = new Map<number, Map<string, Line>>();
   for (const note of document.notes) {
     const player = note.player ?? 1;
-    const lines = singers.get(player) ?? new Map();
+    const lines = singers.get(player) ?? new Map<string, Line>();
     singers.set(player, lines);
     let line = lines.get(note.lineId);
     if (!line) {
@@ -84,7 +82,7 @@ function editorChart(chart: ProjectChart): EditorChart {
   return {
     bpm: chart.song.bpm,
     gap: chart.song.gap,
-    song: { ...chart.song, tags: [], otherHeaders: chart.song.extraHeaders } as never,
+    song: { ...chart.song, tags: [], otherHeaders: chart.song.extraHeaders },
     singers: chart.singers.map((singer) => ({
       id: ++id,
       index: singer.index as 1 | 2,
@@ -101,13 +99,17 @@ function editorChart(chart: ProjectChart): EditorChart {
 
 function exported(chart: ProjectChart, document: ChartDocument): string {
   const media: MediaHeaders = {};
-  for (const key of MEDIA_HEADERS) if (document.metadata[key]) media[key] = document.metadata[key];
+  for (const key of MEDIA_HEADERS) {
+    if (document.metadata[key]) {
+      media[key] = document.metadata[key];
+    }
+  }
   return serializeUltraStar(projectToChart(chart, media));
 }
 
 describe.runIf(LIBRARY)("the song library, imported and exported", () => {
   it("keeps every chart's notes, lines and breaks", { timeout: 600_000 }, () => {
-    const problems: string[] = [];
+    const problems: Array<string> = [];
     const unreadable = new Map<string, number>();
     let checked = 0;
     let duets = 0;
@@ -118,14 +120,16 @@ describe.runIf(LIBRARY)("the song library, imported and exported", () => {
       try {
         original = parseUltraStar(decodeChart(fs.readFileSync(file))).document;
       } catch (error) {
-        const reason = (error instanceof Error ? error.message : String(error)).replace(/\d+/g, "#").slice(0, 90);
+        const reason = (error instanceof Error ? error.message : String(error)).replaceAll(/\d+/g, "#").slice(0, 90);
         unreadable.set(reason, (unreadable.get(reason) ?? 0) + 1);
         continue;
       }
       checked++;
       try {
         const { chart } = chartToProject(original);
-        if (chart.singers.length > 1) duets++;
+        if (chart.singers.length > 1) {
+          duets++;
+        }
         const text = exported(chart, original);
         const again = parseUltraStar(text).document;
         const before = sung(original);
@@ -143,7 +147,9 @@ describe.runIf(LIBRARY)("the song library, imported and exported", () => {
           continue;
         }
         const second = exported(chartToProject(again).chart, again);
-        if (second !== text) problems.push(`${name}: a second export differs`);
+        if (second !== text) {
+          problems.push(`${name}: a second export differs`);
+        }
 
         // The editor draws an automatic break where the export writes it.
         const grid = gridFromMetadata(again.metadata);
@@ -158,7 +164,9 @@ describe.runIf(LIBRARY)("the song library, imported and exported", () => {
           for (const line of singer.lines.slice(0, -1)) {
             const item = byLine.get(line.id);
             const want = written[index++];
-            if (!item?.auto) continue;
+            if (!item?.auto) {
+              continue;
+            }
             const at = String(Math.round(secondsToTicks(item.time, grid)));
             if (at !== want) {
               problems.push(`${name}: P${singer.index} automatic break drawn at beat ${at}, exported at ${want}`);
@@ -176,7 +184,9 @@ describe.runIf(LIBRARY)("the song library, imported and exported", () => {
       ...[...unreadable].toSorted((a, b) => b[1] - a[1]).map(([reason, count]) => `  ${count}× ${reason}`),
       ...problems,
     ].join("\n");
-    if (REPORT) fs.writeFileSync(REPORT, summary);
+    if (REPORT) {
+      fs.writeFileSync(REPORT, summary);
+    }
     console.log(summary.split("\n").slice(0, 40).join("\n"));
     expect(problems).toEqual([]);
   });

@@ -1,4 +1,5 @@
-import { createHash, generateKeyPairSync, type KeyObject, sign } from "node:crypto";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
+import type { KeyObject } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -14,9 +15,11 @@ import type { Installation } from "./install";
 import { assetName, isNewer, updateTarget, verifySignature } from "./manifest";
 import { Updates, updatesLayer } from "./updates";
 
-let cleanups: (() => void)[] = [];
+let cleanups: Array<() => void> = [];
 afterEach(() => {
-  for (const cleanup of cleanups.toReversed()) cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    cleanup();
+  }
   cleanups = [];
 });
 
@@ -59,8 +62,8 @@ function setup(options: {
   const { dir, cleanup } = tempDir();
   cleanups.push(cleanup);
   const keys = keyPair();
-  const requested: string[] = [];
-  const quits: number[] = [];
+  const requested: Array<string> = [];
+  const quits: Array<number> = [];
   const signature =
     options.signature ?? (options.manifest ? signed(options.manifest, options.key ?? keys.privateKey) : "");
   const offline = (url: string) => new DownloadFailed({ url, message: "No connection." });
@@ -69,7 +72,9 @@ function setup(options: {
     redirect: (url) =>
       Effect.suspend(() => {
         requested.push(url);
-        if (options.manifest === null || url !== `${RELEASES}/latest`) return Effect.fail(offline(url));
+        if (options.manifest === null || url !== `${RELEASES}/latest`) {
+          return Effect.fail(offline(url));
+        }
         const tag = options.tag ?? `v${(JSON.parse(options.manifest) as { version: string }).version}`;
         return Effect.succeed(`${RELEASES}/tag/${tag}`);
       }),
@@ -77,8 +82,12 @@ function setup(options: {
       Effect.suspend(() => {
         requested.push(url);
         const tag = options.tag ?? `v${(JSON.parse(options.manifest!) as { version: string }).version}`;
-        if (url === `${RELEASES}/download/${tag}/latest.json`) return Effect.succeed(options.manifest!);
-        if (url === `${RELEASES}/download/${tag}/latest.json.sig`) return Effect.succeed(signature);
+        if (url === `${RELEASES}/download/${tag}/latest.json`) {
+          return Effect.succeed(options.manifest!);
+        }
+        if (url === `${RELEASES}/download/${tag}/latest.json.sig`) {
+          return Effect.succeed(signature);
+        }
         return Effect.fail(offline(url));
       }),
     file: (url, file, onBytes, limits) =>
@@ -156,7 +165,7 @@ describe("Updates", () => {
       ]);
 
       yield* Effect.flip(updates.restart);
-      const progress: Progress[] = [];
+      const progress: Array<Progress> = [];
       yield* updates.download((event) => Effect.sync(() => void progress.push(event)));
       expect(progress.at(-1)).toEqual({ step: "Downloading the update", done: 26, total: 26, unit: "bytes" });
       expect(requested.at(-1)).toBe(

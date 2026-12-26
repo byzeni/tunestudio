@@ -13,9 +13,9 @@ import type { EditRecorder } from "./document";
 const EPSILON = 1e-6;
 
 export interface Clip {
-  notes: { offset: number; duration: number; pitch: number; lyric: string; type: NoteType }[];
+  notes: Array<{ offset: number; duration: number; pitch: number; lyric: string; type: NoteType }>;
   /** The line breaks selected with the notes (before, between or after them), relative to the first note. */
-  breaks: number[];
+  breaks: Array<number>;
   /** The copied lines' words, one line a row. */
   text: string;
 }
@@ -29,11 +29,13 @@ export function copyNotes(
   chart: EditorChart,
   ids: ReadonlySet<number>,
   selectedBreaks: ReadonlySet<number> = new Set(),
-): { clip: Clip; breaks: number[] } | null {
+): { clip: Clip; breaks: Array<number> } | null {
   const singers = chart.singers.filter((singer) =>
     singer.lines.some((line) => line.notes.some((note) => ids.has(note.id))),
   );
-  if (singers.length !== 1) return null;
+  if (singers.length !== 1) {
+    return null;
+  }
   const sung = singers[0]!.lines.filter((line) => line.notes.length > 0);
   const lines = sung
     .map((line) => ({ id: line.id, notes: line.notes.filter((note) => ids.has(note.id)) }))
@@ -114,21 +116,25 @@ export interface PlacedBreak {
  *   them to their end). Each is stored where it lands, unless it has a `stored` switch to keep.
  */
 export function breaksAfterPaste(
-  lines: readonly EditorLine[],
+  lines: ReadonlyArray<EditorLine>,
   drawn: ReadonlyMap<number, number>,
-  pasted: readonly { start: number; duration: number }[],
-  copied: readonly PlacedBreak[],
+  pasted: ReadonlyArray<{ start: number; duration: number }>,
+  copied: ReadonlyArray<PlacedBreak>,
   end: number,
   /** Notes moved over from a removed singer: where they overlap the singer's own, those are one line. */
   together = false,
-): PasteBreak[] {
+): Array<PasteBreak> {
   const existing = lines.flatMap((line) => line.notes);
   const spans = occupied([...existing, ...pasted]);
   /** Out of any note: the edge of the notes there that `toward` says, else the nearer one. */
   const outside = (time: number, toward?: "start" | "end") => {
     const span = spanAt(spans, time);
-    if (!span) return time;
-    if (toward) return span[toward];
+    if (!span) {
+      return time;
+    }
+    if (toward) {
+      return span[toward];
+    }
     return time - span.start <= span.end - time ? span.start : span.end;
   };
   /**
@@ -150,7 +156,9 @@ export function breaksAfterPaste(
     const time = drawn.get(line.id)!;
     const kept = { switchStart: line.switchStart, switchEnd: line.switchEnd };
     if (line.switchStart === null) {
-      if (time <= first + EPSILON || time >= last - EPSILON) return { time: apart(time), from: line, write: kept };
+      if (time <= first + EPSILON || time >= last - EPSILON) {
+        return { time: apart(time), from: line, write: kept };
+      }
       const ends = time - first <= last - time ? [first, last] : [last, first];
       const free = ends.find((edge) => !existing.some((note) => between(note.start, time, edge)));
       return { time: apart(free ?? time), from: line, write: kept };
@@ -162,8 +170,12 @@ export function breaksAfterPaste(
   const startsBetween = (a: number, b: number) => starts.some((start) => start >= a - EPSILON && start < b - EPSILON);
   /** The switch a clip's break gets: its stored one while it stays put (its end only while no line starts first). */
   const write = (at: number, { time, stored }: PlacedBreak): Switch => {
-    if (stored?.switchStart === null) return { switchStart: null, switchEnd: null };
-    if (!stored || Math.abs(at - time) > EPSILON) return { switchStart: at, switchEnd: null };
+    if (stored?.switchStart === null) {
+      return { switchStart: null, switchEnd: null };
+    }
+    if (!stored || Math.abs(at - time) > EPSILON) {
+      return { switchStart: at, switchEnd: null };
+    }
     const keepsEnd = stored.switchEnd !== null && !startsBetween(at, stored.switchEnd);
     return { switchStart: stored.switchStart, switchEnd: keepsEnd ? stored.switchEnd : null };
   };
@@ -179,18 +191,21 @@ export function breaksAfterPaste(
   });
 
   // Two breaks with no note starting between them are one.
-  const result: PasteBreak[] = [];
+  const result: Array<PasteBreak> = [];
   for (const item of [...own, ...theirs].toSorted((a, b) => a.time - b.time)) {
     const previous = result.at(-1);
-    if (!previous || startsBetween(previous.time, item.time)) result.push(item);
-    else if (previous.from === null && item.from !== null) result[result.length - 1] = item;
+    if (!previous || startsBetween(previous.time, item.time)) {
+      result.push(item);
+    } else if (previous.from === null && item.from !== null) {
+      result[result.length - 1] = item;
+    }
   }
   return result;
 }
 
 /** The notes split into stretches by the breaks: each note in the one it starts in, and the break after each. */
-function stretches(notes: readonly PasteNote[], breaks: readonly PasteBreak[]) {
-  const result: { notes: PasteNote[]; end: PasteBreak | null }[] = [{ notes: [], end: null }];
+function stretches(notes: ReadonlyArray<PasteNote>, breaks: ReadonlyArray<PasteBreak>) {
+  const result: Array<{ notes: Array<PasteNote>; end: PasteBreak | null }> = [{ notes: [], end: null }];
   let next = 0;
   for (const note of notes) {
     while (next < breaks.length && note.start >= breaks[next]!.time - EPSILON) {
@@ -214,7 +229,7 @@ export function pasteNotes(
   chart: EditorChart,
   clip: Clip,
   target: { singerId: number; at: number; length: number },
-): number[] {
+): Array<number> {
   const step = gridStep(chart);
   const at = onGrid(chart, target.at);
   const end = gridFloor(chart, target.length);
@@ -222,7 +237,9 @@ export function pasteNotes(
   /** The pasted notes, cut short at the song's end (those starting a step before it or later are left out). */
   const pasted = clip.notes.flatMap((note) => {
     const start = onGrid(chart, at + note.offset);
-    if (start > end - step + EPSILON) return [];
+    if (start > end - step + EPSILON) {
+      return [];
+    }
     const stop = Math.min(end, Math.max(start + step, onGrid(chart, start + note.duration)));
     return [{ ...note, start, duration: stop - start }];
   });
@@ -243,21 +260,23 @@ export function insertNotes(
   tx: EditRecorder,
   chart: EditorChart,
   singerId: number,
-  pasted: readonly PlacedNote[],
-  copied: readonly PlacedBreak[],
+  pasted: ReadonlyArray<PlacedNote>,
+  copied: ReadonlyArray<PlacedBreak>,
   options: {
     /** The song's end: breaks after the notes stay before it. */
     end: number;
     /** Notes moved over from a removed singer: where they overlap the singer's own, those are one line. */
     together?: boolean;
   },
-): number[] {
+): Array<number> {
   const singer = chart.singers.find((item) => item.id === singerId);
-  if (!singer || pasted.length === 0) return [];
+  if (!singer || pasted.length === 0) {
+    return [];
+  }
   const lines = singer.lines.filter((line) => line.notes.length > 0);
   const drawn = new Map(lineBreaks(chart).map((item) => [item.lineId, item.time]));
   const breaks = breaksAfterPaste(lines, drawn, pasted, copied, options.end, options.together);
-  const notes: PasteNote[] = [
+  const notes: Array<PasteNote> = [
     ...lines.flatMap((line) =>
       line.notes.map((note) => ({
         start: note.start,
@@ -274,22 +293,28 @@ export function insertNotes(
   const lineIds = groups.map((group) => {
     const counts = new Map<number, number>();
     for (const note of group.notes) {
-      if ("existing" in note) counts.set(note.existing.lineId, (counts.get(note.existing.lineId) ?? 0) + 1);
+      if ("existing" in note) {
+        counts.set(note.existing.lineId, (counts.get(note.existing.lineId) ?? 0) + 1);
+      }
     }
     const best = [...counts].filter(([id]) => !kept.has(id)).toSorted((x, y) => y[1] - x[1])[0]?.[0];
-    if (best === undefined) return tx.createLine({ singerId: singer.id, switchStart: null, switchEnd: null });
+    if (best === undefined) {
+      return tx.createLine({ singerId: singer.id, switchStart: null, switchEnd: null });
+    }
     kept.add(best);
     return best;
   });
 
-  const created: number[] = [];
+  const created: Array<number> = [];
   groups.forEach((group, g) => {
     const lineId = lineIds[g]!;
     for (const note of group.notes) {
       if ("existing" in note) {
         // Changing line isn't changing the note: it keeps its `edited`.
         const { id, lineId: was, edited } = note.existing;
-        if (was !== lineId) tx.updateNote(id, { lineId, edited });
+        if (was !== lineId) {
+          tx.updateNote(id, { lineId, edited });
+        }
         continue;
       }
       const source = pasted[note.pasted]!;
@@ -302,16 +327,24 @@ export function insertNotes(
         type: source.type,
       });
       // A new note counts as changed by hand; one moved over keeps what it was.
-      if (source.edited === false) tx.updateNote(id, { edited: false });
+      if (source.edited === false) {
+        tx.updateNote(id, { edited: false });
+      }
       created[note.pasted] = id;
     }
     // The break after it, as it is to be (the last line keeps what the singer's last line had; nothing changes when
     // its line is the same one).
     const last = lines.at(-1);
     const write = group.end?.write ?? (last ? { switchStart: last.switchStart, switchEnd: last.switchEnd } : null);
-    if (write) tx.updateLine(lineId, write);
+    if (write) {
+      tx.updateLine(lineId, write);
+    }
   });
   // Lines whose notes all went elsewhere go, after their notes moved.
-  for (const line of lines) if (!kept.has(line.id)) tx.deleteLine(line.id);
+  for (const line of lines) {
+    if (!kept.has(line.id)) {
+      tx.deleteLine(line.id);
+    }
+  }
   return created;
 }

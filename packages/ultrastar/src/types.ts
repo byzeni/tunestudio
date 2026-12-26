@@ -25,19 +25,19 @@ export interface ChartDocument {
   version: 1;
   id: string;
   metadata: Record<string, string>;
-  notes: ChartNote[];
+  notes: Array<ChartNote>;
   /** Preserves imported display timing. New/edited lines may omit this. */
-  lineBreaks?: ChartLineBreak[];
+  lineBreaks?: Array<ChartLineBreak>;
 }
 
 export interface ParseResult {
   document: ChartDocument;
-  warnings: string[];
+  warnings: Array<string>;
 }
 export interface Diagnostic {
   severity: "error" | "warning";
   message: string;
-  noteIds?: string[];
+  noteIds?: Array<string>;
 }
 
 export const NOTE_TYPE_SYMBOLS: Record<NoteType, string> = {
@@ -68,9 +68,9 @@ export class UltraStarError extends Error {
 }
 
 export class DocumentValidationError extends Error {
-  readonly diagnostics: Diagnostic[];
+  readonly diagnostics: Array<Diagnostic>;
 
-  constructor(diagnostics: Diagnostic[]) {
+  constructor(diagnostics: Array<Diagnostic>) {
     super(
       diagnostics
         .filter((item) => item.severity === "error")

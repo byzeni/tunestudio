@@ -18,16 +18,18 @@ import { COPYING_THE_SONG, GETTING_SEPARATION_MODEL, SEPARATING_THE_VOICE } from
 
 import { Checklist } from "./checklist";
 import { CoverPicker } from "./cover-picker";
-import { createFlow, FlowView, type Stage } from "./flow-runner";
+import { createFlow, FlowView } from "./flow-runner";
+import type { Stage } from "./flow-runner";
 import { LanguageSelect } from "./language-select";
-import { createNewProject, type NewProject } from "./new-project";
+import { createNewProject } from "./new-project";
+import type { NewProject } from "./new-project";
 import { chartStage, finishStage, lyricsStage } from "./stages";
 
 /** The stages a project from an audio file goes through, as the dialog's header lists them. */
 export const AUDIO_STAGES = ["Song", "Lyrics", "Chart", "Finish"];
 
 /** The import step's checklist, in the order main reports it. The voice separation model is downloaded once. */
-export function importTasks(models: ModelStatus | null): string[] {
+export function importTasks(models: ModelStatus | null): Array<string> {
   return [COPYING_THE_SONG, ...(models && !models.separation ? [GETTING_SEPARATION_MODEL] : []), SEPARATING_THE_VOICE];
 }
 
@@ -59,7 +61,9 @@ function audioSongStage(project: NewProject, path: () => string, reading: () => 
     canAdvance: () => details() !== undefined && project.artist().trim() !== "" && project.title().trim() !== "",
     run: async (signal) => {
       setError(null);
-      if (project.draft()) return true;
+      if (project.draft()) {
+        return true;
+      }
       setImporting(null);
       try {
         await project.checkModels();
@@ -70,11 +74,13 @@ function audioSongStage(project: NewProject, path: () => string, reading: () => 
           // Finished as it was stopped: kept, or thrown away if the dialog closed.
           project.setDraft,
         );
-        if (!imported) return false;
+        if (!imported) {
+          return false;
+        }
         project.setDraft(imported);
         return true;
-      } catch (failure) {
-        setError(errorMessage(failure));
+      } catch (error_) {
+        setError(errorMessage(error_));
         return false;
       } finally {
         setImporting(undefined);
@@ -198,8 +204,8 @@ export function AudioFlow(props: {
         picture: details.artwork !== null,
       });
       setReading({ status: "read", details });
-    } catch (failure) {
-      setReading({ status: "failed", message: errorMessage(failure) });
+    } catch (error) {
+      setReading({ status: "failed", message: errorMessage(error) });
     }
   };
 

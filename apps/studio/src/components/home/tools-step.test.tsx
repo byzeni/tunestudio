@@ -12,8 +12,13 @@ const native = vi.hoisted(() => ({ tools: { prepare: vi.fn() } }));
 vi.mock("~/lib/native/client", () => ({ native }));
 
 /** Yields `steps`, waiting for `gate` before finishing, so a test can look at the progress. */
-async function* progress(steps: ToolProgress[], gate: Promise<void>): AsyncGenerator<ToolProgress, ToolStatus[]> {
-  for (const step of steps) yield step;
+async function* progress(
+  steps: Array<ToolProgress>,
+  gate: Promise<void>,
+): AsyncGenerator<ToolProgress, Array<ToolStatus>> {
+  for (const step of steps) {
+    yield step;
+  }
   await gate;
   return [];
 }

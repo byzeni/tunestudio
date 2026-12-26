@@ -28,9 +28,11 @@ export function isAvailable(status: { found: string | null }): boolean {
  */
 export function defaultGame(status: {
   last: Game | null;
-  games: readonly { game: Game; found: string | null }[];
+  games: ReadonlyArray<{ game: Game; found: string | null }>;
 }): Game | null {
   const available = new Set(status.games.filter(isAvailable).map((entry) => entry.game));
-  if (status.last && available.has(status.last)) return status.last;
+  if (status.last && available.has(status.last)) {
+    return status.last;
+  }
   return GAMES.find((game) => available.has(game)) ?? null;
 }

@@ -5,8 +5,10 @@ import {
   Tabs as TabsPrimitive,
   TabsTab,
 } from "@ui-sdk/solid/tabs";
-import { cva, type VariantProps } from "class-variance-authority";
-import { omit, Show, type ComponentProps } from "solid-js";
+import { cva } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
+import { omit, Show } from "solid-js";
+import type { ComponentProps } from "solid-js";
 
 import { cn, stateClass } from "~/lib/utils";
 

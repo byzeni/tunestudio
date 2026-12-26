@@ -1,7 +1,10 @@
 import type { ChangeDetails } from "@ui-sdk/core";
-import { Input as InputPrimitive, type InputValueChangeReason } from "@ui-sdk/solid/input";
-import { cva, type VariantProps } from "class-variance-authority";
-import { createSignal, flush, omit, type ComponentProps } from "solid-js";
+import { Input as InputPrimitive } from "@ui-sdk/solid/input";
+import type { InputValueChangeReason } from "@ui-sdk/solid/input";
+import { cva } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
+import { createSignal, flush, omit } from "solid-js";
+import type { ComponentProps } from "solid-js";
 
 import { cn, stateClass } from "~/lib/utils";
 
@@ -48,7 +51,9 @@ export interface DraftProps {
 export function createDraft(props: DraftProps) {
   const [draft, setDraft] = createSignal(() => props.value ?? "");
   const commit = (text: string) => {
-    if (!props.onCommit || text === (props.value ?? "")) return;
+    if (!props.onCommit || text === (props.value ?? "")) {
+      return;
+    }
     props.onCommit(text);
     // The caller's edit applies first, then the field shows what was stored.
     flush();
@@ -61,15 +66,21 @@ export function createDraft(props: DraftProps) {
       props.onValueChange?.(text, details);
       setDraft(text);
       // After ui-sdk has written the agent's text, or it would overwrite the stored value shown.
-      if (details.source === "agent") void Promise.resolve(text).then(commit);
+      if (details.source === "agent") {
+        void Promise.resolve(text).then(commit);
+      }
     },
     onKeyDown: (event: InputEvent<KeyboardEvent>) => {
-      if (event.key === "Enter" && !event.isComposing) commit(event.currentTarget.value);
+      if (event.key === "Enter" && !event.isComposing) {
+        commit(event.currentTarget.value);
+      }
       props.onKeyDown?.(event);
     },
     onBlur: (event: InputEvent<FocusEvent>) => {
       // A field taken away (its dialog closed on Esc) keeps nothing, as a native `change` wouldn't.
-      if (event.currentTarget.isConnected) commit(event.currentTarget.value);
+      if (event.currentTarget.isConnected) {
+        commit(event.currentTarget.value);
+      }
       props.onBlur?.(event);
     },
   };

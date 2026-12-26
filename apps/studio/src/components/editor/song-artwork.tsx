@@ -29,7 +29,7 @@ export type ArtworkRole = "cover" | "background";
 export interface ArtworkActions {
   /** Replaces (or removes) the cover or background; rejects with what went wrong. */
   set: (role: ArtworkRole, choice: ArtworkChoice) => Promise<void>;
-  findCovers: () => Promise<readonly CoverCandidate[]>;
+  findCovers: () => Promise<ReadonlyArray<CoverCandidate>>;
   chooseImage: () => Promise<ChosenImage | null>;
   /** Shows what went wrong. */
   onError: (title: string, error: unknown) => void;
@@ -73,7 +73,7 @@ function CoverTiles(props: { url: string | undefined; actions: ArtworkActions; o
   let gone = false;
   onCleanup(() => (gone = true));
   /** Found covers: null while looking. */
-  const [covers, setCovers] = createSignal<readonly CoverCandidate[] | null>(null);
+  const [covers, setCovers] = createSignal<ReadonlyArray<CoverCandidate> | null>(null);
   onSettled(() => {
     props.actions.findCovers().then(setCovers, (error: unknown) => {
       setCovers([]);
@@ -84,16 +84,21 @@ function CoverTiles(props: { url: string | undefined; actions: ArtworkActions; o
   const apply = async (choice: ArtworkChoice | "file") => {
     setBusy(true);
     try {
-      if (choice !== "file")
+      if (choice !== "file") {
         setPicked(choice.kind === "found" ? choice.url : choice.kind === "none" ? null : "current");
+      }
       let chosen = choice;
       if (chosen === "file") {
         const image = await props.actions.chooseImage();
-        if (!image) return;
+        if (!image) {
+          return;
+        }
         chosen = { kind: "file", path: image.path };
       }
       await props.actions.set("cover", chosen);
-      if (!gone) props.onDone();
+      if (!gone) {
+        props.onDone();
+      }
     } catch (error) {
       setPicked("song");
       props.actions.onError("Couldn't change the cover", error);
@@ -116,8 +121,11 @@ function CoverTiles(props: { url: string | undefined; actions: ArtworkActions; o
         class="contents"
         value={value()}
         onValueChange={(next) => {
-          if (next === NONE) void apply({ kind: "none" });
-          else if (next && next !== "song") void apply({ kind: "found", url: next });
+          if (next === NONE) {
+            void apply({ kind: "none" });
+          } else if (next && next !== "song") {
+            void apply({ kind: "found", url: next });
+          }
         }}
       >
         <Show when={props.url}>

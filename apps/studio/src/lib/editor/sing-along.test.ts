@@ -1,7 +1,8 @@
 import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 
-import { createSingAlong, type Microphone } from "./sing-along";
+import { createSingAlong } from "./sing-along";
+import type { Microphone } from "./sing-along";
 
 const RATE = 48_000;
 
@@ -11,8 +12,9 @@ function fakeMicrophone() {
   const microphone: Microphone = {
     sampleRate: RATE,
     read: (into) => {
-      for (let i = 0; i < into.length; i++)
+      for (let i = 0; i < into.length; i++) {
         into[i] = state.hz === null ? 0 : 0.3 * Math.sin((2 * Math.PI * state.hz * i) / RATE);
+      }
     },
     close: () => void (state.closed = true),
   };

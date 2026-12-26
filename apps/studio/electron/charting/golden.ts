@@ -10,7 +10,8 @@
  * player sees. The features are float64 as in the Python until the end, where it casts them to float32; the pitch
  * track is float32 there as here.
  */
-import { toSec, type Grid } from "./grid";
+import { toSec } from "./grid";
+import type { Grid } from "./grid";
 import type { Note } from "./notes";
 import { floorMod, mean, mean32, median, pairwiseSum, pyRound, std } from "./numpy";
 import type { PitchTrack } from "./refiners";
@@ -102,7 +103,7 @@ export type LoudTrack = PitchTrack & { rms?: Float32Array | null };
 const isSung = (n: Note) => n.type === "normal" || n.type === "golden";
 
 /** Every normal or golden note with its line's index, in order. */
-export function sungNotes(lines: readonly Note[][]): { line: number; note: Note }[] {
+export function sungNotes(lines: ReadonlyArray<Array<Note>>): Array<{ line: number; note: Note }> {
   return lines.flatMap((line, li) => line.filter(isSung).map((note) => ({ line: li, note })));
 }
 
@@ -110,7 +111,7 @@ export function sungNotes(lines: readonly Note[][]): { line: number; note: Note 
  * A line's lyrics for finding repeated lines: its sung notes' text without "~", lower case, letters and digits only
  * ("Wann ist der Mann~ ein Mann?~~" gives "wannistdermanneinmann").
  */
-export function lyricsKey(line: readonly Note[]): string {
+export function lyricsKey(line: ReadonlyArray<Note>): string {
   const text = line
     .filter(isSung)
     .map((n) => n.text)
@@ -142,7 +143,7 @@ export interface Structure {
  * syllable's note and the "~" notes after it in the same phrase), whether it is a "~" or ends a word, and which
  * lines share its lyrics.
  */
-export function structure(lines: readonly Note[][], grid: Grid): Structure {
+export function structure(lines: ReadonlyArray<Array<Note>>, grid: Grid): Structure {
   const notes = sungNotes(lines);
   const n = notes.length;
   const s: Structure = {
@@ -161,9 +162,13 @@ export function structure(lines: readonly Note[][], grid: Grid): Structure {
   let phrase = -1;
   let melisma = -1;
   for (let k = 0; k < n; k++) {
-    if (newPhrase(k)) phrase++;
+    if (newPhrase(k)) {
+      phrase++;
+    }
     // A "~" that starts a phrase starts its own melisma.
-    if (!s.tilde[k] || newPhrase(k)) melisma++;
+    if (!s.tilde[k] || newPhrase(k)) {
+      melisma++;
+    }
     s.phrase[k] = phrase;
     s.melisma[k] = melisma;
     s.wordEnd[k] = notes[k]!.note.text.endsWith(" ") || k + 1 === n || newPhrase(k + 1) ? 1 : 0;
@@ -171,11 +176,17 @@ export function structure(lines: readonly Note[][], grid: Grid): Structure {
   const firstWith = new Map<string, number>();
   const texts = lines.map((line, li) => {
     const key = lyricsKey(line);
-    if ([...key].length < 4) return li;
-    if (!firstWith.has(key)) firstWith.set(key, li);
+    if ([...key].length < 4) {
+      return li;
+    }
+    if (!firstWith.has(key)) {
+      firstWith.set(key, li);
+    }
     return firstWith.get(key)!;
   });
-  for (let k = 0; k < n; k++) s.text[k] = texts[s.line[k]!]!;
+  for (let k = 0; k < n; k++) {
+    s.text[k] = texts[s.line[k]!]!;
+  }
   return s;
 }
 
@@ -185,8 +196,11 @@ function searchsorted(sorted: Float64Array, value: number): number {
   let hi = sorted.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (sorted[mid]! < value) lo = mid + 1;
-    else hi = mid;
+    if (sorted[mid]! < value) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
   }
   return lo;
 }
@@ -195,24 +209,32 @@ function searchsorted(sorted: Float64Array, value: number): number {
 function rank(x: Float64Array): Float64Array {
   const n = x.length;
   const out = new Float64Array(n);
-  if (n < 2) return out;
+  if (n < 2) {
+    return out;
+  }
   const order = Array.from(x.keys()).toSorted((a, b) => x[a]! - x[b]!);
   for (let first = 0; first < n;) {
     let last = first;
-    while (last + 1 < n && x[order[last + 1]!] === x[order[first]!]) last++;
+    while (last + 1 < n && x[order[last + 1]!] === x[order[first]!]) {
+      last++;
+    }
     const r = (first + (last - first) / 2) / (n - 1);
-    for (let i = first; i <= last; i++) out[order[i]!] = r;
+    for (let i = first; i <= last; i++) {
+      out[order[i]!] = r;
+    }
     first = last + 1;
   }
   return out;
 }
 
 /** [from, to) of each run of equal consecutive ids. */
-function groups(ids: Int32Array): [number, number][] {
-  const out: [number, number][] = [];
+function groups(ids: Int32Array): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
   for (let from = 0; from < ids.length;) {
     let to = from + 1;
-    while (to < ids.length && ids[to] === ids[from]) to++;
+    while (to < ids.length && ids[to] === ids[from]) {
+      to++;
+    }
     out.push([from, to]);
     from = to;
   }
@@ -224,7 +246,9 @@ const clip = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x)
 /** The largest of values[from..to). */
 function max(values: Float64Array, from: number, to: number): number {
   let most = -Infinity;
-  for (let i = from; i < to; i++) most = Math.max(most, values[i]!);
+  for (let i = from; i < to; i++) {
+    most = Math.max(most, values[i]!);
+  }
   return most;
 }
 
@@ -247,10 +271,12 @@ function sungStats(s: Structure, track: LoudTrack, tuning: number) {
   for (let k = 0; k < n; k++) {
     const i = searchsorted(track.times, s.start[k]!);
     const j = searchsorted(track.times, s.end[k]!);
-    const v: number[] = [];
+    const v: Array<number> = [];
     for (let f = i; f < j; f++) {
       const m = track.midi[f]!;
-      if (!Number.isNaN(m)) v.push(Math.fround(m - shift));
+      if (!Number.isNaN(m)) {
+        v.push(Math.fround(m - shift));
+      }
     }
     const d = v.map((x) => {
       const r = floorMod(Math.abs(x - s.midi[k]!), 12);
@@ -275,17 +301,26 @@ function sungStats(s: Structure, track: LoudTrack, tuning: number) {
       out.slope[k] = Math.min(Math.abs(slope), 40);
       out.wobble[k] = Math.min(std(v.map((x, f) => x - (slope * t[f]! + icpt))), 3);
     }
-    if (track.rms && j > i) out.loud[k] = mean32(track.rms.subarray(i, j));
+    if (track.rms && j > i) {
+      out.loud[k] = mean32(track.rms.subarray(i, j));
+    }
   }
   return out;
 }
 
 /** One row of FEATURES per sung note, in `sungNotes` order: a float32 matrix, row after row. */
-export function features(lines: readonly Note[][], grid: Grid, track: LoudTrack, tuning: number): Float32Array {
+export function features(
+  lines: ReadonlyArray<Array<Note>>,
+  grid: Grid,
+  track: LoudTrack,
+  tuning: number,
+): Float32Array {
   const s = structure(lines, grid);
   const n = s.start.length;
   const width = FEATURES.length;
-  if (n === 0) return new Float32Array(0);
+  if (n === 0) {
+    return new Float32Array(0);
+  }
   const F = Object.fromEntries(FEATURES.map((name) => [name, new Float64Array(n)])) as Record<Feature, Float64Array>;
   const { midi, start, end } = s;
   const sec = Float64Array.from(start, (a, k) => Math.max(end[k]! - a, 1e-3));
@@ -321,7 +356,9 @@ export function features(lines: readonly Note[][], grid: Grid, track: LoudTrack,
   }
   F.len_rank.set(rank(sec));
   const songPitch = median(midi);
-  for (let k = 0; k < n; k++) F.rel_pitch[k] = clip(midi[k]! - songPitch, -12, 12);
+  for (let k = 0; k < n; k++) {
+    F.rel_pitch[k] = clip(midi[k]! - songPitch, -12, 12);
+  }
   F.pitch_rank.set(rank(midi));
 
   for (const [from, to] of groups(s.line)) {
@@ -376,7 +413,9 @@ export function features(lines: readonly Note[][], grid: Grid, track: LoudTrack,
   // Words: a word runs to its note with a trailing space (or the phrase's end).
   let w0 = 0;
   for (let k = 0; k < n; k++) {
-    if (!s.wordEnd[k]) continue;
+    if (!s.wordEnd[k]) {
+      continue;
+    }
     F.log_word_sec.fill(Math.log(Math.max(end[k]! - start[w0]!, 0.05)), w0, k + 1);
     w0 = k + 1;
   }
@@ -397,7 +436,9 @@ export function features(lines: readonly Note[][], grid: Grid, track: LoudTrack,
 
   const X = new Float32Array(n * width);
   FEATURES.forEach((name, c) => {
-    for (let k = 0; k < n; k++) X[k * width + c] = F[name][k]!;
+    for (let k = 0; k < n; k++) {
+      X[k * width + c] = F[name][k]!;
+    }
   });
   return X;
 }
@@ -424,26 +465,36 @@ export function goldenProbabilities(output: Float32Array): Float64Array {
  * `spread`: no tenth of the song takes more than this share of the golden notes (at least one). `repeat_cap`: at most
  * this many lines with the same lyrics get golden notes.
  */
-export function pick(proba: Float64Array, s: Structure, options: PickOptions): number[] {
+export function pick(proba: Float64Array, s: Structure, options: PickOptions): Array<number> {
   const { scale, runs, spread, start, repeat_cap: repeatCap } = options;
   const n = proba.length;
   const want = pyRound(scale * pairwiseSum(proba));
-  if (want <= 0 || n === 0) return [];
+  if (want <= 0 || n === 0) {
+    return [];
+  }
   const first = s.start[0]!;
   const last = Math.max(s.end[n - 1]!, first + 1);
   const cap = spread ? Math.max(1, Math.ceil(spread * want)) : want;
-  let candidates: [number, number[]][];
+  let candidates: Array<[number, Array<number>]>;
   if (start === "syllable") {
     candidates = groups(s.melisma).map(([from, to]) => {
-      const means: number[] = [];
+      const means: Array<number> = [];
       let sum = 0;
       for (let k = from; k < to; k++) {
         sum += proba[k]!;
         means.push(sum / (k - from + 1));
       }
       let j = 0;
-      for (let i = 1; i < means.length; i++) if (means[i]! >= means[j]!) j = i;
-      if (runs !== null) while (j + 1 < means.length && means[j + 1]! >= runs * means[j]!) j++;
+      for (let i = 1; i < means.length; i++) {
+        if (means[i]! >= means[j]!) {
+          j = i;
+        }
+      }
+      if (runs !== null) {
+        while (j + 1 < means.length && means[j + 1]! >= runs * means[j]!) {
+          j++;
+        }
+      }
       return [means[j]!, Array.from({ length: j + 1 }, (_, i) => from + i)];
     });
   } else if (start === "any") {
@@ -459,24 +510,39 @@ export function pick(proba: Float64Array, s: Structure, options: PickOptions): n
   const order = Array.from(candidates.keys()).toSorted((a, b) => candidates[b]![0] - candidates[a]![0]);
   for (const c of order) {
     const left = want - count;
-    if (left <= 0) break;
+    if (left <= 0) {
+      break;
+    }
     let spot = candidates[c]![1];
     const k = spot[0]!;
-    if (taken[k]) continue;
+    if (taken[k]) {
+      continue;
+    }
     if (start === "any" && runs !== null) {
-      const group: number[] = [];
-      for (let i = 0; i < n; i++) if (s.melisma[i] === s.melisma[k]) group.push(i);
-      if (group.length > 1 && mean(group.map((i) => proba[i]!)) >= runs * proba[k]!)
+      const group: Array<number> = [];
+      for (let i = 0; i < n; i++) {
+        if (s.melisma[i] === s.melisma[k]) {
+          group.push(i);
+        }
+      }
+      if (group.length > 1 && mean(group.map((i) => proba[i]!)) >= runs * proba[k]!) {
         spot = group.filter((i) => !taken[i]).slice(0, left);
+      }
     }
     const tenth = Math.min(9, Math.trunc(10 * ((s.start[k]! - first) / (last - first))));
-    if (perTenth[tenth]! >= cap) continue;
+    if (perTenth[tenth]! >= cap) {
+      continue;
+    }
     const line = s.line[k]!;
     const same = gilded.get(s.text[k]!) ?? new Set<number>();
     gilded.set(s.text[k]!, same);
-    if (repeatCap !== null && !same.has(line) && same.size >= repeatCap) continue;
+    if (repeatCap !== null && !same.has(line) && same.size >= repeatCap) {
+      continue;
+    }
     for (const i of spot) {
-      if (!taken[i]) count++;
+      if (!taken[i]) {
+        count++;
+      }
       taken[i] = 1;
     }
     perTenth[tenth]! += spot.length;
@@ -490,15 +556,25 @@ export function pick(proba: Float64Array, s: Structure, options: PickOptions): n
  * notes' features.
  */
 export async function markGolden(
-  lines: Note[][],
+  lines: Array<Array<Note>>,
   grid: Grid,
   track: LoudTrack,
   tuning: number,
   predict: (features: Float32Array) => Promise<Float32Array>,
 ): Promise<void> {
-  for (const line of lines) for (const n of line) if (n.type === "golden") n.type = "normal";
+  for (const line of lines) {
+    for (const n of line) {
+      if (n.type === "golden") {
+        n.type = "normal";
+      }
+    }
+  }
   const notes = sungNotes(lines);
-  if (!notes.length) return;
+  if (!notes.length) {
+    return;
+  }
   const proba = goldenProbabilities(await predict(features(lines, grid, track, tuning)));
-  for (const k of pick(proba, structure(lines, grid), PICK)) notes[k]!.note.type = "golden";
+  for (const k of pick(proba, structure(lines, grid), PICK)) {
+    notes[k]!.note.type = "golden";
+  }
 }

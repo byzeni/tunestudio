@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createChartRangeJob } from "~/lib/editor/chart-range-job";
 import { createChartDocument } from "~/lib/editor/document";
-import { NOTHING, type Selection } from "~/lib/editor/selection";
+import { NOTHING } from "~/lib/editor/selection";
+import type { Selection } from "~/lib/editor/selection";
 import { testNote, testSong } from "~/lib/editor/test-chart";
 import { ChartFailed } from "~/lib/errors";
 import type { ChartRangeInput } from "~/lib/native/contract";

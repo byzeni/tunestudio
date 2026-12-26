@@ -9,7 +9,7 @@ interface GameLauncherShape {
   /** Starts `program` on its own (it outlives the app). */
   readonly start: (
     program: string,
-    args: readonly string[],
+    args: ReadonlyArray<string>,
     env: Record<string, string>,
   ) => Effect.Effect<LaunchOutcome>;
 }

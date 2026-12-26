@@ -20,13 +20,15 @@ import {
 import { HelpDialog } from "~/components/editor/help-dialog";
 import { IconButton } from "~/components/editor/icon-button";
 import { BreakLane, LyricsLane, OverviewBar, TimeRuler, WaveformLane } from "~/components/editor/lanes";
-import { NoteMenu, type NoteMenuActions } from "~/components/editor/note-menu";
+import { NoteMenu } from "~/components/editor/note-menu";
+import type { NoteMenuActions } from "~/components/editor/note-menu";
 import { GUTTER_PX, PianoRoll } from "~/components/editor/piano-roll";
 import { Playhead } from "~/components/editor/playhead";
 import { SingerSwitch } from "~/components/editor/singer-switch";
 import { SongDetails } from "~/components/editor/song-details";
 import { Transport } from "~/components/editor/transport";
-import { type VersionActions, VersionsDialog } from "~/components/editor/versions-dialog";
+import { VersionsDialog } from "~/components/editor/versions-dialog";
+import type { VersionActions } from "~/components/editor/versions-dialog";
 import { VideoPreview } from "~/components/editor/video-preview";
 import { ExportMenu } from "~/components/project/export-menu";
 import { ProblemsMenu } from "~/components/project/problems-menu";
@@ -52,8 +54,6 @@ import { createAutoScroll } from "~/lib/editor/autoscroll";
 import { createBreakEditing } from "~/lib/editor/break-editing";
 import {
   chartEnd,
-  type DrawnNote,
-  type LineBreak,
   drawnNotes,
   gridStep,
   lineBreaks,
@@ -64,8 +64,10 @@ import {
   spanOf,
   stepLine,
 } from "~/lib/editor/chart";
+import type { DrawnNote, LineBreak } from "~/lib/editor/chart";
 import { createChartRangeJob } from "~/lib/editor/chart-range-job";
-import { type ChartProblem, chartProblems } from "~/lib/editor/checks";
+import { chartProblems } from "~/lib/editor/checks";
+import type { ChartProblem } from "~/lib/editor/checks";
 import { createChartDocument } from "~/lib/editor/document";
 import { overlapping } from "~/lib/editor/edits";
 import { listenForKeyHints } from "~/lib/editor/key-hints";
@@ -76,7 +78,8 @@ import { createPlayback } from "~/lib/editor/playback";
 import { createEditorPrefs } from "~/lib/editor/prefs";
 import { createProjectMedia } from "~/lib/editor/project-media";
 import { createScrub } from "~/lib/editor/scrub";
-import { breaksOnly, NOTHING, notesOnly, type Selection } from "~/lib/editor/selection";
+import { breaksOnly, NOTHING, notesOnly } from "~/lib/editor/selection";
+import type { Selection } from "~/lib/editor/selection";
 import { keyOf } from "~/lib/editor/shortcuts";
 import { createSingAlong, microphoneProblem } from "~/lib/editor/sing-along";
 import { addSinger, removeSinger, singerLabel, singerOf } from "~/lib/editor/singers";
@@ -92,14 +95,13 @@ import {
   follow,
   onPage,
   revealSpan,
-  type PitchRange,
   pitchRange,
   scrollBy,
-  type TimeView,
   visibleItems,
   visibleSeconds,
   zoomAt,
 } from "~/lib/editor/view";
+import type { PitchRange, TimeView } from "~/lib/editor/view";
 import { setFlushHandler } from "~/lib/flush";
 import { formatRelativeTime } from "~/lib/format";
 import { codeOfLanguage } from "~/lib/languages";
@@ -116,8 +118,12 @@ const route = getRouteApi("/project/$id");
 /** Ctrl+Z undoes; Ctrl+Shift+Z and Ctrl+Y redo (where Undo isn't in a menu). */
 function undoKey(event: KeyboardEvent): EditCommand | null {
   const key = event.key.toLowerCase();
-  if (key === "z") return event.shiftKey ? "redo" : "undo";
-  if (key === "y" && !event.shiftKey) return "redo";
+  if (key === "z") {
+    return event.shiftKey ? "redo" : "undo";
+  }
+  if (key === "y" && !event.shiftKey) {
+    return "redo";
+  }
   return null;
 }
 
@@ -230,7 +236,9 @@ export default function ProjectScreen() {
   });
   const singAlong = createSingAlong({ notes, length });
   const toggleSingAlong = (on: boolean) => {
-    if (!on) return singAlong.stop();
+    if (!on) {
+      return singAlong.stop();
+    }
     singAlong.start().catch((error: unknown) => {
       console.warn(error);
       toast.error("Couldn't use the microphone", {
@@ -259,14 +267,23 @@ export default function ProjectScreen() {
     {
       onFrame: (time) => {
         const back = loop.back(time);
-        if (back !== null) playback.seek(back);
+        if (back !== null) {
+          playback.seek(back);
+        }
         const now = back ?? time;
-        if (prefs.tones()) tones.frame(now, playback.speed(), loop.end() ?? undefined);
-        if (singAlong.on()) singAlong.frame(now, playback.speed());
+        if (prefs.tones()) {
+          tones.frame(now, playback.speed(), loop.end() ?? undefined);
+        }
+        if (singAlong.on()) {
+          singAlong.frame(now, playback.speed());
+        }
         // Scrolled away, then the playhead came back on screen (or the view back to it): following goes on.
-        if (scrolledAway && width() > 0 && onPage(view(), now, width())) scrolledAway = false;
-        if (prefs.following() && !scrolledAway && width() > 0)
+        if (scrolledAway && width() > 0 && onPage(view(), now, width())) {
+          scrolledAway = false;
+        }
+        if (prefs.following() && !scrolledAway && width() > 0) {
           setView((current) => follow(current, now, width(), length()));
+        }
       },
       startAt: (time) => loop.startAt(time),
       onEnd: () => loop.restart(),
@@ -274,7 +291,9 @@ export default function ProjectScreen() {
   );
   /** Space or the transport's button: starting to play follows the playhead again. */
   const togglePlay = () => {
-    if (!playback.playing()) scrolledAway = false;
+    if (!playback.playing()) {
+      scrolledAway = false;
+    }
     playback.toggle();
   };
   // Tones stop with playback, at another speed (they start again on the next frame) and when turned off.
@@ -284,7 +303,9 @@ export default function ProjectScreen() {
   );
   const changeFollowing = (next: boolean) => {
     prefs.setFollowing(next);
-    if (next) scrolledAway = false;
+    if (next) {
+      scrolledAway = false;
+    }
   };
   // The engines take the volumes as they are set (and as remembered, from the start).
   createEffect(
@@ -297,7 +318,9 @@ export default function ProjectScreen() {
   );
   /** L: looping on (over the selected notes when there are any) or off; says what to do when there's nothing. */
   const toggleLoop = () => {
-    if (!loop.toggle(spanOf(selectedNotes()))) toast("Drag on the time ruler or select notes to loop them.");
+    if (!loop.toggle(spanOf(selectedNotes()))) {
+      toast("Drag on the time ruler or select notes to loop them.");
+    }
   };
 
   /** Scrolls the view while a drag is at the roll's left or right edge. */
@@ -328,7 +351,9 @@ export default function ProjectScreen() {
     },
     onSinger: (id) => {
       const singer = chart().singers.find((item) => item.id === id);
-      if (singer) singersView.choose(singer.index);
+      if (singer) {
+        singersView.choose(singer.index);
+      }
     },
     playheadTime: () => playback.time(),
     busy: () => editing.busy() || loop.busy() || songMarkers.busy(),
@@ -367,23 +392,31 @@ export default function ProjectScreen() {
   const clickSeek = (seconds: number) => {
     const now = performance.now();
     // The second click of a double-click keeps where the first one started.
-    if (!beforeClick || now - beforeClick.at > DOUBLE_CLICK_MS) beforeClick = { time: playback.time(), at: now };
+    if (!beforeClick || now - beforeClick.at > DOUBLE_CLICK_MS) {
+      beforeClick = { time: playback.time(), at: now };
+    }
     seek(seconds);
   };
   /** The playhead dragged (its head or its line): heard there while paused. */
   const scrubTo = (seconds: number) => {
     const at = seek(seconds);
-    if (!playback.playing()) scrub.at(at);
+    if (!playback.playing()) {
+      scrub.at(at);
+    }
   };
   const undoClickSeek = () => {
     const before = beforeClick;
     beforeClick = null;
-    if (!before || performance.now() - before.at > DOUBLE_CLICK_MS) return;
+    if (!before || performance.now() - before.at > DOUBLE_CLICK_MS) {
+      return;
+    }
     const played = playback.playing() ? ((performance.now() - before.at) / 1000) * playback.speed() : 0;
     seek(before.time + played);
   };
   const changeView = (next: TimeView) => {
-    if (playback.playing()) scrolledAway = true;
+    if (playback.playing()) {
+      scrolledAway = true;
+    }
     setView(clampView(next, width(), length()));
   };
   /** What's wrong with the chart, as it is now. */
@@ -393,22 +426,30 @@ export default function ProjectScreen() {
     // Its notes may be a hidden singer's.
     singersView.showAll();
     setSelection(problem.lineId === undefined ? notesOnly(problem.noteIds) : breaksOnly([problem.lineId]));
-    if (!playback.playing()) seek(problem.start);
+    if (!playback.playing()) {
+      seek(problem.start);
+    }
     const span = { start: problem.start, end: problem.end };
     // As a scroll would: while playing, following waits until the playhead is back on the page.
-    if (span.end - span.start >= visibleSeconds(view(), width()) * FIT_SHARE)
+    if (span.end - span.start >= visibleSeconds(view(), width()) * FIT_SHARE) {
       changeView(fitRange(span.start, span.end, width(), length()));
-    else changeView(revealSpan(view(), span, width(), length(), NOTE_LEAD));
+    } else {
+      changeView(revealSpan(view(), span, width(), length(), NOTE_LEAD));
+    }
   };
   /** Moves the playhead to a line and brings it on screen, fitting it when it doesn't fit. */
   const goToLine = (line: { start: number; duration: number } | undefined, fit = false) => {
-    if (!line) return;
+    if (!line) {
+      return;
+    }
     seek(line.start);
     const span = { start: line.start, end: line.start + line.duration };
     // A line that (nearly) fills the screen, or with Z, is fitted; else it is only brought on screen.
-    if (fit || line.duration >= visibleSeconds(view(), width()) * FIT_SHARE)
+    if (fit || line.duration >= visibleSeconds(view(), width()) * FIT_SHARE) {
       setView(fitRange(span.start, span.end, width(), length()));
-    else setView(revealSpan(view(), span, width(), length(), LINE_LEAD));
+    } else {
+      setView(revealSpan(view(), span, width(), length(), LINE_LEAD));
+    }
   };
 
   const autoPitch = createAutoPitchJob({
@@ -438,14 +479,18 @@ export default function ProjectScreen() {
   const canChartRange = () =>
     !!media("vocals") && !gestureBusy() && !autoPitch.busy() && !chartingRange() && separating() === undefined;
   const openChartRange = () => {
-    if (!canChartRange()) return;
+    if (!canChartRange()) {
+      return;
+    }
     const requested = requestedRange();
     if (!requested) {
       toast("Drag on the time ruler or select notes to chart them.");
       return;
     }
     const singerId = editing.activeSinger();
-    if (singerId === null) return;
+    if (singerId === null) {
+      return;
+    }
     cancelGestures();
     playback.pause();
     rangeJob.clearError();
@@ -454,11 +499,16 @@ export default function ProjectScreen() {
 
   const editing = createNoteEditing({
     onAutoPitch: (ids) => {
-      if (!media("vocals")) toast("Auto pitch listens to the vocals. Separate the voice first.");
-      else if (canAutoPitch()) autoPitch.run(ids);
+      if (!media("vocals")) {
+        toast("Auto pitch listens to the vocals. Separate the voice first.");
+      } else if (canAutoPitch()) {
+        autoPitch.run(ids);
+      }
     },
     onPitch: (midi) => {
-      if (prefs.tones()) tones.preview(midi);
+      if (prefs.tones()) {
+        tones.preview(midi);
+      }
     },
     autoScroll,
     viewStart: () => view().start,
@@ -469,7 +519,9 @@ export default function ProjectScreen() {
     length: editingLength,
     playheadTime: () => playback.time(),
     onReveal: (note) => {
-      if (!playback.playing()) seek(note.start);
+      if (!playback.playing()) {
+        seek(note.start);
+      }
       changeView(
         revealSpan(view(), { start: note.start, end: note.start + note.duration }, width(), length(), NOTE_LEAD),
       );
@@ -504,7 +556,9 @@ export default function ProjectScreen() {
       cancelGestures();
       const note = menuNote;
       menuNote = null;
-      if (note) editing.menuOpen(note);
+      if (note) {
+        editing.menuOpen(note);
+      }
       return note !== null;
     },
     canChartRange,
@@ -518,7 +572,9 @@ export default function ProjectScreen() {
     lineBreakAfter: () => breakEditing.addAfter(),
     editLineLyrics: () => {
       const first = selectedNotes().toSorted((a, b) => a.start - b.start)[0];
-      if (first) lineText.edit(first.lineId);
+      if (first) {
+        lineText.edit(first.lineId);
+      }
     },
     singers: singerLabels,
     sungBy: () => editing.commands.sungBy(),
@@ -559,9 +615,13 @@ export default function ProjectScreen() {
     const touched = current.singers.filter((singer) =>
       singer.lines.some((line) => ends.has(line.id) || line.notes.some((note) => ids.has(note.id))),
     );
-    if (touched.some((singer) => singersView.isHidden(singer.index))) singersView.showAll();
+    if (touched.some((singer) => singersView.isHidden(singer.index))) {
+      singersView.showAll();
+    }
     const singer = singerOf(current, ids);
-    if (singer) singersView.choose(singer.index);
+    if (singer) {
+      singersView.choose(singer.index);
+    }
   };
   /** Add singer: the second one, made active, its chip ready for a name. */
   const addSecondSinger = (): number | null => {
@@ -570,16 +630,20 @@ export default function ProjectScreen() {
     let id: number | null = null;
     doc().edit("Add singer", (tx) => (id = addSinger(tx, current)));
     const added = id === null ? undefined : chart().singers.find((singer) => singer.id === id);
-    if (added) singersView.choose(added.index);
+    if (added) {
+      singersView.choose(added.index);
+    }
     return id;
   };
   /** Removes a singer, its notes deleted or moved to the other one (`merge`). */
   const removeOneSinger = (id: number, merge: boolean) => {
     const singer = chart().singers.find((item) => item.id === id);
-    if (!singer || chartingRange() || autoPitch.busy()) return;
+    if (!singer || chartingRange() || autoPitch.busy()) {
+      return;
+    }
     cancelGestures();
     const current = chart();
-    let moved: number[] = [];
+    let moved: Array<number> = [];
     doc().edit(`Remove ${singerLabel(singer)}`, (tx) => (moved = removeSinger(tx, current, id, { merge })), {
       selectionAfter: () => notesOnly(moved),
     });
@@ -594,7 +658,9 @@ export default function ProjectScreen() {
   let shownRange: PitchRange | null = null;
   const range = createMemo(() => {
     const drag = editing.drag();
-    if (!drag || !shownRange) return (shownRange = pitchRange(notes().map((note) => note.pitch)));
+    if (!drag || !shownRange) {
+      return (shownRange = pitchRange(notes().map((note) => note.pitch)));
+    }
     const moved = notes()
       .filter((note) => drag.ids.has(note.id))
       .map((note) => note.pitch + drag.pitch);
@@ -609,17 +675,27 @@ export default function ProjectScreen() {
   const onKeyUp = (event: KeyboardEvent) => tools.keyUp(event);
   // Copy, cut and paste come as these events from the keys and from the Edit menu alike; a text field keeps them.
   const onCopy = (event: ClipboardEvent) => {
-    if (isTyping(document.activeElement)) return;
+    if (isTyping(document.activeElement)) {
+      return;
+    }
     cancelGestures();
     const text = event.type === "cut" ? editing.cutSelection() : editing.copySelection();
-    if (text === null) return;
+    if (text === null) {
+      return;
+    }
     event.preventDefault();
-    if (text !== false) event.clipboardData?.setData("text/plain", text);
+    if (text !== false) {
+      event.clipboardData?.setData("text/plain", text);
+    }
   };
   const onPaste = (event: ClipboardEvent) => {
-    if (isTyping(document.activeElement)) return;
+    if (isTyping(document.activeElement)) {
+      return;
+    }
     cancelGestures();
-    if (editing.pasteClip(event.clipboardData?.getData("text/plain"))) event.preventDefault();
+    if (editing.pasteClip(event.clipboardData?.getData("text/plain"))) {
+      event.preventDefault();
+    }
   };
 
   const lineText = createLineTextEditing({
@@ -640,22 +716,32 @@ export default function ProjectScreen() {
    * the editor stays usable and the pitch appears when it's ready. Neither fails on it.
    */
   const preparePitch = async (signal: AbortSignal, opening: boolean) => {
-    if (!media("vocals")) return;
+    if (!media("vocals")) {
+      return;
+    }
     const shown = opening ? setTimeout(() => setOpening((current) => current ?? null), 150) : undefined;
     try {
       const result = await followProgress(
         () => native.project.pitch({ id: overview().id }, { signal }),
         signal,
         (progress) => {
-          if (opening) setOpening(progress);
+          if (opening) {
+            setOpening(progress);
+          }
         },
       );
-      if (!signal.aborted) setPitch(result);
+      if (!signal.aborted) {
+        setPitch(result);
+      }
     } catch (error) {
-      if (!signal.aborted) toastError("Couldn't follow the melody", error);
+      if (!signal.aborted) {
+        toastError("Couldn't follow the melody", error);
+      }
     } finally {
       clearTimeout(shown);
-      if (opening && !signal.aborted) setOpening(undefined);
+      if (opening && !signal.aborted) {
+        setOpening(undefined);
+      }
     }
   };
 
@@ -663,15 +749,21 @@ export default function ProjectScreen() {
   const waveformRun = createLatest();
   const loadWaveform = () => {
     const signal = waveformRun.next();
-    if (!media("vocals") && !media("audio")) return void setWaveform(null);
+    if (!media("vocals") && !media("audio")) {
+      return void setWaveform(null);
+    }
     // The old one stays until the new one is there, so the lane doesn't come and go.
     native.project.waveform({ id: overview().id }, { signal }).then(
       (result) => {
-        if (!signal.aborted) setWaveform(result);
+        if (!signal.aborted) {
+          setWaveform(result);
+        }
       },
       // Without it there is just no lane: an audio file that can't be read says so when it plays.
       (error: unknown) => {
-        if (!signal.aborted) console.error(error);
+        if (!signal.aborted) {
+          console.error(error);
+        }
       },
     );
   };
@@ -681,13 +773,17 @@ export default function ProjectScreen() {
   const followVocals = (opening = false) => void preparePitch(pitchRun.next(), opening);
   // A replaced song, vocals or music plays from where it was; new vocals have their pitch followed.
   createEffect(playbackUrls, (urls, previous) => {
-    if (!previous) return;
+    if (!previous) {
+      return;
+    }
     playback.setUrls(urls);
     if (urls.vocals !== previous.vocals) {
       setPitch(null);
       followVocals();
     }
-    if (urls.vocals !== previous.vocals || urls.audio !== previous.audio) loadWaveform();
+    if (urls.vocals !== previous.vocals || urls.audio !== previous.audio) {
+      loadWaveform();
+    }
   });
 
   // Edits still saving are waited for before the window closes, the app quits or the page reloads.
@@ -695,11 +791,17 @@ export default function ProjectScreen() {
   // The File menu (macOS): exports, song details and closing, for this window's project.
   onSettled(() =>
     onMenuCommand((command) => {
-      if (command === "export-games") void songExport.forGames();
-      else if (command === "export-usdb") void songExport.forUsdb();
-      else if (command === "try-in-game") void songExport.tryInGame();
-      else if (command === "song-details") setDetailsOpen(true);
-      else void close();
+      if (command === "export-games") {
+        void songExport.forGames();
+      } else if (command === "export-usdb") {
+        void songExport.forUsdb();
+      } else if (command === "try-in-game") {
+        void songExport.tryInGame();
+      } else if (command === "song-details") {
+        setDetailsOpen(true);
+      } else {
+        void close();
+      }
     }),
   );
 
@@ -709,7 +811,9 @@ export default function ProjectScreen() {
    */
   const placeFirstView = () => {
     const first = lines()[0];
-    if (placed || width() <= 0 || (!first && playback.duration() <= 0)) return false;
+    if (placed || width() <= 0 || (!first && playback.duration() <= 0)) {
+      return false;
+    }
     placed = true;
     const start = first ? Math.max(0, first.start - 1) : 0;
     setView(fitRange(start, start + FIRST_VIEW_SECONDS, width(), length(), 0));
@@ -721,7 +825,9 @@ export default function ProjectScreen() {
   );
   // The chart loaded again (a save failed): what pointed into the old one goes (ids, fields being typed in).
   createEffect(doc, (_next, previous) => {
-    if (!previous) return;
+    if (!previous) {
+      return;
+    }
     cancelGestures();
     editing.finishLyric(null);
     void lineText.finish(null, true);
@@ -734,12 +840,18 @@ export default function ProjectScreen() {
     followVocals(true);
     loadWaveform();
     const observer = new ResizeObserver(() => {
-      if (!rollArea) return;
+      if (!rollArea) {
+        return;
+      }
       const next = { width: Math.max(0, rollArea.clientWidth - GUTTER_PX), height: rollArea.clientHeight };
       setSize(next);
-      if (!placeFirstView()) setView((current) => clampView(current, next.width, length()));
+      if (!placeFirstView()) {
+        setView((current) => clampView(current, next.width, length()));
+      }
     });
-    if (rollArea) observer.observe(rollArea);
+    if (rollArea) {
+      observer.observe(rollArea);
+    }
 
     // Cmd/Ctrl+wheel and pinch (which comes as Ctrl+wheel) zoom at the pointer; other wheel scrolls through time. A
     // trackpad sends several events a frame: they add up, and the view changes once, on the next frame.
@@ -747,21 +859,30 @@ export default function ProjectScreen() {
     let wheelFrame = 0;
     const applyWheel = () => {
       wheelFrame = 0;
-      if (!wheel) return;
+      if (!wheel) {
+        return;
+      }
       const { zoom, scroll, clientX } = wheel;
       wheel = null;
       const x = clientX - (editArea?.getBoundingClientRect().left ?? 0) - GUTTER_PX;
       let next = view();
-      if (zoom !== 1) next = zoomAt(next, zoom, x, width(), length());
-      if (scroll !== 0) next = scrollBy(next, scroll, width(), length());
+      if (zoom !== 1) {
+        next = zoomAt(next, zoom, x, width(), length());
+      }
+      if (scroll !== 0) {
+        next = scrollBy(next, scroll, width(), length());
+      }
       changeView(next);
     };
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       wheel ??= { zoom: 1, scroll: 0, clientX: event.clientX };
       wheel.clientX = event.clientX;
-      if (event.ctrlKey || event.metaKey) wheel.zoom *= Math.exp(-event.deltaY * 0.01);
-      else wheel.scroll += Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+      if (event.ctrlKey || event.metaKey) {
+        wheel.zoom *= Math.exp(-event.deltaY * 0.01);
+      } else {
+        wheel.scroll += Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+      }
       wheelFrame ||= requestAnimationFrame(applyWheel);
     };
     editArea?.addEventListener("wheel", onWheel, { passive: false });
@@ -769,7 +890,9 @@ export default function ProjectScreen() {
     const onKey = (event: KeyboardEvent) => {
       // Typing, a menu or list, or a focused control's own keys (Enter presses a button, a slider's arrows) aren't the
       // editor's.
-      if (isTyping(event.target) || inMenu(event.target) || controlKey(event.target, event.key)) return;
+      if (isTyping(event.target) || inMenu(event.target) || controlKey(event.target, event.key)) {
+        return;
+      }
       // The right-click menu from the keyboard: the focused control's, else the selected notes'.
       const focused = document.activeElement === document.body ? null : document.activeElement;
       const target = focused ?? document.querySelector('[data-testid="roll-note"][data-selected="true"]');
@@ -813,16 +936,22 @@ export default function ProjectScreen() {
         return;
       }
       // During a drag only Esc counts: the tool doesn't change under it.
-      if (gestureBusy()) return;
+      if (gestureBusy()) {
+        return;
+      }
       if (!event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && tools.keyDown(event)) {
         event.preventDefault();
         return;
       }
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
       if (event.key === " ") {
         event.preventDefault();
         // Held, it doesn't play and pause over and over.
-        if (!event.repeat) togglePlay();
+        if (!event.repeat) {
+          togglePlay();
+        }
       } else if (event.key === "." || event.key === ",") {
         event.preventDefault();
         goToLine(stepLine(lines(), playback.time(), event.key === "." ? 1 : -1));
@@ -942,8 +1071,9 @@ export default function ProjectScreen() {
           keepVersion: true,
           selection: NOTHING,
         })
-      )
+      ) {
         return;
+      }
       const revision = restoredIn.revision();
       toast.success("Version restored", {
         description: `“${version.label}”, ${formatRelativeTime(version.createdAt).toLowerCase()}. The chart from before is kept as a version too.`,
@@ -951,8 +1081,11 @@ export default function ProjectScreen() {
           label: "Undo",
           onAction: () => {
             // Only the restore: an edit made since would be what undo takes back.
-            if (doc() === restoredIn && restoredIn.revision() === revision) runEditCommand("undo");
-            else toast("The chart was edited after the restore. Undo those edits first.");
+            if (doc() === restoredIn && restoredIn.revision() === revision) {
+              runEditCommand("undo");
+            } else {
+              toast("The chart was edited after the restore. Undo those edits first.");
+            }
           },
         },
       });
@@ -1138,7 +1271,7 @@ export default function ProjectScreen() {
               activeSinger={activeSinger()}
               width={width()}
               editing={lineText.editing()}
-              onEdit={lineText.edit}
+              onEdit={(lineId) => lineText.edit(lineId)}
               onEditDone={(text, fromKey) => void lineText.finish(text, fromKey)}
             />
             <Show when={prefs.video() && media("video")}>

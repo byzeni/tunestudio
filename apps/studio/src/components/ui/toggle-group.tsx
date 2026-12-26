@@ -1,7 +1,8 @@
 import type { JSX } from "@solidjs/web";
 import { ToggleGroup as ToggleGroupPrimitive, Toggle as TogglePrimitive } from "@ui-sdk/solid/toggle";
 import type { VariantProps } from "class-variance-authority";
-import { createContext, omit, useContext, type ComponentProps } from "solid-js";
+import { createContext, omit, useContext } from "solid-js";
+import type { ComponentProps } from "solid-js";
 
 import { cn, stateClass } from "~/lib/utils";
 

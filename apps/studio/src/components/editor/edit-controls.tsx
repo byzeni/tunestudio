@@ -16,7 +16,8 @@ import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { ToolbarButton } from "~/components/ui/toolbar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 import { keyOf, SHORTCUTS } from "~/lib/editor/shortcuts";
-import { type Tool, TOOLS } from "~/lib/editor/tools";
+import { TOOLS } from "~/lib/editor/tools";
+import type { Tool } from "~/lib/editor/tools";
 import { FINDING_THE_PITCH } from "~/lib/steps";
 
 import { IconButton, KeyHint } from "./icon-button";
@@ -61,7 +62,9 @@ export function ToolSwitch(props: { tool: Tool; onTool: (tool: Tool) => void; cl
       deselectable={false}
       onValueChange={([value]) => {
         const next = TOOLS.find((entry) => entry.tool === value);
-        if (next) props.onTool(next.tool);
+        if (next) {
+          props.onTool(next.tool);
+        }
       }}
       data-testid="tools"
     >
@@ -202,8 +205,8 @@ export function LineBreakButton(props: { onAdd: () => void }) {
  * pressing the other one gives them all to that singer.
  */
 export function SungBySwitch(props: {
-  singers: { index: number; label: string }[];
-  sungBy: number[];
+  singers: Array<{ index: number; label: string }>;
+  sungBy: Array<number>;
   onAssign: (index: number) => void;
 }) {
   return (
@@ -216,7 +219,9 @@ export function SungBySwitch(props: {
         value={props.sungBy.length === 1 ? [String(props.sungBy[0])] : []}
         deselectable={false}
         onValueChange={([value]) => {
-          if (value !== undefined) props.onAssign(Number(value));
+          if (value !== undefined) {
+            props.onAssign(Number(value));
+          }
         }}
       >
         {/* Keyed: the screen makes new label objects on every edit, and a focused button must stay. */}

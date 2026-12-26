@@ -19,7 +19,8 @@ import { Slider } from "~/components/ui/slider";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { Toolbar, ToolbarButton, ToolbarSeparator } from "~/components/ui/toolbar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
-import { type Playback, SOURCE_LABELS, type Speed, SPEEDS } from "~/lib/editor/playback";
+import { SOURCE_LABELS, SPEEDS } from "~/lib/editor/playback";
+import type { Playback, Speed } from "~/lib/editor/playback";
 import type { Volumes } from "~/lib/editor/prefs";
 import { keyOf } from "~/lib/editor/shortcuts";
 import { formatTime } from "~/lib/editor/view";
@@ -48,7 +49,7 @@ function InlineVolume(props: {
               step={1}
               value={Math.round(props.value * 100)}
               getAriaLabel={() => props.label}
-              onValueChange={(value: number | readonly number[]) =>
+              onValueChange={(value: number | ReadonlyArray<number>) =>
                 props.onChange((typeof value === "number" ? value : (value[0] ?? 0)) / 100)
               }
             />
@@ -133,9 +134,13 @@ export function Transport(props: {
   /** The tones' slider: at nothing they are off, like a muted song; moved up from off, they are on. */
   const changeTones = (value: number) => {
     if (value === 0) {
-      if (props.volumes.tones > 0) tonesBefore = props.volumes.tones;
+      if (props.volumes.tones > 0) {
+        tonesBefore = props.volumes.tones;
+      }
       props.onTones(false);
-    } else if (!props.tones) props.onTones(true);
+    } else if (!props.tones) {
+      props.onTones(true);
+    }
     props.onVolume("tones", value);
   };
   const toggleTones = () => {
@@ -144,13 +149,17 @@ export function Transport(props: {
       return;
     }
     props.onTones(true);
-    if (props.volumes.tones === 0) props.onVolume("tones", tonesBefore || 1);
+    if (props.volumes.tones === 0) {
+      props.onVolume("tones", tonesBefore || 1);
+    }
   };
   const toggleMute = () => {
     if (props.volumes.song > 0) {
       beforeMute = props.volumes.song;
       props.onVolume("song", 0);
-    } else props.onVolume("song", beforeMute || 1);
+    } else {
+      props.onVolume("song", beforeMute || 1);
+    }
   };
   return (
     <footer
@@ -189,7 +198,9 @@ export function Transport(props: {
                 deselectable={false}
                 onValueChange={([value]) => {
                   const next = props.playback.available.find((source) => source === value);
-                  if (next) props.playback.setSource(next);
+                  if (next) {
+                    props.playback.setSource(next);
+                  }
                 }}
               >
                 <For each={props.playback.available}>
@@ -215,7 +226,9 @@ export function Transport(props: {
               items={SPEED_ITEMS}
               value={props.playback.speed()}
               onValueChange={(value: Speed | null) => {
-                if (value !== null) props.playback.setSpeed(value);
+                if (value !== null) {
+                  props.playback.setSpeed(value);
+                }
               }}
             >
               <ToolbarButton

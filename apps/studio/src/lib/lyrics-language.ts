@@ -4,7 +4,7 @@
  */
 
 /** Words that are common in one language's lyrics and rare in the other's. */
-const COMMON_WORDS: Record<string, readonly string[]> = {
+const COMMON_WORDS: Record<string, ReadonlyArray<string>> = {
   en: [
     "the",
     "and",
@@ -58,7 +58,9 @@ export function guessLyricsLanguage(text: string): string | null {
     Object.entries(COMMON_WORDS).map(([code, common]) => [code, words.filter((word) => common.includes(word)).length]),
   );
   const [best, second] = Object.entries(counts).toSorted((a, b) => b[1] - a[1]);
-  if (!best || best[1] < 3) return null;
+  if (!best || best[1] < 3) {
+    return null;
+  }
   // Clearly more of one language's words than the other's.
   return best[1] >= 2 * (second?.[1] ?? 0) ? best[0] : null;
 }

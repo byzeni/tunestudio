@@ -5,9 +5,13 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
 function decode(text: string): string {
-  return text.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (whole, name: string) => {
-    if (name.startsWith("#x") || name.startsWith("#X")) return String.fromCodePoint(Number.parseInt(name.slice(2), 16));
-    if (name.startsWith("#")) return String.fromCodePoint(Number(name.slice(1)));
+  return text.replaceAll(/&(#x[\da-f]+|#\d+|\w+);/gi, (whole, name: string) => {
+    if (name.startsWith("#x") || name.startsWith("#X")) {
+      return String.fromCodePoint(Number.parseInt(name.slice(2), 16));
+    }
+    if (name.startsWith("#")) {
+      return String.fromCodePoint(Number(name.slice(1)));
+    }
     return ENTITIES[name] ?? whole;
   });
 }
@@ -25,16 +29,22 @@ export function plistStrings(xml: string): Map<string, string> {
   let text = "";
   for (const [, closing, name, selfClosing, chars] of xml.matchAll(tags)) {
     if (chars !== undefined) {
-      if (reading) text += chars;
+      if (reading) {
+        text += chars;
+      }
       continue;
     }
     if (name === "dict" || name === "array") {
-      if (selfClosing) continue;
+      if (selfClosing) {
+        continue;
+      }
       depth += closing ? -1 : 1;
       key = null;
       continue;
     }
-    if (depth !== 1) continue;
+    if (depth !== 1) {
+      continue;
+    }
     if ((name === "key" || name === "string") && !closing && !selfClosing) {
       reading = name;
       text = "";
@@ -42,7 +52,9 @@ export function plistStrings(xml: string): Map<string, string> {
       key = decode(text);
       reading = null;
     } else if (name === "string" && (closing || selfClosing)) {
-      if (key !== null) values.set(key, closing ? decode(text) : "");
+      if (key !== null) {
+        values.set(key, closing ? decode(text) : "");
+      }
       key = null;
       reading = null;
     } else if (!closing && name !== "plist" && name !== "?xml") {

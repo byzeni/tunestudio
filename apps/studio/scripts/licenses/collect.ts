@@ -8,7 +8,6 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import * as esbuild from "esbuild";
 
@@ -16,7 +15,7 @@ import type { Notice, Notices } from "../../src/lib/licenses.ts";
 import { electronBuildOptions } from "../build-electron.ts";
 import { currentSystem, GPU_LIBRARIES, VULKAN_SYSTEMS } from "../native-libraries.ts";
 
-const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const appDir = path.resolve(import.meta.dirname, "../..");
 const textsDir = path.join(appDir, "scripts/licenses/texts");
 
 /** SPDX license IDs the app may ship. Copyleft licenses are left out on purpose: one appearing fails the build. */
@@ -59,12 +58,12 @@ const LICENSE_FILE = /^(licen[cs]e|copying|notice|unlicense)([-_.].*)?$/i;
 export type Entry = Omit<Notice, "text"> & { text: string };
 
 export interface Collected {
-  javascript: Entry[];
-  libraries: Entry[];
-  crates: Entry[];
+  javascript: Array<Entry>;
+  libraries: Array<Entry>;
+  crates: Array<Entry>;
   electron: Entry;
   /** What needs looking at; the build fails unless this is empty. */
-  problems: string[];
+  problems: Array<string>;
 }
 
 /** Whether `expression` is an SPDX expression of known licenses (`MIT OR Apache-2.0`, `(MIT OR Apache-2.0) AND Unicode-3.0`). */
@@ -82,7 +81,7 @@ export function normalizeLicense(expression: string): string {
 }
 
 /** The license files in a package's folder, LICENSE first, joined. */
-export function licenseText(dir: string, extra: string[] = []): string | null {
+export function licenseText(dir: string, extra: Array<string> = []): string | null {
   const names = fs
     .readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isFile() && LICENSE_FILE.test(entry.name))
@@ -100,12 +99,20 @@ const committedText = (file: string) => fs.readFileSync(path.join(textsDir, file
 
 /** A link to the project: its homepage, or its repository as a web address. */
 export function projectUrl(homepage: unknown, repository: unknown): string | null {
-  if (typeof homepage === "string" && /^https?:\/\//.test(homepage)) return homepage;
+  if (typeof homepage === "string" && /^https?:\/\//.test(homepage)) {
+    return homepage;
+  }
   const raw = typeof repository === "string" ? repository : (repository as { url?: unknown } | undefined)?.url;
-  if (typeof raw !== "string") return null;
-  if (/^[\w.-]+\/[\w.-]+$/.test(raw)) return `https://github.com/${raw}`;
+  if (typeof raw !== "string") {
+    return null;
+  }
+  if (/^[\w.-]+\/[\w.-]+$/.test(raw)) {
+    return `https://github.com/${raw}`;
+  }
   const github = /^github:(.+)$/.exec(raw);
-  if (github) return `https://github.com/${github[1]}`;
+  if (github) {
+    return `https://github.com/${github[1]}`;
+  }
   const url = raw
     .replace(/^git\+/, "")
     .replace(/^git:\/\//, "https://")
@@ -117,21 +124,24 @@ interface PackageJson {
   name?: string;
   version?: string;
   license?: string | { type?: string };
-  licenses?: (string | { type?: string })[];
+  licenses?: Array<string | { type?: string }>;
   homepage?: unknown;
   repository?: unknown;
 }
 
+const licenseName = (value: string | { type?: string }) => (typeof value === "string" ? value : value.type);
+
 /** The npm package's license as one SPDX expression. */
 function packageLicense(manifest: PackageJson): string | null {
-  const one = (value: string | { type?: string } | undefined) => (typeof value === "string" ? value : value?.type);
-  if (manifest.license) return one(manifest.license) ?? null;
-  const all = (manifest.licenses ?? []).map(one).filter((value): value is string => Boolean(value));
+  if (manifest.license) {
+    return licenseName(manifest.license) ?? null;
+  }
+  const all = (manifest.licenses ?? []).map(licenseName).filter((value): value is string => Boolean(value));
   return all.length > 0 ? all.join(" OR ") : null;
 }
 
 /** The notice for the npm package in `dir`, and what is wrong with it. */
-export function packageEntry(dir: string): { entry: Entry; problems: string[] } {
+export function packageEntry(dir: string): { entry: Entry; problems: Array<string> } {
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8")) as PackageJson;
   const name = manifest.name ?? path.basename(dir);
   const license = packageLicense(manifest);
@@ -149,11 +159,16 @@ export function packageEntry(dir: string): { entry: Entry; problems: string[] } 
   };
 }
 
-function check(id: string, license: string | null | undefined, text: string | null): string[] {
-  const problems: string[] = [];
-  if (!license) problems.push(`${id} names no license.`);
-  else if (!recognisedLicense(license)) problems.push(`${id} is under "${license}", which isn't a known license.`);
-  if (!text) problems.push(`${id} has no license file.`);
+function check(id: string, license: string | null | undefined, text: string | null): Array<string> {
+  const problems: Array<string> = [];
+  if (!license) {
+    problems.push(`${id} names no license.`);
+  } else if (!recognisedLicense(license)) {
+    problems.push(`${id} is under "${license}", which isn't a known license.`);
+  }
+  if (!text) {
+    problems.push(`${id} has no license file.`);
+  }
   return problems;
 }
 
@@ -161,16 +176,22 @@ function check(id: string, license: string | null | undefined, text: string | nu
 export function packageDirOf(file: string): string | null {
   // Bundler module ids use forward slashes on Windows too.
   const normalized = path.normalize(file);
-  if (!normalized.split(path.sep).includes("node_modules")) return null;
+  if (!normalized.split(path.sep).includes("node_modules")) {
+    return null;
+  }
   let dir = path.dirname(normalized);
   while (dir !== path.dirname(dir)) {
     const manifest = path.join(dir, "package.json");
     if (fs.existsSync(manifest)) {
       const { name, version } = JSON.parse(fs.readFileSync(manifest, "utf8")) as PackageJson;
       // Packages keep folder-level package.json files with only a "type" in them.
-      if (name && version) return dir;
+      if (name && version) {
+        return dir;
+      }
     }
-    if (path.basename(path.dirname(dir)) === "node_modules") break;
+    if (path.basename(path.dirname(dir)) === "node_modules") {
+      break;
+    }
     dir = path.dirname(dir);
   }
   return null;
@@ -181,14 +202,18 @@ export function findPackage(name: string, fromDir: string): string | null {
   let dir = fromDir;
   for (;;) {
     const candidate = path.join(dir, "node_modules", name, "package.json");
-    if (fs.existsSync(candidate)) return fs.realpathSync(path.dirname(candidate));
-    if (dir === path.dirname(dir)) return null;
+    if (fs.existsSync(candidate)) {
+      return fs.realpathSync(path.dirname(candidate));
+    }
+    if (dir === path.dirname(dir)) {
+      return null;
+    }
     dir = path.dirname(dir);
   }
 }
 
 /** The files in the main process and preload bundles, from esbuild's metafile (the same options as the build). */
-export async function mainProcessFiles(): Promise<string[]> {
+export async function mainProcessFiles(): Promise<Array<string>> {
   const result = await esbuild.build({
     ...electronBuildOptions,
     absWorkingDir: appDir,
@@ -199,7 +224,9 @@ export async function mainProcessFiles(): Promise<string[]> {
   const files = new Set<string>();
   for (const output of Object.values(result.metafile.outputs)) {
     for (const [input, { bytesInOutput }] of Object.entries(output.inputs)) {
-      if (bytesInOutput > 0 && !input.includes(":")) files.add(path.resolve(appDir, input));
+      if (bytesInOutput > 0 && !input.includes(":")) {
+        files.add(path.resolve(appDir, input));
+      }
     }
   }
   return [...files];
@@ -210,22 +237,28 @@ export function javascriptEntries(files: Iterable<string>, packageDirs: Iterable
   const dirs = new Set(packageDirs);
   for (const file of files) {
     const dir = packageDirOf(file);
-    if (dir) dirs.add(fs.realpathSync(dir));
+    if (dir) {
+      dirs.add(fs.realpathSync(dir));
+    }
   }
   const entries = new Map<string, Entry>();
-  const problems: string[] = [];
+  const problems: Array<string> = [];
   for (const dir of dirs) {
     const found = packageEntry(dir);
-    if (found.entry.name.startsWith("@tunestudio/")) continue;
+    if (found.entry.name.startsWith("@tunestudio/")) {
+      continue;
+    }
     const key = `${found.entry.name}@${found.entry.version}`;
-    if (entries.has(key)) continue;
+    if (entries.has(key)) {
+      continue;
+    }
     entries.set(key, found.entry);
     problems.push(...found.problems);
   }
   return { entries: sortEntries([...entries.values()]), problems };
 }
 
-const sortEntries = (entries: Entry[]) =>
+const sortEntries = (entries: Array<Entry>) =>
   entries.toSorted((a, b) => a.name.localeCompare(b.name) || (a.version ?? "").localeCompare(b.version ?? ""));
 
 interface CargoPackage {
@@ -237,35 +270,44 @@ interface CargoPackage {
   repository: string | null;
   homepage: string | null;
   manifest_path: string;
-  targets: { kind: string[] }[];
+  targets: Array<{ kind: Array<string> }>;
 }
 interface CargoMetadata {
-  packages: CargoPackage[];
-  resolve: { root: string; nodes: { id: string; deps: { pkg: string; dep_kinds: { kind: string | null }[] }[] }[] };
+  packages: Array<CargoPackage>;
+  resolve: {
+    root: string;
+    nodes: Array<{ id: string; deps: Array<{ pkg: string; dep_kinds: Array<{ kind: string | null }> }> }>;
+  };
 }
 
 /** This machine's Rust target (`aarch64-apple-darwin`); the addon is built for it. */
 export function hostTriple(): string {
   const triple = /^host: (\S+)$/m.exec(execFileSync("rustc", ["-vV"], { encoding: "utf8" }))?.[1];
-  if (!triple) throw new Error("Couldn't tell this machine's target from `rustc -vV`.");
+  if (!triple) {
+    throw new Error("Couldn't tell this machine's target from `rustc -vV`.");
+  }
   return triple;
 }
 
 /** The crates the addon links for `triple`: normal dependencies, not build scripts' or proc macros' (compile time only). */
-export function linkedCrates(metadata: CargoMetadata): CargoPackage[] {
+export function linkedCrates(metadata: CargoMetadata): Array<CargoPackage> {
   const packages = new Map(metadata.packages.map((entry) => [entry.id, entry]));
   const nodes = new Map(metadata.resolve.nodes.map((node) => [node.id, node]));
   const seen = new Set<string>();
   const queue = [metadata.resolve.root];
   while (queue.length > 0) {
     const id = queue.pop()!;
-    if (seen.has(id)) continue;
+    if (seen.has(id)) {
+      continue;
+    }
     seen.add(id);
     for (const dep of nodes.get(id)?.deps ?? []) {
       const crate = packages.get(dep.pkg);
       const normal = dep.dep_kinds.some((kind) => kind.kind === null);
       const procMacro = crate?.targets.some((target) => target.kind.includes("proc-macro"));
-      if (normal && !procMacro) queue.push(dep.pkg);
+      if (normal && !procMacro) {
+        queue.push(dep.pkg);
+      }
     }
   }
   seen.delete(metadata.resolve.root);
@@ -289,7 +331,7 @@ export function nativeEntries(manifestPath = path.join(appDir, "native/Cargo.tom
     { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
   const crates = linkedCrates(JSON.parse(output) as CargoMetadata);
-  const problems: string[] = [];
+  const problems: Array<string> = [];
   const entries = crates.map((crate) => {
     const dir = path.dirname(crate.manifest_path);
     const extra = crate.license_file ? [path.resolve(dir, crate.license_file)] : [];
@@ -320,12 +362,14 @@ const DAWN_SYSTEMS = new Set(
  * prebuilt static library, version from ort-sys's download list), the GPU libraries that come with it, the Vulkan
  * headers ggml's Vulkan backend is compiled with, and clang's runtime on macOS (`native/build.rs`). Their texts come from the sources where they are there, else from `texts/`.
  */
-export function nativeLibraries(crates: CargoPackage[], system: string) {
-  const entries: Entry[] = [];
-  const problems: string[] = [];
+export function nativeLibraries(crates: Array<CargoPackage>, system: string) {
+  const entries: Array<Entry> = [];
+  const problems: Array<string> = [];
   const crateDir = (name: string) => {
     const crate = crates.find((entry) => entry.name === name);
-    if (!crate) problems.push(`The addon no longer links ${name}: update nativeLibraries.`);
+    if (!crate) {
+      problems.push(`The addon no longer links ${name}: update nativeLibraries.`);
+    }
     return crate ? path.dirname(crate.manifest_path) : null;
   };
 
@@ -413,7 +457,9 @@ export function nativeLibraries(crates: CargoPackage[], system: string) {
 /** Electron's own license, from the copy that ships with it. Chromium's is opened from the app's folder instead. */
 export function electronEntry(): Entry {
   const dir = findPackage("electron", appDir);
-  if (!dir) throw new Error("Electron isn't installed.");
+  if (!dir) {
+    throw new Error("Electron isn't installed.");
+  }
   const { version } = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8")) as PackageJson;
   return {
     name: "Electron",
@@ -442,7 +488,7 @@ export async function collect(renderer: {
 
 /** The notices as the renderer reads them, each text stored once. */
 export function toNotices(collected: Collected): Notices {
-  const texts: string[] = [];
+  const texts: Array<string> = [];
   const index = new Map<string, number>();
   const withText = (entry: Entry): Notice => {
     let at = index.get(entry.text);

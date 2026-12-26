@@ -8,7 +8,7 @@ afterEach(cleanup);
 
 // jsdom has no PointerEvent, but ui-sdk dispatches and listens for them. MouseEvent is
 // shape-compatible for everything the components read.
-if (typeof globalThis.PointerEvent === "undefined") {
+if (globalThis.PointerEvent === undefined) {
   globalThis.PointerEvent = class PointerEvent extends MouseEvent {} as never;
 }
 

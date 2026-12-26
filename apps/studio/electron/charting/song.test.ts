@@ -4,13 +4,14 @@ import { callsOf, goldenSongs, loadGolden } from "./goldens";
 import type { Grid } from "./grid";
 import type { Note } from "./notes";
 import type { PitchTrack } from "./refiners";
-import { bpmHeader, finishLines, fixed3, fixOctaves, gapHeader, splitLines, type HarmonicRatios } from "./song";
+import { bpmHeader, finishLines, fixed3, fixOctaves, gapHeader, splitLines } from "./song";
+import type { HarmonicRatios } from "./song";
 
 const untagged = <T extends object>(x: T & { $type?: string }): T => {
   const { $type: _, ...rest } = x;
   return rest as T;
 };
-const lines = (raw: unknown) => (raw as (Note & { $type: string })[][]).map((line) => line.map(untagged));
+const lines = (raw: unknown) => (raw as Array<Array<Note & { $type: string }>>).map((line) => line.map(untagged));
 
 describe("song", () => {
   it("writes the headers like the PoC", () => {
@@ -45,9 +46,7 @@ describe.skipIf(!goldenSongs().length)("song against the PoC", () => {
     it(song, () => {
       const golden = loadGolden(song);
       const [octaves] = callsOf(golden, "autotuner.chart.fix_octaves");
-      const ratios = callsOf(golden, "autotuner.chart._harmonics").map(
-        (c) => c.result as [number, number] | null,
-      ) as HarmonicRatios;
+      const ratios = callsOf(golden, "autotuner.chart._harmonics").map((c) => c.result) as HarmonicRatios;
       const [before, grid, track, tuning] = octaves!.args as [unknown, Grid & { $type: string }, PitchTrack, number];
       const fixed = lines(before);
       fixOctaves(fixed, untagged(grid), track, tuning, ratios);
@@ -58,7 +57,7 @@ describe.skipIf(!goldenSongs().length)("song against the PoC", () => {
       expect(splitLines(lines(split!.args[0]), splitGrid)).toEqual(lines(split!.result));
 
       const [built] = callsOf(golden, "autotuner.chart.build_song");
-      const result = built!.result as { voices: unknown[]; breaks: Record<string, number> };
+      const result = built!.result as { voices: Array<unknown>; breaks: Record<string, number> };
       const { lines: done, breaks } = finishLines(
         lines(built!.args[0]),
         untagged(built!.args[1] as Grid & { $type: string }),

@@ -1,5 +1,6 @@
 import { Label as LabelPrimitive } from "@ui-sdk/solid/label";
-import { omit, type ComponentProps } from "solid-js";
+import { omit } from "solid-js";
+import type { ComponentProps } from "solid-js";
 
 import { cn, stateClass } from "~/lib/utils";
 

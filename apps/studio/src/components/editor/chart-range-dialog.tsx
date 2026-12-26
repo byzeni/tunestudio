@@ -14,7 +14,8 @@ import { Field, FieldLabel } from "~/components/ui/field";
 import { ProgressBar } from "~/components/ui/progress-bar";
 import { Select, SelectContent, SelectTrigger, SelectValue } from "~/components/ui/select";
 import { Textarea } from "~/components/ui/textarea";
-import { lyricLines, rangeProblem, type TimeRange } from "~/lib/chart-range";
+import { lyricLines, rangeProblem } from "~/lib/chart-range";
+import type { TimeRange } from "~/lib/chart-range";
 import { rangeScope } from "~/lib/editor/chart-range";
 import type { ChartRangeJob } from "~/lib/editor/chart-range-job";
 import { formatTime } from "~/lib/editor/view";
@@ -52,8 +53,12 @@ export function ChartRangeDialog(props: {
   const lines = () => lyricLines(text());
   const problem = () => {
     const range = scope();
-    if (!range) return "Select a time range first.";
-    if (props.duration <= 0 || range.end > props.duration + 1e-6) return "Choose a range inside the vocals.";
+    if (!range) {
+      return "Select a time range first.";
+    }
+    if (props.duration <= 0 || range.end > props.duration + 1e-6) {
+      return "Choose a range inside the vocals.";
+    }
     return rangeProblem(range, lines());
   };
   const close = () => {
@@ -63,7 +68,9 @@ export function ChartRangeDialog(props: {
   onSettled(() => () => props.job.stop());
   const run = () => {
     const range = scope();
-    if (!range || problem()) return;
+    if (!range || problem()) {
+      return;
+    }
     void props.job.run({
       id: props.project,
       singerId: singer(),
@@ -77,7 +84,9 @@ export function ChartRangeDialog(props: {
     <Dialog
       open
       onOpenChange={(open: boolean) => {
-        if (!open) close();
+        if (!open) {
+          close();
+        }
       }}
     >
       <DialogContent class="w-[min(540px,calc(100vw-32px))]" data-testid="chart-range-dialog">
@@ -95,10 +104,14 @@ export function ChartRangeDialog(props: {
                 value={singer()}
                 disabled={props.job.busy()}
                 onValueChange={(value: number | null) => {
-                  if (value === null) return;
+                  if (value === null) {
+                    return;
+                  }
                   setSinger(value);
                   props.job.clearError();
-                  if (!edited) setText(rangeScope(props.chart, value, props.range, props.duration)?.text ?? "");
+                  if (!edited) {
+                    setText(rangeScope(props.chart, value, props.range, props.duration)?.text ?? "");
+                  }
                 }}
               >
                 <SelectTrigger size="sm" aria-label="Singer">
@@ -112,7 +125,9 @@ export function ChartRangeDialog(props: {
               value={language()}
               disabled={props.job.busy()}
               onValueChange={(value: string | null) => {
-                if (value === null) return;
+                if (value === null) {
+                  return;
+                }
                 setLanguage(value);
                 props.job.clearError();
               }}

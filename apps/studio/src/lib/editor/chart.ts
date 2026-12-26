@@ -46,7 +46,7 @@ export interface LineSpan {
 }
 
 /** Every note of every singer, by start time. */
-export function drawnNotes(chart: EditorChart): DrawnNote[] {
+export function drawnNotes(chart: EditorChart): Array<DrawnNote> {
   return chart.singers
     .flatMap((singer) =>
       singer.lines.flatMap((line) => line.notes.map((note) => ({ ...note, singer: singer.index, lineId: line.id }))),
@@ -55,7 +55,7 @@ export function drawnNotes(chart: EditorChart): DrawnNote[] {
 }
 
 /** A line's text as sung: its syllables joined, without the `~` that marks a held vowel. */
-export function lineText(notes: readonly EditorNote[]): string {
+export function lineText(notes: ReadonlyArray<EditorNote>): string {
   return notes
     .map((note) => note.lyric.replaceAll("~", ""))
     .join("")
@@ -64,7 +64,7 @@ export function lineText(notes: readonly EditorNote[]): string {
 }
 
 /** Every line with notes, by start time. */
-export function lineSpans(chart: EditorChart): LineSpan[] {
+export function lineSpans(chart: EditorChart): Array<LineSpan> {
   return chart.singers
     .flatMap((singer) =>
       singer.lines
@@ -109,7 +109,7 @@ function linesBySinger(chart: EditorChart) {
 }
 
 /** Every line break of every singer, by time; a stored switch outside its gap is drawn at the gap's edge. */
-export function lineBreaks(chart: EditorChart): LineBreak[] {
+export function lineBreaks(chart: EditorChart): Array<LineBreak> {
   return linesBySinger(chart)
     .flatMap(({ singer, lines }) =>
       lines.slice(0, -1).map((line, i) => {
@@ -132,37 +132,47 @@ export function lineBreaks(chart: EditorChart): LineBreak[] {
 }
 
 /** The longest note or line, for finding what reaches into a window. */
-export function longest(items: readonly { duration: number }[]): number {
+export function longest(items: ReadonlyArray<{ duration: number }>): number {
   return items.reduce((max, item) => Math.max(max, item.duration), 0);
 }
 
 /** Where the last of `notes` to end ends; -Infinity for none (no limit). */
-export const lastEnd = (notes: readonly { start: number; duration: number }[]) =>
+export const lastEnd = (notes: ReadonlyArray<{ start: number; duration: number }>) =>
   Math.max(...notes.map((note) => note.start + note.duration));
 
 /** Whether a note of `type` is sung on its pitch (rap and freestyle notes have none to hear or match). */
 export const voiced = (type: NoteType) => type === "normal" || type === "golden";
 
 /** The first index whose note starts at or after `time` (notes sorted by start). */
-export function firstFrom(notes: readonly { start: number }[], time: number): number {
+export function firstFrom(notes: ReadonlyArray<{ start: number }>, time: number): number {
   let low = 0;
   let high = notes.length;
   while (low < high) {
     const middle = (low + high) >> 1;
-    if (notes[middle]!.start < time) low = middle + 1;
-    else high = middle;
+    if (notes[middle]!.start < time) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
   }
   return low;
 }
 
 /** The notes `time` is inside (not at their very start or end). */
-export function notesAt<T extends { start: number; duration: number }>(notes: readonly T[], time: number): T[] {
+export function notesAt<T extends { start: number; duration: number }>(
+  notes: ReadonlyArray<T>,
+  time: number,
+): Array<T> {
   return notes.filter((note) => note.start < time && note.start + note.duration > time);
 }
 
 /** From the first item's start to the last one's end, or null without items. */
-export function spanOf(items: readonly { start: number; duration: number }[]): { start: number; end: number } | null {
-  if (items.length === 0) return null;
+export function spanOf(
+  items: ReadonlyArray<{ start: number; duration: number }>,
+): { start: number; end: number } | null {
+  if (items.length === 0) {
+    return null;
+  }
   return {
     start: Math.min(...items.map((item) => item.start)),
     end: Math.max(...items.map((item) => item.start + item.duration)),
@@ -170,17 +180,22 @@ export function spanOf(items: readonly { start: number; duration: number }[]): {
 }
 
 /** When the last note ends (0 without notes). */
-export function chartEnd(notes: readonly DrawnNote[]): number {
+export function chartEnd(notes: ReadonlyArray<DrawnNote>): number {
   return notes.reduce((end, note) => Math.max(end, note.start + note.duration), 0);
 }
 
 /** The line being sung at `time`, else the last one before it, else the first (index into `spans`; -1 if none). */
-export function lineIndexAt(spans: readonly LineSpan[], time: number): number {
-  if (spans.length === 0) return -1;
+export function lineIndexAt(spans: ReadonlyArray<LineSpan>, time: number): number {
+  if (spans.length === 0) {
+    return -1;
+  }
   let index = 0;
   for (let i = 0; i < spans.length; i++) {
-    if (spans[i]!.start <= time + 1e-6) index = i;
-    else break;
+    if (spans[i]!.start <= time + 1e-6) {
+      index = i;
+    } else {
+      break;
+    }
   }
   return index;
 }
@@ -189,10 +204,16 @@ export function lineIndexAt(spans: readonly LineSpan[], time: number): number {
  * The line to step to from `time`: the next one starting after it, or the previous one. Going back from inside a
  * line goes to that line's start first, like a media player's "previous".
  */
-export function stepLine(spans: readonly LineSpan[], time: number, direction: 1 | -1): LineSpan | undefined {
-  if (direction === 1) return spans.find((span) => span.start > time + 0.05);
+export function stepLine(spans: ReadonlyArray<LineSpan>, time: number, direction: 1 | -1): LineSpan | undefined {
+  if (direction === 1) {
+    return spans.find((span) => span.start > time + 0.05);
+  }
   const current = lineIndexAt(spans, time);
-  if (current < 0) return undefined;
-  if (time - spans[current]!.start > 0.5) return spans[current];
+  if (current < 0) {
+    return undefined;
+  }
+  if (time - spans[current]!.start > 0.5) {
+    return spans[current];
+  }
   return spans[Math.max(0, current - 1)];
 }

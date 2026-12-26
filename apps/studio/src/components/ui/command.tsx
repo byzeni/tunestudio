@@ -11,7 +11,8 @@ import {
   CommandSeparator as CommandSeparatorPrimitive,
   CommandShortcut as CommandShortcutPrimitive,
 } from "@ui-sdk/solid/command";
-import { type ComponentProps, omit } from "solid-js";
+import { omit } from "solid-js";
+import type { ComponentProps } from "solid-js";
 import SearchIcon from "~icons/lucide/search";
 
 import { cn, stateClass } from "~/lib/utils";

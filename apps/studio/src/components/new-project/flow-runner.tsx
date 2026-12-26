@@ -30,7 +30,7 @@ export interface Stage {
 }
 
 /** A row of stages, one shown at a time. */
-export function createFlow(stages: readonly Stage[]) {
+export function createFlow(stages: ReadonlyArray<Stage>) {
   const [index, setIndex] = createSignal(0);
   const [running, setRunning] = createSignal(false);
   let controller: AbortController | undefined;
@@ -50,14 +50,21 @@ export function createFlow(stages: readonly Stage[]) {
     /** A job that can't be stopped is running (saving): the dialog stays open until it's done. */
     locked: () => running() && stages[index()]!.stoppable === false,
     back: () => {
-      if (running()) stop();
-      else if (index() > 0) show(index() - 1);
+      if (running()) {
+        stop();
+      } else if (index() > 0) {
+        show(index() - 1);
+      }
     },
     advance: async () => {
       const stage = stages[index()]!;
-      if (running() || !stage.canAdvance()) return;
+      if (running() || !stage.canAdvance()) {
+        return;
+      }
       if (!stage.run) {
-        if (index() < stages.length - 1) show(index() + 1);
+        if (index() < stages.length - 1) {
+          show(index() + 1);
+        }
         return;
       }
       const current = new AbortController();
@@ -67,7 +74,9 @@ export function createFlow(stages: readonly Stage[]) {
       try {
         done = await stage.run(current.signal);
       } finally {
-        if (controller === current) controller = undefined;
+        if (controller === current) {
+          controller = undefined;
+        }
         setRunning(false);
       }
       if (done && !current.signal.aborted && stage === stages[index()] && index() < stages.length - 1) {
@@ -105,7 +114,9 @@ export function FlowView(props: {
   createEffect(
     () => props.open,
     (open) => {
-      if (!open) props.flow.stop();
+      if (!open) {
+        props.flow.stop();
+      }
     },
   );
   const stage = () => props.flow.current();
@@ -125,7 +136,9 @@ export function FlowView(props: {
             onClick={() => {
               props.flow.back();
               // Back to the first stage, this button goes: the keyboard's place moves to the primary one.
-              if (props.flow.index() === 0) queueMicrotask(() => next?.focus());
+              if (props.flow.index() === 0) {
+                queueMicrotask(() => next?.focus());
+              }
             }}
             data-testid="flow-back"
           >

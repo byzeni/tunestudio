@@ -35,6 +35,6 @@ export const CHART_STEPS = {
 } as const;
 
 /** The chart checklist: every step, the model download first when the models aren't there yet. */
-export function chartTasks(modelsMissing: boolean): string[] {
+export function chartTasks(modelsMissing: boolean): Array<string> {
   return [...(modelsMissing ? [GETTING_CHART_MODELS] : []), READING_SONG, ...Object.values(CHART_STEPS)];
 }

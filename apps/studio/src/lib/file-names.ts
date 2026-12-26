@@ -1,5 +1,5 @@
 /** Characters no file name may hold on one of the desktop platforms, besides control characters. */
-const UNSAFE = new Set('\\/:*?"<>|');
+const UNSAFE = new Set(String.raw`\/:*?"<>|`);
 
 function isUnsafe(char: string): boolean {
   const code = char.charCodeAt(0);
@@ -16,11 +16,15 @@ const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i;
 export function safeFileName(text: string, fallback = "Untitled"): string {
   let name = Array.from(text, (char) => (isUnsafe(char) ? "_" : char))
     .join("")
-    .replace(/\s+/g, " ")
+    .replaceAll(/\s+/g, " ")
     .trim()
     .replace(/[. ]+$/, "");
-  if (name.length > 120) name = name.slice(0, 120).trimEnd();
-  if (!name || RESERVED.test(name)) return fallback;
+  if (name.length > 120) {
+    name = name.slice(0, 120).trimEnd();
+  }
+  if (!name || RESERVED.test(name)) {
+    return fallback;
+  }
   return name;
 }
 
@@ -49,7 +53,9 @@ export function projectNameExtra(path: string, artist: string, title: string): s
   const name = projectName(path);
   const lower = name.toLowerCase();
   for (const plain of [songFileName(artist, title), safeFileName(title)]) {
-    if (lower.startsWith(plain.toLowerCase())) return name.slice(plain.length).trim() || null;
+    if (lower.startsWith(plain.toLowerCase())) {
+      return name.slice(plain.length).trim() || null;
+    }
   }
   return name;
 }

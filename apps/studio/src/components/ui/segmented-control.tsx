@@ -3,8 +3,10 @@ import {
   SegmentedControlItem as SegmentedControlItemPrimitive,
   SegmentedControl as SegmentedControlPrimitive,
 } from "@ui-sdk/solid/segmented-control";
-import { cva, type VariantProps } from "class-variance-authority";
-import { omit, type ComponentProps } from "solid-js";
+import { cva } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
+import { omit } from "solid-js";
+import type { ComponentProps } from "solid-js";
 
 import { cn, stateClass } from "~/lib/utils";
 

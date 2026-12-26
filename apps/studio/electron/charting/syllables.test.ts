@@ -5,7 +5,7 @@ import { normalize, ruleSplit, syllabify } from "./syllables";
 
 describe("syllabify", () => {
   it("splits like the PoC on words from the library's charts", () => {
-    const differ = (words as [string, string, string[]][]).filter(
+    const differ = (words as Array<[string, string, Array<string>]>).filter(
       ([word, language, expected]) => JSON.stringify(syllabify(word, language)) !== JSON.stringify(expected),
     );
     expect(differ.slice(0, 20)).toEqual([]);

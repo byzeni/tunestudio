@@ -1,8 +1,9 @@
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { setTimeout } from "node:timers/promises";
 
 import electronPath from "electron";
 import * as esbuild from "esbuild";
@@ -21,21 +22,30 @@ const DEV_SERVER_URL = `http://localhost:${DEV_SERVER_PORT}`;
 const SERVER_TIMEOUT_MS = 30_000;
 const appArgs = process.argv.slice(2);
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(import.meta.dirname, "..");
 const outDir = path.join(root, "dist-electron");
 
 let electron: ChildProcess | undefined;
 let restarting = false;
 let shuttingDown = false;
+// oxlint-disable-next-line prefer-const -- `shutdown` may read it before the first build, which would throw on a const
 let context: esbuild.BuildContext | undefined;
 
 function shutdown(code: number, reason?: string) {
-  if (shuttingDown) return;
+  if (shuttingDown) {
+    return;
+  }
   shuttingDown = true;
-  if (reason) console.error(`\n[dev] ${reason}`);
+  if (reason) {
+    console.error(`\n[dev] ${reason}`);
+  }
   void context?.dispose();
-  if (vite.exitCode === null) vite.kill();
-  if (electron?.exitCode === null) electron.kill();
+  if (vite.exitCode === null) {
+    vite.kill();
+  }
+  if (electron?.exitCode === null) {
+    electron.kill();
+  }
   process.exit(code);
 }
 
@@ -67,7 +77,7 @@ async function waitForServer(url: string) {
       await fetch(url, { signal: AbortSignal.timeout(2000) });
       return;
     } catch {
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await setTimeout(200);
     }
   }
   shutdown(1, `Vite didn't answer on ${url} within ${SERVER_TIMEOUT_MS / 1000} s. Is port ${DEV_SERVER_PORT} free?`);
@@ -86,14 +96,20 @@ function startElectron() {
     env: { ...env, TUNESTUDIO_DEV_SERVER_URL: DEV_SERVER_URL },
   });
   electron.on("exit", (code) => {
-    if (!restarting) shutdown(code ?? 0);
+    if (!restarting) {
+      shutdown(code ?? 0);
+    }
   });
 }
 
 function restartElectron() {
   // A restart already waits for the old app to quit; the Electron it starts loads the newest bundle.
-  if (restarting) return;
-  if (!electron || electron.exitCode !== null) return startElectron();
+  if (restarting) {
+    return;
+  }
+  if (!electron || electron.exitCode !== null) {
+    return startElectron();
+  }
 
   restarting = true;
   electron.once("exit", () => {
@@ -124,7 +140,9 @@ function onRebuilt() {
   [mainHash, preloadHash] = [nextMain, nextPreload];
 
   if (mainChanged || !electron || electron.exitCode !== null) {
-    if (electron) console.log("[dev] main process changed, restarting Electron");
+    if (electron) {
+      console.log("[dev] main process changed, restarting Electron");
+    }
     restartElectron();
   } else if (preloadChanged && !restarting) {
     console.log("[dev] preload changed, reloading windows");
@@ -140,7 +158,9 @@ context = await esbuild.context({
       name: "restart-electron",
       setup(build) {
         build.onEnd((result) => {
-          if (result.errors.length === 0 && !shuttingDown) onRebuilt();
+          if (result.errors.length === 0 && !shuttingDown) {
+            onRebuilt();
+          }
         });
       },
     },

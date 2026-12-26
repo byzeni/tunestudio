@@ -25,7 +25,9 @@ async function install(id: string, update: AvailableUpdate) {
     const iterator = await native.updates.download();
     for (;;) {
       const next = await iterator.next();
-      if (next.done) break;
+      if (next.done) {
+        break;
+      }
       downloading(percentOf(next.value));
     }
     toast.update(id, {
@@ -57,15 +59,20 @@ export function offerUpdate(update: AvailableUpdate) {
 /** At start: shows the update main found, in the first window that asks. */
 export async function announceUpdate() {
   const update = await native.updates.announce().catch(() => null);
-  if (update) offerUpdate(update);
+  if (update) {
+    offerUpdate(update);
+  }
 }
 
 /** The settings' button: asks GitHub now, and says so when this is the latest version. */
 export async function checkForUpdates() {
   try {
     const update = await native.updates.check();
-    if (update) offerUpdate(update);
-    else toast.success("Tune Studio is up to date");
+    if (update) {
+      offerUpdate(update);
+    } else {
+      toast.success("Tune Studio is up to date");
+    }
   } catch (error) {
     toastError("Couldn't check for updates", error);
   }

@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { Context, Effect, FileSystem, Layer, Path, Schema, Semaphore } from "effect";
 
 import type { RecentProjectEntry } from "../../src/lib/native/types";
-import { type FileError, mapFileError } from "../errors";
+import { mapFileError } from "../errors";
+import type { FileError } from "../errors";
 
 /** One recent project, as stored. */
 const RecentProject = Schema.Struct({
@@ -35,7 +36,7 @@ interface RecentsShape {
    * The projects, newest first. Files that no longer exist are dropped from the list, but only when their folder is
    * still there: one on a drive that isn't plugged in (or a share that isn't connected) stays.
    */
-  readonly list: Effect.Effect<StoredRecent[]>;
+  readonly list: Effect.Effect<Array<StoredRecent>>;
   /** The stored entry of `path`, if it is in the list. */
   readonly find: (path: string) => Effect.Effect<StoredRecent | undefined>;
   /** Adds or moves a project to the top. */
@@ -65,12 +66,12 @@ export function recentsLayer(file: string) {
       const read = fs.readFileString(file).pipe(
         Effect.flatMap((text) => decode(text)),
         Effect.map((stored) => stored.projects.map((project) => ({ ...project }))),
-        Effect.orElseSucceed((): StoredRecent[] => []),
+        Effect.orElseSucceed((): Array<StoredRecent> => []),
       );
 
       const exists = (path: string) => fs.exists(path).pipe(Effect.orElseSucceed(() => true));
 
-      const write = (projects: StoredRecent[]) => {
+      const write = (projects: Array<StoredRecent>) => {
         const temporary = `${file}.${randomUUID().slice(0, 8)}.tmp`;
         return Effect.gen(function* () {
           yield* fs.makeDirectory(paths.dirname(file), { recursive: true });
@@ -82,7 +83,7 @@ export function recentsLayer(file: string) {
         );
       };
 
-      const update = (change: (projects: StoredRecent[]) => StoredRecent[]) =>
+      const update = (change: (projects: Array<StoredRecent>) => Array<StoredRecent>) =>
         lock.withPermits(1)(Effect.flatMap(read, (projects) => write(change(projects).slice(0, LIMIT))));
 
       const shape: RecentsShape = {
@@ -94,7 +95,9 @@ export function recentsLayer(file: string) {
                 found ? Effect.succeed(true) : Effect.map(exists(paths.dirname(project.path)), (folder) => !folder),
               ),
             );
-            if (kept.length !== projects.length) yield* write(kept).pipe(Effect.ignore);
+            if (kept.length !== projects.length) {
+              yield* write(kept).pipe(Effect.ignore);
+            }
             return kept;
           }),
         ),

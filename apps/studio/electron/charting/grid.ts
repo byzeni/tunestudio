@@ -86,7 +86,9 @@ export function roundTempo(bpm: number, t0: number, start: number, end: number, 
   for (const step of [1, multiple, multiple * 10, multiple * 100]) {
     const rounded = Math.round(bpm * step) / step;
     // A beat `span` seconds from t0 is span / beat beats away; the rounded beat moves each of them by the difference.
-    if (rounded > 0 && span * Math.abs(1 - bpm / rounded) <= ROUNDING_DRIFT) return rounded;
+    if (rounded > 0 && span * Math.abs(1 - bpm / rounded) <= ROUNDING_DRIFT) {
+      return rounded;
+    }
   }
   return bpm;
 }
@@ -127,12 +129,18 @@ export function makeGrid(bpm: number, t0: number, firstNote: number, unitsPerBea
  * line breaks (beats, changed in place) go back by as many beats as the gap moves on, so every note keeps its time
  * and its place on the music's grid.
  */
-export function startAtFirstNote(lines: { start: number }[][], breaks: number[], grid: Grid): Grid {
+export function startAtFirstNote(lines: Array<Array<{ start: number }>>, breaks: Array<number>, grid: Grid): Grid {
   const notes = lines.flat();
-  if (!notes.length) return grid;
+  if (!notes.length) {
+    return grid;
+  }
   const first = Math.min(...notes.map((note) => note.start));
-  if (first === 0) return grid;
-  for (const note of notes) note.start -= first;
+  if (first === 0) {
+    return grid;
+  }
+  for (const note of notes) {
+    note.start -= first;
+  }
   breaks.forEach((beat, i) => (breaks[i] = beat - first));
   return { ...grid, gap: grid.gap + first * unit(grid) };
 }

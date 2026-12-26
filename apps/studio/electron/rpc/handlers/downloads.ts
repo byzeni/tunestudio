@@ -2,9 +2,11 @@
 import { Effect } from "effect";
 
 import { downloadFeature, modelFeatures, removeFeature } from "../../models/features";
-import { CHART_MODELS, type ModelName, Models } from "../../models/models";
+import { CHART_MODELS, Models } from "../../models/models";
+import type { ModelName } from "../../models/models";
 import { Tools } from "../../tools/tools";
-import { type GroupHandlers, progressStream } from "./shared";
+import { progressStream } from "./shared";
+import type { GroupHandlers } from "./shared";
 
 export const modelHandlers = {
   "models.status": () =>

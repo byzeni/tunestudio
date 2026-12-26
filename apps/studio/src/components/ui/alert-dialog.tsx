@@ -8,7 +8,8 @@ import {
   AlertDialogTitle as AlertDialogPrimitiveTitle,
   createConfirm,
 } from "@ui-sdk/solid/alert-dialog";
-import { type ComponentProps, omit, Show } from "solid-js";
+import { omit, Show } from "solid-js";
+import type { ComponentProps } from "solid-js";
 
 import { cn, stateClass } from "~/lib/utils";
 
@@ -47,7 +48,7 @@ export function AlertDialogHeader(props: JSX.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       data-slot="alert-dialog-header"
-      class={cn("flex shrink-0 flex-col gap-[9px] px-[25px] pt-[25px] pb-5", props.class as string)}
+      class={cn("flex shrink-0 flex-col gap-[9px] px-[25px] pt-[25px] pb-5", props.class)}
       {...rest}
     />
   );
@@ -61,7 +62,7 @@ export function AlertDialogFooter(props: JSX.HTMLAttributes<HTMLDivElement>) {
       data-slot="alert-dialog-footer"
       class={cn(
         "flex shrink-0 justify-end gap-[9px] rounded-b-[13px] border-t border-popover-line bg-sage-11 px-[25px] py-[17px]",
-        props.class as string,
+        props.class,
       )}
       {...rest}
     />
@@ -110,11 +111,15 @@ const ask = createConfirm<ConfirmQuestion>();
  */
 export async function askToConfirm(question: ConfirmQuestion, options: { signal?: AbortSignal } = {}) {
   const signal = options.signal;
-  if (signal?.aborted) return false;
+  if (signal?.aborted) {
+    return false;
+  }
   // A copy, so the open dialog can be told apart from one asking the same thing.
   const payload = { ...question };
   const stop = () => {
-    if (ask.controller.isOpen() && ask.controller.getPayload() === payload) ask.controller.close();
+    if (ask.controller.isOpen() && ask.controller.getPayload() === payload) {
+      ask.controller.close();
+    }
   };
   signal?.addEventListener("abort", stop, { once: true });
   try {

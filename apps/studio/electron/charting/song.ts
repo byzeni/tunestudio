@@ -3,16 +3,17 @@
  * breaks and the final clean-up. A port of the auto-tuner PoC's `chart.fix_octaves`, `split_lines`, `line_breaks` and
  * `build_song` (golden notes come after it, `golden.ts`).
  */
-import { toSec, unit, type Grid } from "./grid";
+import { toSec, unit } from "./grid";
+import type { Grid } from "./grid";
 import type { Note } from "./notes";
 import { median, median32, pyRound } from "./numpy";
 import type { PitchTrack } from "./refiners";
 
 /** NumPy's argmin: the index of the first smallest value. */
-const firstMin = (values: number[]) => values.reduce((best, v, k) => (v < values[best]! ? k : best), 0);
+const firstMin = (values: Array<number>) => values.reduce((best, v, k) => (v < values[best]! ? k : best), 0);
 
 /** Python's max() with a key: the first of the largest. */
-function best<T>(options: T[], score: (o: T) => number): T {
+function best<T>(options: Array<T>, score: (o: T) => number): T {
   return options.reduce((top, o) => (score(o) > score(top) ? o : top));
 }
 
@@ -22,8 +23,11 @@ function searchsorted(sorted: Float64Array, value: number): number {
   let hi = sorted.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (sorted[mid]! < value) lo = mid + 1;
-    else hi = mid;
+    if (sorted[mid]! < value) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
   }
   return lo;
 }
@@ -48,7 +52,7 @@ function voicedFrames(
 const length = (text: string) => [...text].length;
 
 /** For each note: log10(odd / even harmonic energy) for the octave below and for its pitch (native `harmonicRatios`). */
-export type HarmonicRatios = ([number, number] | null)[];
+export type HarmonicRatios = Array<[number, number] | null>;
 
 export interface OctaveOptions {
   evidence?: number;
@@ -65,7 +69,7 @@ export interface OctaveOptions {
  * per normal or golden note) telling a note that is really an octave higher or lower. Pitch classes never change.
  */
 export function fixOctaves(
-  lines: Note[][],
+  lines: Array<Array<Note>>,
   grid: Grid,
   track: PitchTrack,
   tuning: number,
@@ -74,10 +78,12 @@ export function fixOctaves(
 ): void {
   const { evidence = 0, leap = 0.6, stay = 2, center = 0.3, harmonic = 1 } = options;
   const notes = lines.flat().filter((n) => n.type === "normal" || n.type === "golden");
-  if (notes.length < 2) return;
+  if (notes.length < 2) {
+    return;
+  }
   const shifts = [-12, 0, 12];
-  const sung: number[] = [];
-  const voicedShare: number[] = [];
+  const sung: Array<number> = [];
+  const voicedShare: Array<number> = [];
   for (const n of notes) {
     const { voiced, frames } = voicedFrames(track, toSec(grid, n.start), toSec(grid, n.start + n.length), tuning);
     sung.push(voiced.length >= 3 ? median32(voiced) : Number.NaN);
@@ -102,7 +108,9 @@ export function fixOctaves(
             : Math.max(0, down + 1) + Math.max(0, -0.5 - up);
       cost += harmonic * Math.min(2, hint);
     }
-    if (!Number.isNaN(sung[i]!)) cost += evidence * voicedShare[i]! * Math.abs(pyRound((midi + s - sung[i]!) / 12));
+    if (!Number.isNaN(sung[i]!)) {
+      cost += evidence * voicedShare[i]! * Math.abs(pyRound((midi + s - sung[i]!) / 12));
+    }
     return cost;
   };
   const move = (i: number, s0: number, s1: number): number => {
@@ -113,7 +121,7 @@ export function fixOctaves(
   };
 
   let cost = shifts.map((s) => own(0, s));
-  const back: number[][] = [];
+  const back: Array<Array<number>> = [];
   for (let i = 1; i < notes.length; i++) {
     const step = shifts.map((s1) => shifts.map((s0, a) => cost[a]! + move(i, s0, s1)));
     const best = step.map(firstMin);
@@ -123,12 +131,14 @@ export function fixOctaves(
   let k = firstMin(cost);
   for (let i = notes.length - 1; i >= 0; i--) {
     notes[i]!.pitch += shifts[k]!;
-    if (i) k = back[i - 1]![k]!;
+    if (i) {
+      k = back[i - 1]![k]!;
+    }
   }
 }
 
 /** The lyrics of notes: their texts without "~" continuations, trimmed. */
-function lyricText(notes: readonly Note[]): string {
+function lyricText(notes: ReadonlyArray<Note>): string {
   return notes
     .filter((n) => n.text.trim() !== "~")
     .map((n) => n.text)
@@ -136,32 +146,47 @@ function lyricText(notes: readonly Note[]): string {
     .trim();
 }
 
-const wordCount = (text: string) => text.split(/\s+/u).filter((w) => w).length;
+const wordCount = (text: string) => text.split(/\s+/u).filter(Boolean).length;
 
 /**
  * Break lyric lines (LRCLIB's, often two sung phrases long) the way charters do: at nearly every pause of `pause` s
  * or more between words, and lines over `maxChars` characters or `maxSec` seconds at their best word gap (long
  * pause, punctuation, balanced halves). Never inside a word, never leaving a one-word line.
  */
-export function splitLines(lines: Note[][], grid: Grid, maxChars = 40, maxSec = 6, pause = 0.6): Note[][] {
+export function splitLines(
+  lines: Array<Array<Note>>,
+  grid: Grid,
+  maxChars = 40,
+  maxSec = 6,
+  pause = 0.6,
+): Array<Array<Note>> {
   const u = unit(grid);
-  const cuts = (line: Note[]): [number, number][] => {
-    const out: [number, number][] = [];
+  const cuts = (line: Array<Note>): Array<[number, number]> => {
+    const out: Array<[number, number]> = [];
     for (let i = 1; i < line.length; i++) {
       const [a, b] = [line[i - 1]!, line[i]!];
-      if (!a.text.endsWith(" ") || ["~", ""].includes(b.text.trim())) continue;
-      if (wordCount(lyricText(line.slice(0, i))) < 2 || wordCount(lyricText(line.slice(i))) < 2) continue;
+      if (!a.text.endsWith(" ") || ["~", ""].includes(b.text.trim())) {
+        continue;
+      }
+      if (wordCount(lyricText(line.slice(0, i))) < 2 || wordCount(lyricText(line.slice(i))) < 2) {
+        continue;
+      }
       out.push([i, (b.start - a.start - a.length) * u]);
     }
     return out;
   };
-  const split = (line: Note[]): Note[][] => {
+  const split = (line: Array<Note>): Array<Array<Note>> => {
     const options = cuts(line);
-    if (!options.length) return [line];
-    let [i, gap] = best(options, (c) => c[1]);
+    if (!options.length) {
+      return [line];
+    }
+    const [clearest, gap] = best(options, (c) => c[1]);
+    let i = clearest;
     const end = line.at(-1)!.start + line.at(-1)!.length;
     const tooLong = length(lyricText(line)) > maxChars || (end - line[0]!.start) * u > maxSec;
-    if (gap < pause && !tooLong) return [line];
+    if (gap < pause && !tooLong) {
+      return [line];
+    }
     if (gap < pause) {
       // Too long without a clear pause: weigh punctuation and balance too.
       const total = length(lyricText(line));
@@ -170,7 +195,7 @@ export function splitLines(lines: Note[][], grid: Grid, maxChars = 40, maxSec = 
         const lastChar = [...left].at(-1) ?? "";
         return c[1] + (",.;:!?".includes(lastChar) ? 0.3 : 0) - (0.5 * Math.abs(2 * length(left) - total)) / total;
       };
-      [i, gap] = best(options, score);
+      [i] = best(options, score);
     }
     return [...split(line.slice(0, i)), ...split(line.slice(i))];
   };
@@ -181,7 +206,7 @@ export function splitLines(lines: Note[][], grid: Grid, maxChars = 40, maxSec = 
  * The beat each line switches to the next at: USDX shows the next line when its break beat is reached, so charters
  * break soon after a line ends (`share` of the pause, at most `most` seconds), always before the next line starts.
  */
-export function lineBreaks(lines: readonly Note[][], grid: Grid, share = 0.4, most = 2): number[] {
+export function lineBreaks(lines: ReadonlyArray<Array<Note>>, grid: Grid, share = 0.4, most = 2): Array<number> {
   const u = unit(grid);
   return lines.slice(1).map((line, k) => {
     const end = Math.max(...lines[k]!.map((n) => n.start + n.length));
@@ -197,7 +222,9 @@ export function fixed3(x: number): string {
   const s = x.toFixed(3);
   // A tie needs x·1000 to end in exactly .5, which only dyadic fractions can: check exactly with the double's bits.
   const scaled = x * 1000;
-  if (Math.abs(scaled) >= 2 ** 52 || scaled - Math.floor(scaled) !== 0.5 || scaled / 1000 !== x) return s;
+  if (Math.abs(scaled) >= 2 ** 52 || scaled - Math.floor(scaled) !== 0.5 || scaled / 1000 !== x) {
+    return s;
+  }
   const floor = Math.floor(scaled);
   const even = floor % 2 === 0 ? floor : floor + 1;
   return (even / 1000).toFixed(3);
@@ -218,14 +245,17 @@ export function gapHeader(gap: number): number {
  * just continue the previous note are merged into it, starts made strictly increasing and notes non-overlapping, and
  * notes under 0.1 s lengthened into free time.
  */
-export function finishLines(lines: Note[][], grid: Grid): { lines: Note[][]; breaks: number[] } {
+export function finishLines(
+  lines: Array<Array<Note>>,
+  grid: Grid,
+): { lines: Array<Array<Note>>; breaks: Array<number> } {
   const u = unit(grid);
   const sorted = lines.filter((line) => line.length).map((line) => line.toSorted((a, b) => a.start - b.start));
   // A "~" on the same pitch right after its note is one held note; so is a short "~" (<= 0.12 s) up to 3 semitones
   // away: charters keep singing the previous note there.
   const tail = 0.12 / u;
   const merged = sorted.map((line) => {
-    const kept: Note[] = [];
+    const kept: Array<Note> = [];
     for (const n of line) {
       const p = kept.at(-1);
       if (
@@ -235,9 +265,13 @@ export function finishLines(lines: Note[][], grid: Grid): { lines: Note[][]; bre
         n.start - (p.start + p.length) <= 1 &&
         (n.pitch === p.pitch || (Math.abs(n.pitch - p.pitch) <= 3 && n.length <= tail))
       ) {
-        if (n.length > p.length) p.pitch = n.pitch;
+        if (n.length > p.length) {
+          p.pitch = n.pitch;
+        }
         p.length = n.start + n.length - p.start;
-        if (n.text.endsWith(" ") && !p.text.endsWith(" ")) p.text += " ";
+        if (n.text.endsWith(" ") && !p.text.endsWith(" ")) {
+          p.text += " ";
+        }
         continue;
       }
       kept.push(n);
@@ -255,13 +289,17 @@ export function finishLines(lines: Note[][], grid: Grid): { lines: Note[][]; bre
   }
   for (let i = 0; i + 1 < notes.length; i++) {
     const [a, b] = [notes[i]!, notes[i + 1]!];
-    if (a.start + a.length > b.start) a.length = Math.max(1, b.start - a.start - 1);
+    if (a.start + a.length > b.start) {
+      a.length = Math.max(1, b.start - a.start - 1);
+    }
   }
   // Notes under 0.1 s are hard to hit: lengthen them into free time, keeping one unit before the next note.
   const least = Math.ceil(0.1 / u);
   notes.forEach((a, i) => {
     const b = notes[i + 1];
-    if (a.length < least) a.length = Math.max(a.length, b ? Math.min(least, b.start - a.start - 1) : least);
+    if (a.length < least) {
+      a.length = Math.max(a.length, b ? Math.min(least, b.start - a.start - 1) : least);
+    }
   });
   return { lines: merged, breaks: lineBreaks(merged, grid) };
 }

@@ -11,18 +11,24 @@ import { announceUpdate } from "~/lib/updates";
 
 function blockContextMenu(event: MouseEvent) {
   const target = event.target;
-  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+    return;
+  }
   event.preventDefault();
 }
 
 /** The mouse's back and forward buttons (3, 4): Chromium would move through the screens with them. */
 function blockHistoryButtons(event: MouseEvent) {
-  if (event.button === 3 || event.button === 4) event.preventDefault();
+  if (event.button === 3 || event.button === 4) {
+    event.preventDefault();
+  }
 }
 
 /** Ctrl+Shift+N opens another window on Windows and Linux (macOS has it in the File menu). */
 function newWindowKey(event: KeyboardEvent) {
-  if (!event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey || event.key.toLowerCase() !== "n") return;
+  if (!event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey || event.key.toLowerCase() !== "n") {
+    return;
+  }
   event.preventDefault();
   void native.windows.add();
 }

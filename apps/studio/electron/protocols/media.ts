@@ -6,12 +6,18 @@ import { MEDIA_SCHEME } from "./media-url";
 
 /** A parsed `Range` header: `null` without one, `false` when it can't be satisfied. */
 export function parseRange(header: string | null, size: number): { start: number; end: number } | null | false {
-  if (!header) return null;
+  if (!header) {
+    return null;
+  }
   const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
-  if (!match || (!match[1] && !match[2]) || size === 0) return false;
+  if (!match || (!match[1] && !match[2]) || size === 0) {
+    return false;
+  }
   const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
   const end = match[1] ? (match[2] ? Number(match[2]) : size - 1) : size - 1;
-  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= size || end < start) return false;
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= size || end < start) {
+    return false;
+  }
   return { start, end: Math.min(end, size - 1) };
 }
 
@@ -32,17 +38,22 @@ export function mediaResponse(
   if (!url || url.protocol !== `${MEDIA_SCHEME}:` || !Number.isSafeInteger(mediaId) || url.search) {
     return Promise.resolve(notFound());
   }
-  if (request.method !== "GET" && request.method !== "HEAD")
+  if (request.method !== "GET" && request.method !== "HEAD") {
     return Promise.resolve(new Response(null, { status: 405 }));
+  }
 
   return run(
     Effect.gen(function* () {
       const projects = yield* Projects;
       const session = yield* projects.get(url.host).pipe(Effect.option);
-      if (Option.isNone(session)) return notFound();
+      if (Option.isNone(session)) {
+        return notFound();
+      }
       const db = session.value.db;
       const row = yield* getMedia(db, mediaId);
-      if (!row) return notFound();
+      if (!row) {
+        return notFound();
+      }
 
       const headers = new Headers({
         // Files stored before MIME types were checked may have one a header can't hold.
@@ -60,20 +71,30 @@ export function mediaResponse(
       const start = range?.start ?? 0;
       const end = range?.end ?? row.size - 1;
       headers.set("Content-Length", String(Math.max(0, end - start + 1)));
-      if (range) headers.set("Content-Range", `bytes ${start}-${end}/${row.size}`);
+      if (range) {
+        headers.set("Content-Range", `bytes ${start}-${end}/${row.size}`);
+      }
       const status = range ? 206 : 200;
-      if (request.method === "HEAD" || row.size === 0) return new Response(null, { status, headers });
+      if (request.method === "HEAD" || row.size === 0) {
+        return new Response(null, { status, headers });
+      }
 
       // Pull one chunk at a time, so seeking in a long file reads only what is played.
       let next = start;
       const body = new ReadableStream<Uint8Array>({
         pull: async (controller) => {
-          if (next > end) return controller.close();
-          const pieces: Uint8Array[] = [];
+          if (next > end) {
+            return controller.close();
+          }
+          const pieces: Array<Uint8Array> = [];
           const chunkEnd = Math.min(end, (Math.floor(next / CHUNK_SIZE) + 1) * CHUNK_SIZE - 1);
           await run(readRange(db, mediaId, next, chunkEnd, (bytes) => Effect.sync(() => void pieces.push(bytes))));
-          if (pieces.length === 0) return controller.error(new Error("Media chunk missing"));
-          for (const piece of pieces) controller.enqueue(piece);
+          if (pieces.length === 0) {
+            return controller.error(new Error("Media chunk missing"));
+          }
+          for (const piece of pieces) {
+            controller.enqueue(piece);
+          }
           next = chunkEnd + 1;
         },
       });

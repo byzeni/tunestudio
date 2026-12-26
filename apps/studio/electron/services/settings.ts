@@ -2,8 +2,10 @@ import { randomUUID } from "node:crypto";
 
 import { Context, Effect, FileSystem, Layer, Path, Semaphore } from "effect";
 
-import { DEFAULT_SETTINGS, type Settings, settingsFrom } from "../../src/lib/settings";
-import { type FileError, mapFileError } from "../errors";
+import { DEFAULT_SETTINGS, settingsFrom } from "../../src/lib/settings";
+import type { Settings } from "../../src/lib/settings";
+import { mapFileError } from "../errors";
+import type { FileError } from "../errors";
 
 interface SettingsShape {
   /** The current settings; defaults for anything not set yet. */

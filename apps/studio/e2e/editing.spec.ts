@@ -3,8 +3,10 @@ import path from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { launchStudio, type Studio } from "./app.ts";
-import { answerDialogs, clipboardText, makePlayable, type SongFixture, songFixture, stubDesktop } from "./fixtures.ts";
+import { launchStudio } from "./app.ts";
+import type { Studio } from "./app.ts";
+import { answerDialogs, clipboardText, makePlayable, songFixture, stubDesktop } from "./fixtures.ts";
+import type { SongFixture } from "./fixtures.ts";
 
 let studio: Studio;
 let song: SongFixture;
@@ -128,7 +130,9 @@ test("a line break goes after the selected notes, or at the playhead, with the b
   await notes.nth(3).click();
   await page.keyboard.press("b");
   await expect(markers).toHaveCount(3);
-  for (const marker of await markers.all()) await expect(marker).toHaveAttribute("data-auto", "");
+  for (const marker of await markers.all()) {
+    await expect(marker).toHaveAttribute("data-auto", "");
+  }
   // After a line's last note there is nothing to split.
   await notes.nth(4).click();
   await page.keyboard.press("b");
@@ -300,7 +304,9 @@ test("makes a duet: adds and names a singer, gives them a line, hides them, expo
   await expect(notes.and(page.locator('[data-singer="2"]'))).toHaveCount(0);
   await expect(page.getByRole("button", { name: "P1, P1" })).toHaveAttribute("aria-pressed", "true");
   // Both renames and add undone: solo again.
-  for (let i = 0; i < 3; i++) await page.getByTestId("undo").click();
+  for (let i = 0; i < 3; i++) {
+    await page.getByTestId("undo").click();
+  }
   await expect(page.getByRole("button", { name: "Add singer", exact: true })).toBeVisible();
   await expect(notes.and(page.locator('[data-singer="2"]'))).toHaveCount(0);
 });
@@ -632,14 +638,17 @@ test("start, end, preview and medley are set from the dialog and the timeline, a
     path.join(exports, "Test Artist - Night Signals", "Test Artist - Night Signals.txt"),
     "utf8",
   );
-  for (const header of ["#START:", "#END:", "#PREVIEWSTART:", "#MEDLEYSTARTBEAT:", "#MEDLEYENDBEAT:"])
+  for (const header of ["#START:", "#END:", "#PREVIEWSTART:", "#MEDLEYSTARTBEAT:", "#MEDLEYENDBEAT:"]) {
     expect(chart).toContain(header);
+  }
 });
 
 test("scrubbing to the roll's edge scrolls the view, and the playhead goes on with it", async () => {
   await openSong();
   const { page } = studio;
-  for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Zoom in" }).click();
+  for (let i = 0; i < 4; i++) {
+    await page.getByRole("button", { name: "Zoom in" }).click();
+  }
   const ruler = page.getByTestId("time-ruler");
   const ticks = () => ruler.locator("span").allTextContents();
   const before = await ticks();
@@ -664,7 +673,7 @@ test("dragging the playhead while paused plays the song there, a short grain at 
   const { page } = studio;
   // Every grain started, by where in the song it starts.
   await page.evaluate(() => {
-    const grains: number[] = [];
+    const grains: Array<number> = [];
     Object.assign(window, { e2eGrains: grains });
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (when?: number, offset?: number, duration?: number) {
@@ -672,7 +681,7 @@ test("dragging the playhead while paused plays the song there, a short grain at 
       return start.call(this, when, offset, duration);
     };
   });
-  const grains = () => page.evaluate(() => (window as Window & { e2eGrains?: number[] }).e2eGrains ?? []);
+  const grains = () => page.evaluate(() => (window as Window & { e2eGrains?: Array<number> }).e2eGrains ?? []);
   await seekTo(0.2);
   const ruler = (await page.getByTestId("time-ruler").boundingBox())!;
   const head = (await page.getByTestId("playhead-head").boundingBox())!;
@@ -753,13 +762,15 @@ test("Tab stays inside a dialog, going round from the last control to the first"
     });
   // Tab goes round: from the close button through every control and back to it, never out of the dialog.
   await dialog.getByRole("button", { name: "Close dialog" }).focus();
-  const seen: string[] = [];
+  const seen: Array<string> = [];
   for (let i = 0; i < 80; i++) {
     await page.keyboard.press("Tab");
     const now = await focused();
     expect(now.inDialog).toBe(true);
     seen.push(now.label);
-    if (now.label === "Close dialog") break;
+    if (now.label === "Close dialog") {
+      break;
+    }
   }
   expect(seen.at(-1)).toBe("Close dialog");
   expect(seen.length).toBeGreaterThan(10);

@@ -16,7 +16,7 @@ describe("auto-scroll", () => {
   });
 
   it("scrolls a frame at a time while the drag stays at the edge, redoing it each time, until it ends", () => {
-    const frames: (() => void)[] = [];
+    const frames: Array<() => void> = [];
     const scroll = vi.fn();
     const auto = createAutoScroll({
       bounds: () => bounds,
@@ -40,7 +40,7 @@ describe("auto-scroll", () => {
   });
 
   it("stops scrolling when the pointer leaves the edge", () => {
-    const frames: (() => void)[] = [];
+    const frames: Array<() => void> = [];
     const scroll = vi.fn();
     const auto = createAutoScroll({ bounds: () => bounds, scroll, frame: (callback) => frames.push(callback) });
     auto.track(950, () => {});

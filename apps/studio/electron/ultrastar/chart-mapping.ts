@@ -1,15 +1,11 @@
 import {
-  type ChartDocument,
-  type ChartLineBreak,
-  type ChartNote,
-  type ChartGrid,
   defaultBreakTick,
   gridFromMetadata,
-  type NoteType,
   parseDecimal,
   secondsToTicks,
   ticksToSeconds,
 } from "@tunestudio/ultrastar";
+import type { ChartDocument, ChartLineBreak, ChartNote, ChartGrid, NoteType } from "@tunestudio/ultrastar";
 
 import { fixApostrophes } from "../../src/lib/apostrophes";
 import type { ExportFormat } from "../../src/lib/settings";
@@ -25,7 +21,7 @@ import { formatMetaTags, parseMetaTags, sourceMetaTags } from "./meta-tags";
 export interface SongDetails {
   title: string;
   artist: string;
-  language: string[];
+  language: Array<string>;
   year: number | null;
   genre: string | null;
   edition: string | null;
@@ -38,7 +34,7 @@ export interface SongDetails {
   previewStart: number | null;
   medleyStart: number | null;
   medleyEnd: number | null;
-  extraHeaders: [string, string][];
+  extraHeaders: Array<[string, string]>;
   /** The song's YouTube video id (usdb_syncer's `#VIDEO:v=…`), or null. */
   youtubeId: string | null;
   /** A separate audio upload (`a=…`), or null to use the video's audio. */
@@ -56,19 +52,19 @@ export interface ChartNoteRow {
 export interface ChartLineRow {
   switchStart: number | null;
   switchEnd: number | null;
-  notes: ChartNoteRow[];
+  notes: Array<ChartNoteRow>;
 }
 
 export interface ChartSingerRow {
   /** 1 or 2: `P1` / `P2`. */
   index: number;
   name: string | null;
-  lines: ChartLineRow[];
+  lines: Array<ChartLineRow>;
 }
 
 export interface ProjectChart {
   song: SongDetails;
-  singers: ChartSingerRow[];
+  singers: Array<ChartSingerRow>;
 }
 
 /** The headers naming media files; the import reads them, the export writes them. */
@@ -112,8 +108,8 @@ function decimal(value: string): number | undefined {
  * Splits a parsed chart into the project's song details and singers, lines and notes.
  * `warnings` collects header values that couldn't be read (they are kept as extra headers).
  */
-export function chartToProject(document: ChartDocument): { chart: ProjectChart; warnings: string[] } {
-  const warnings: string[] = [];
+export function chartToProject(document: ChartDocument): { chart: ProjectChart; warnings: Array<string> } {
+  const warnings: Array<string> = [];
   const grid = gridFromMetadata(document.metadata);
   const song: SongDetails = {
     title: "",
@@ -141,27 +137,37 @@ export function chartToProject(document: ChartDocument): { chart: ProjectChart; 
   for (const [key, value] of Object.entries(document.metadata)) {
     const trimmed = value.trim();
     // An empty value is no header in the v1 format.
-    if (!trimmed) continue;
-    if (key === "TITLE") song.title = trimmed;
-    else if (key === "ARTIST") song.artist = trimmed;
-    else if (key === "BPM" || key === "GAP" || DROPPED_HEADERS.has(key)) continue;
-    else if ((MEDIA_HEADERS as readonly string[]).includes(key)) continue;
-    else if (key === "LANGUAGE") {
+    if (!trimmed) {
+      continue;
+    }
+    if (key === "TITLE") {
+      song.title = trimmed;
+    } else if (key === "ARTIST") {
+      song.artist = trimmed;
+    } else if (key === "BPM" || key === "GAP" || DROPPED_HEADERS.has(key)) {
+      continue;
+    } else if ((MEDIA_HEADERS as ReadonlyArray<string>).includes(key)) {
+      continue;
+    } else if (key === "LANGUAGE") {
       song.language = trimmed
         .split(/[,;]/)
         .map((language) => language.trim())
         .filter(Boolean);
     } else if (key === "YEAR") {
-      if (/^\d{1,4}$/.test(trimmed)) song.year = Number(trimmed);
-      else {
+      if (/^\d{1,4}$/.test(trimmed)) {
+        song.year = Number(trimmed);
+      } else {
         keep(key, value);
         warnings.push(`#YEAR “${trimmed}” isn't a year. It was kept as it is.`);
       }
-    } else if (key in TEXT_HEADERS) song[TEXT_HEADERS[key as keyof typeof TEXT_HEADERS]] = trimmed || null;
-    else if (key in SINGER_HEADERS) {
+    } else if (key in TEXT_HEADERS) {
+      song[TEXT_HEADERS[key as keyof typeof TEXT_HEADERS]] = trimmed || null;
+    } else if (key in SINGER_HEADERS) {
       const index = SINGER_HEADERS[key]!;
       // `#P1` is the current name; `#DUETSINGERP1` only counts when there is no `#P1`.
-      if (!key.startsWith("DUET") || !singerNames.has(index)) singerNames.set(index, trimmed);
+      if (!key.startsWith("DUET") || !singerNames.has(index)) {
+        singerNames.set(index, trimmed);
+      }
     } else if (key in TIME_HEADERS) {
       const { field, unit } = TIME_HEADERS[key]!;
       const number = decimal(value);
@@ -172,7 +178,9 @@ export function chartToProject(document: ChartDocument): { chart: ProjectChart; 
         song[field] =
           unit === "seconds" ? number : unit === "milliseconds" ? number / 1000 : ticksToSeconds(number, grid);
       }
-    } else keep(key, value);
+    } else {
+      keep(key, value);
+    }
   }
   // `#AUTHOR` is an old name for `#CREATOR`. A different one next to `#CREATOR` stays as it is.
   const author = song.extraHeaders.findIndex(([key]) => key === "AUTHOR");
@@ -208,17 +216,22 @@ export function chartToProject(document: ChartDocument): { chart: ProjectChart; 
       type: note.type,
     });
   }
-  if (singers.size === 0) singers.set(1, { index: 1, name: singerNames.get(1) || null, lines: [] });
+  if (singers.size === 0) {
+    singers.set(1, { index: 1, name: singerNames.get(1) || null, lines: [] });
+  }
   // A break exactly where the default rule puts it is default timing: it follows the gap as notes are edited, and
   // exports the same.
   const tick = (seconds: number) => Math.round(secondsToTicks(seconds, grid));
   for (const singer of singers.values()) {
     singer.lines.forEach((line, i) => {
       const next = singer.lines[i + 1];
-      if (!next || line.switchStart === null || line.switchEnd !== null) return;
+      if (!next || line.switchStart === null || line.switchEnd !== null) {
+        return;
+      }
       const lastEnd = Math.max(...line.notes.map((note) => tick(note.start + note.duration)));
-      if (tick(line.switchStart) === defaultBreakTick(lastEnd, tick(next.notes[0]!.start), grid))
+      if (tick(line.switchStart) === defaultBreakTick(lastEnd, tick(next.notes[0]!.start), grid)) {
         line.switchStart = null;
+      }
     });
   }
 
@@ -240,8 +253,10 @@ export function singingSingers(chart: ProjectChart): ProjectChart["singers"] {
 }
 
 /** What an export says when a singer is left out for having no notes. */
-export function emptySingerWarnings(chart: ProjectChart): string[] {
-  if (chart.singers.length < 2) return [];
+export function emptySingerWarnings(chart: ProjectChart): Array<string> {
+  if (chart.singers.length < 2) {
+    return [];
+  }
   const singing = singingSingers(chart);
   return chart.singers
     .filter((singer) => !singing.includes(singer))
@@ -268,7 +283,9 @@ export function projectToChart(
   const duet = singing.length > 1;
   const metadata: Record<string, string> = format === "unversioned" ? {} : { VERSION: format };
   const set = (key: string, value: string | number | null | undefined) => {
-    if (value === null || value === undefined || value === "") return;
+    if (value === null || value === undefined || value === "") {
+      return;
+    }
     metadata[key] = typeof value === "number" ? headerNumber(value) : value;
   };
 
@@ -277,8 +294,11 @@ export function projectToChart(
   // A solo chart keeps P1's name, as it was imported; a lone P2's would name a singer the file doesn't have. A duet
   // must name both (v1 format), so an unnamed singer is called by their part, as usdb_syncer does.
   for (const singer of singing) {
-    if (duet) set(`P${singer.index}`, singer.name?.trim() || `P${singer.index}`);
-    else if (singer.index === 1) set("P1", singer.name);
+    if (duet) {
+      set(`P${singer.index}`, singer.name?.trim() || `P${singer.index}`);
+    } else if (singer.index === 1) {
+      set("P1", singer.name);
+    }
   }
   set("LANGUAGE", song.language.join(", "));
   set("EDITION", song.edition);
@@ -287,7 +307,9 @@ export function projectToChart(
   set("CREATOR", song.creator);
   const unversioned = format === "unversioned";
   for (const key of MEDIA_HEADERS) {
-    if (key === "AUDIO" && unversioned) continue;
+    if (key === "AUDIO" && unversioned) {
+      continue;
+    }
     set(key, key === "MP3" && unversioned ? (mediaHeaders.MP3 ?? mediaHeaders.AUDIO) : mediaHeaders[key]);
   }
   set("BPM", song.bpm);
@@ -307,14 +329,19 @@ export function projectToChart(
     }
   }
   for (const [key, value] of song.extraHeaders) {
-    if (key in metadata || DROPPED_HEADERS.has(key)) continue;
+    if (key in metadata || DROPPED_HEADERS.has(key)) {
+      continue;
+    }
     const tags = key === "VIDEO" ? parseMetaTags(value) : null;
-    if (tags) set(key, formatMetaTags(sourceMetaTags(tags, song)));
-    else metadata[key] = value;
+    if (tags) {
+      set(key, formatMetaTags(sourceMetaTags(tags, song)));
+    } else {
+      metadata[key] = value;
+    }
   }
 
-  const notes: ChartNote[] = [];
-  const lineBreaks: ChartLineBreak[] = [];
+  const notes: Array<ChartNote> = [];
+  const lineBreaks: Array<ChartLineBreak> = [];
   for (const singer of singing.length > 0 ? singing : chart.singers) {
     for (const [lineIndex, line] of singer.lines.entries()) {
       const lineId = `line-${singer.index}-${lineIndex}`;
@@ -322,7 +349,7 @@ export function projectToChart(
         lineBreaks.push({
           lineId,
           start: line.switchStart,
-          ...(line.switchEnd === null ? {} : { end: line.switchEnd }),
+          ...(line.switchEnd === null ? null : { end: line.switchEnd }),
         });
       }
       for (const [noteIndex, note] of line.notes.entries()) {
@@ -335,10 +362,10 @@ export function projectToChart(
           // usdb_syncer corrects these on download anyway; the file should read the same before.
           lyric: fixApostrophes(note.lyric),
           type: note.type,
-          ...(duet ? { player: singer.index } : {}),
+          ...(duet ? { player: singer.index } : null),
         });
       }
     }
   }
-  return { version: 1, id: "export", metadata, notes, ...(lineBreaks.length > 0 ? { lineBreaks } : {}) };
+  return { version: 1, id: "export", metadata, notes, ...(lineBreaks.length > 0 ? { lineBreaks } : null) };
 }

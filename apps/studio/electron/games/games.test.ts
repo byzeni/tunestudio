@@ -11,9 +11,11 @@ import { cleanEnv, findGame, launchArgs, programOf } from "./games";
 import { gameLauncherLayer, GameLauncher } from "./launcher";
 import { plistStrings, readInfoPlist } from "./plist";
 
-let cleanups: (() => void)[] = [];
+let cleanups: Array<() => void> = [];
 afterEach(() => {
-  for (const cleanup of cleanups.toReversed()) cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    cleanup();
+  }
   cleanups = [];
 });
 
@@ -175,7 +177,7 @@ describe("findGame", () => {
 });
 
 describe("gameLauncherLayer", () => {
-  const start = (program: string, args: string[], env: Record<string, string> = {}) =>
+  const start = (program: string, args: Array<string>, env: Record<string, string> = {}) =>
     Effect.runPromise(
       GameLauncher.use((launcher) => launcher.start(program, args, { PATH: "/usr/bin:/bin", ...env })).pipe(
         Effect.provide(gameLauncherLayer),

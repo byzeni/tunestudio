@@ -71,7 +71,7 @@ const valueOf = (selection: CoverSelection) => (selection.kind === "found" ? `fo
  * none when it has none), an image the user picked, and no cover. `covers` is null while searching.
  */
 export function CoverPicker(props: {
-  covers: readonly CoverCandidate[] | null;
+  covers: ReadonlyArray<CoverCandidate> | null;
   own: OwnPicture | null;
   /** The image the user picked, offered as an option once there is one. */
   custom: ChosenImage | null;
@@ -83,9 +83,13 @@ export function CoverPicker(props: {
 }) {
   const select = (value: string | null) => {
     const custom = props.custom;
-    if (value === "thumbnail" || value === "none") props.onSelect({ kind: value });
-    else if (value === "file" && custom) props.onSelect({ kind: "file", image: custom });
-    else if (value?.startsWith("found:")) props.onSelect({ kind: "found", url: value.slice("found:".length) });
+    if (value === "thumbnail" || value === "none") {
+      props.onSelect({ kind: value });
+    } else if (value === "file" && custom) {
+      props.onSelect({ kind: "file", image: custom });
+    } else if (value?.startsWith("found:")) {
+      props.onSelect({ kind: "found", url: value.slice("found:".length) });
+    }
   };
   return (
     <div class="flex flex-col gap-1.5" data-testid="cover-picker">

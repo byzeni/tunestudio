@@ -1,18 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  FEATURES,
-  features,
-  goldenProbabilities,
-  lyricsKey,
-  markGolden,
-  pick,
-  PICK,
-  structure,
-  type LoudTrack,
-  type PickOptions,
-  type Structure,
-} from "./golden";
+import { FEATURES, features, goldenProbabilities, lyricsKey, markGolden, pick, PICK, structure } from "./golden";
+import type { LoudTrack, PickOptions, Structure } from "./golden";
 import { callsOf, goldenSongs, loadGolden } from "./goldens";
 import type { Grid } from "./grid";
 import type { Note } from "./notes";
@@ -33,7 +22,7 @@ const note = (start: number, length: number, pitch: number, text: string): Note 
  * 20 lines: three short notes, a melisma "hold ~ ~" peaking in its middle, a rest, and a long last note. A pitch track
  * singing every note on pitch, the long ones louder.
  */
-function song(): { lines: Note[][]; track: LoudTrack } {
+function song(): { lines: Array<Array<Note>>; track: LoudTrack } {
   const lines = Array.from({ length: 20 }, (_, li) => {
     const s = li * 100;
     return [
@@ -49,13 +38,14 @@ function song(): { lines: Note[][]; track: LoudTrack } {
   const n = 20 * 100 * 5 + 200;
   const midi = new Float32Array(n).fill(Number.NaN);
   const rms = new Float32Array(n).fill(-60);
-  for (const line of lines)
+  for (const line of lines) {
     for (const x of line) {
       const a = Math.trunc(x.start * 0.05 * 100);
       const b = Math.trunc((x.start + x.length) * 0.05 * 100);
       midi.fill(x.pitch + 60, a, b);
       rms.fill(x.length > 10 ? -20 : -30, a, b);
     }
+  }
   return { lines, track: { times: Float64Array.from({ length: n }, (_, i) => i * 0.01), midi, rms } };
 }
 
@@ -67,7 +57,7 @@ const output = (proba: ArrayLike<number>) =>
   });
 
 /** `structure` of n notes a second apart, one melisma and line each unless given. */
-function spaced(n: number, melisma?: number[], line?: number[], text?: number[]): Structure {
+function spaced(n: number, melisma?: Array<number>, line?: Array<number>, text?: Array<number>): Structure {
   const lines = line ?? Array.from({ length: n }, (_, k) => k);
   return {
     start: Float64Array.from({ length: n }, (_, k) => k),
@@ -85,7 +75,9 @@ function spaced(n: number, melisma?: number[], line?: number[], text?: number[])
 
 const filled = (n: number, value: number, set: Record<number, number> = {}) => {
   const out = new Float64Array(n).fill(value);
-  for (const [k, v] of Object.entries(set)) out[Number(k)] = v;
+  for (const [k, v] of Object.entries(set)) {
+    out[Number(k)] = v;
+  }
   return out;
 };
 
@@ -186,7 +178,9 @@ describe("golden notes", () => {
       line.map((li) => li % 4),
     ); // 4 lyrics, 5 times each
     const likely = new Float64Array(100);
-    for (let li = 0; li < 20; li++) likely[li * 5 + 4] = li % 4 === 0 ? 0.9 : 0.5;
+    for (let li = 0; li < 20; li++) {
+      likely[li * 5 + 4] = li % 4 === 0 ? 0.9 : 0.5;
+    }
     const capped = pick(likely, s, { ...PICK, start: "any", runs: null, spread: null, repeat_cap: 2 });
     expect([new Set(capped.map((k) => line[k]!).filter((li) => li % 4 === 0)).size, capped.length]).toEqual([2, 12]);
   });
@@ -213,7 +207,7 @@ const untagged = <T extends object>(x: T & { $type?: string }): T => {
   const { $type: _, ...rest } = x;
   return rest as T;
 };
-const noteLines = (raw: unknown) => (raw as (Note & { $type: string })[][]).map((line) => line.map(untagged));
+const noteLines = (raw: unknown) => (raw as Array<Array<Note & { $type: string }>>).map((line) => line.map(untagged));
 const numbers = (x: unknown) => Array.from(x as ArrayLike<number | bigint>, Number);
 
 describe.skipIf(!goldenSongs().length)("golden notes against the PoC", () => {
@@ -230,7 +224,9 @@ describe.skipIf(!goldenSongs().length)("golden notes against the PoC", () => {
       let differ = 0;
       let worst = 0;
       X.forEach((x, i) => {
-        if (x !== want[i]) differ++;
+        if (x !== want[i]) {
+          differ++;
+        }
         worst = Math.max(worst, Math.abs(x - want[i]!) / Math.max(1, Math.abs(want[i]!)));
       });
       expect(worst).toBeLessThan(1e-6);
