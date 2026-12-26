@@ -201,8 +201,8 @@ export default function SettingsScreen() {
                     size="lg"
                     placeholder="Your name"
                     value={settings().chart.creator}
-                    onChange={(event) => {
-                      const creator = event.currentTarget.value.trim();
+                    onCommit={(text) => {
+                      const creator = text.trim();
                       if (creator !== settings().chart.creator) {
                         setChart({ creator });
                       }
