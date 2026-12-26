@@ -151,7 +151,7 @@ export default defineConfig({
       "**/test-results/**",
       ".local/**",
       "**/.repro/**",
-      "bun.lock",
+      "pnpm-lock.yaml",
       ".claude/skills/**",
     ],
     overrides: [

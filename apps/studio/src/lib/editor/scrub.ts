@@ -195,5 +195,3 @@ export function createScrub(options: {
     },
   };
 }
-
-export type Scrub = ReturnType<typeof createScrub>;

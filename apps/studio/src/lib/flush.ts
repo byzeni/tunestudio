@@ -11,7 +11,7 @@ interface FlushGlobals {
   onFlushRequest?: (handler: FlushHandler) => () => void;
 }
 
-// Missing when the renderer runs in a plain browser (`bun run dev:vite`).
+// Missing when the renderer runs in a plain browser (`pnpm dev:vite`).
 const globals = window.tunestudio as FlushGlobals | undefined;
 
 /** Makes `handler` run when main asks to save before closing; returns a function that stops it. */

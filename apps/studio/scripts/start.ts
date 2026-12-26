@@ -4,7 +4,7 @@ import path from "node:path";
 import electronPath from "electron";
 
 /**
- * Runs the production build (`bun run build`) in Electron without packaging it: the renderer
+ * Runs the production build (`pnpm build`) in Electron without packaging it: the renderer
  * is served from `dist/` on the app:// scheme, exactly like in a packaged app.
  */
 const root = path.resolve(import.meta.dirname, "..");

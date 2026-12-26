@@ -43,16 +43,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
         with:
-          bun-version-file: package.json
+          package_json_file: package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
 
       # The app shows package.json's version in development, so a release's tag has to match it.
       - name: Check the tag matches the app's version
         if: inputs.tag != ''
         run: |
-          version="v$(bun -p "require('./package.json').version")"
+          version="v$(node -p "require('./package.json').version")"
           if [ "$version" != "$TUNESTUDIO_VERSION" ]; then
             echo "::error::The tag $TUNESTUDIO_VERSION doesn't match apps/studio/package.json's version ($version)."
             exit 1
@@ -98,10 +104,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends libvulkan-dev
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Build and package
-        run: bun run package
+        run: pnpm package
 
       # The release keeps the installers; the artifacts only carry them to it (or to whoever runs a dry run), and
       # count against the account's storage while they last.

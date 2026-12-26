@@ -170,5 +170,3 @@ export function createTones(options: {
     },
   };
 }
-
-export type Tones = ReturnType<typeof createTones>;

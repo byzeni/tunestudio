@@ -1,8 +1,8 @@
 /**
  * Screenshots of the start screen, the song import and the project screen, for design review:
- *   node e2e/shots.ts [prod|dev]   (prod: run `bun run build` first; dev: starts Vite itself)
+ *   node e2e/shots.ts [prod|dev]   (prod: run `pnpm build` first; dev: starts Vite itself)
  * Images land in `<repo>/.local/shots/<mode>/` (gitignored). Runs under Node, since
- * Playwright's Electron driver doesn't connect under Bun. Dialogs are stubbed; nothing shows.
+ * Dialogs are stubbed; nothing shows.
  */
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
@@ -21,7 +21,7 @@ fs.mkdirSync(outDir, { recursive: true });
 
 async function startVite(): Promise<{ url: string; process: ChildProcess }> {
   const url = `http://localhost:${DEV_SERVER_PORT}`;
-  const vite = spawn("bunx", ["vp", "dev"], { cwd: appDir, stdio: "ignore" });
+  const vite = spawn(path.join(appDir, "node_modules/.bin/vp"), ["dev"], { cwd: appDir, stdio: "ignore" });
   for (let attempt = 0; attempt < 100; attempt++) {
     try {
       await fetch(url);

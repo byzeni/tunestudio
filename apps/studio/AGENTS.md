@@ -9,22 +9,22 @@
 ## Setup & Run
 
 ```bash
-bun run dev              # Vite (:1430, strict) + main process in watch mode + Electron; restarts on main changes
-bun run dev:vite         # renderer only, in a browser (no preload: platform reads as "browser")
-bun run build            # vite build (dist/) + main/preload bundle (dist-electron/)
-bun run start            # run the production build in Electron (renderer on app://tunestudio)
-bun run package:dir      # build + unpacked app in release/ (ad-hoc signed on macOS)
-bun run package          # build + installer for this OS (dmg / nsis / AppImage), checked (scripts/check-package.ts)
-bun run typecheck        # route tree, main process, e2e, renderer
-bun run test             # Vitest: unit + ui + electron projects (no build needed)
-bun run test:watch       # Vitest in watch mode
-bun run test:e2e         # Playwright end-to-end tests against the build (run `build` first; root turbo does)
-bun run native:build     # the Rust addon (needs a Rust toolchain); `dev` runs this first
-bun run native:test      # the addon's Rust tests (STFT round trip, chunk stitching)
-bun run native:build:release  # optimized; `build` runs this
-bun run shots            # screenshots of every start-screen state to ../../.local/shots/prod (build first)
+pnpm dev              # Vite (:1430, strict) + main process in watch mode + Electron; restarts on main changes
+pnpm dev:vite         # renderer only, in a browser (no preload: platform reads as "browser")
+pnpm build            # vite build (dist/) + main/preload bundle (dist-electron/)
+pnpm start            # run the production build in Electron (renderer on app://tunestudio)
+pnpm package:dir      # build + unpacked app in release/ (ad-hoc signed on macOS)
+pnpm package          # build + installer for this OS (dmg / nsis / AppImage), checked (scripts/check-package.ts)
+pnpm typecheck        # route tree, main process, e2e, renderer
+pnpm test             # Vitest: every project (no build needed)
+pnpm test:watch       # Vitest in watch mode
+pnpm test:e2e         # Playwright end-to-end tests against the build (run `build` first; the root script does)
+pnpm native:build     # the Rust addon (needs a Rust toolchain); `dev` runs this first
+pnpm native:test      # the addon's Rust tests (STFT round trip, chunk stitching)
+pnpm native:build:release  # optimized; `build` runs this
+pnpm shots            # screenshots of every start-screen state to ../../.local/shots/prod (build first)
 node e2e/shots.ts dev    # the same against the dev server (starts Vite itself)
-bun run shots:readme -- <audio>  # README screenshots in docs/images from a real chart (see e2e/readme-shots.ts)
+pnpm shots:readme <audio>  # README screenshots in docs/images from a real chart (see e2e/readme-shots.ts)
 ```
 
 ## Patterns & Conventions
@@ -95,7 +95,7 @@ electron/
 ├── logger.ts             # Log file in Electron's logs dir (renderer warnings/errors land here too)
 └── menu.ts               # Application menu and the text-field context menu
 scripts/                  # dev loop, main-process bundling, packaging, start, shared icons plugin, licenses/ (third-party notices)
-tests/                    # Vitest setup (setup.ui.ts)
+tests/                    # Vitest setups (setup.ui.ts, setup.browser.ts) and the browser tests' mouse
 e2e/                      # Playwright tests (*.spec.ts), launch helper, screenshot script
 components.json           # shadcn CLI config (base-nova style, `~` aliases)
 resources/icons/          # App icon: icon.svg → icon.png (macOS, with Apple's margin), icon-full.svg → icon-full.png (Windows, Linux)
@@ -255,10 +255,10 @@ resources/icons/          # App icon: icon.svg → icon.png (macOS, with Apple's
 
 ### Native addon, models and voice separation (`native/`, `electron/native/`, `electron/models/`, `electron/separation/`)
 
-- `native/` is a Rust napi-rs addon: `separateVocals` (Mel-Band RoFormer through ONNX Runtime, the `ort` crate) and `transcribe` (whisper.cpp through whisper-rs). `bun run native:build` (`scripts/native.ts`) builds it with napi, writes the generated `index.cjs`/`index.d.ts` (types come from `#[napi(object)]`; don't edit them) and copies the GPU libraries ONNX Runtime loads from `target/<this machine's triple>/` next to the `.node`, failing when one is missing: `libwebgpu_dawn` (Apple Silicon, x64 Linux), `webgpu_dawn.dll` + `dxcompiler.dll` (x64 Windows), `DirectML.dll` (Windows on ARM). On Windows it also copies Microsoft's C++ runtime (`msvcp140*.dll`, `vcruntime140*.dll`, which the addon, Dawn and DXC link) from Visual Studio's redistributable files: Electron doesn't ship it and not every PC has it. It refuses Intel Macs. ONNX Runtime's Windows builds also link the system's DirectML. There it passes CMake's release flags (`/O2`) itself: the cmake crate drops them for MSVC, and whisper.cpp ran 12 times slower unoptimized. Release builds compile whisper.cpp with `GGML_NATIVE=OFF` (x64 needs AVX2/FMA, ARM the base set) so they run on other machines' processors; that only applies when whisper-rs-sys is rebuilt (`cargo clean -p whisper-rs-sys --release`). `bun run package` refuses another architecture than the machine's (the addon is built for it). Packaged, all of it goes to `resources/native` (outside the archive); `Native` (`electron/native/native.ts`) loads it on first use. Which libraries each system gets is `GPU_LIBRARIES` (`scripts/native-libraries.ts`); after packing, `scripts/check-package.ts` checks they, the addon and the archive's files are there (no source maps) and loads the addon with Node, failing the build otherwise. Releases are built by GitHub Actions (root `AGENTS.md`, CI and Releasing).
+- `native/` is a Rust napi-rs addon: `separateVocals` (Mel-Band RoFormer through ONNX Runtime, the `ort` crate) and `transcribe` (whisper.cpp through whisper-rs). `pnpm native:build` (`scripts/native.ts`) builds it with napi, writes the generated `index.cjs`/`index.d.ts` (types come from `#[napi(object)]`; don't edit them) and copies the GPU libraries ONNX Runtime loads from `target/<this machine's triple>/` next to the `.node`, failing when one is missing: `libwebgpu_dawn` (Apple Silicon, x64 Linux), `webgpu_dawn.dll` + `dxcompiler.dll` (x64 Windows), `DirectML.dll` (Windows on ARM). On Windows it also copies Microsoft's C++ runtime (`msvcp140*.dll`, `vcruntime140*.dll`, which the addon, Dawn and DXC link) from Visual Studio's redistributable files: Electron doesn't ship it and not every PC has it. It refuses Intel Macs. ONNX Runtime's Windows builds also link the system's DirectML. There it passes CMake's release flags (`/O2`) itself: the cmake crate drops them for MSVC, and whisper.cpp ran 12 times slower unoptimized. Release builds compile whisper.cpp with `GGML_NATIVE=OFF` (x64 needs AVX2/FMA, ARM the base set) so they run on other machines' processors; that only applies when whisper-rs-sys is rebuilt (`cargo clean -p whisper-rs-sys --release`). `pnpm package` refuses another architecture than the machine's (the addon is built for it). Packaged, all of it goes to `resources/native` (outside the archive); `Native` (`electron/native/native.ts`) loads it on first use. Which libraries each system gets is `GPU_LIBRARIES` (`scripts/native-libraries.ts`); after packing, `scripts/check-package.ts` checks they, the addon and the archive's files are there (no source maps) and loads the addon with Node, failing the build otherwise. Releases are built by GitHub Actions (root `AGENTS.md`, CI and Releasing).
 - Whisper runs on the GPU: Metal on macOS, Vulkan on x64 Windows and Linux (`cfg(vulkan)` from `build.rs`, whisper-rs's `vulkan` feature), the CPU elsewhere. Building it there needs the Vulkan SDK (`VULKAN_SDK`; CI installs LunarG's, `VULKAN_VERSION` in `build-app.yaml`, plus `libvulkan-dev` on Linux) and on Windows Ninja on the PATH: `scripts/native.ts` builds whisper.cpp with it, since ggml's shader generator (a CMake project of its own) finds no compiler inside a Visual Studio build. That project's test compile also lands past Windows' 260-character paths inside the checkout, so on Windows Cargo builds into `<drive>:\tsbuild` (`CARGO_TARGET_DIR` overrides it; at most about 26 characters). The addon doesn't link the Vulkan loader, or a PC without a GPU driver couldn't load it at all: `native/src/vulkan.rs` defines the three Vulkan functions ggml calls by name and opens the loader on first use; without one, `vkEnumerateInstanceVersion` fails and whisper.cpp stays on the CPU. `scripts/check-package.ts` fails the build when the addon links anything Vulkan (a whisper.cpp update calling another function by name would: add it to `vulkan.rs`). A GPU that can't take the model (too little memory) falls back to the CPU too (`Transcribe::start`).
 - Separation runs on the GPU where ort ships a runtime for it (`cfg(gpu)` from `build.rs`, features in `Cargo.toml`): WebGPU (Metal, Direct3D 12, Vulkan) on Apple Silicon and x64 Windows/Linux, DirectML on Windows on ARM, none on Linux on ARM. Intel Macs aren't supported: ort has no runtime for them. It falls back to the CPU when the GPU fails (`Stems.device` says which, `gpuProblem` why; logged). Not Core ML: ONNX Runtime's Core ML backend can't run this model (shape error, or 100+ partitions and minutes per song). `ort` picks Core ML on macOS by default even for "CPU only" sessions, so the CPU path sets `AutoDevicePolicy::PreferCPU` (pykeio/ort#662). `build.rs` links clang's runtime on macOS: ONNX Runtime's `@available` checks need it and a Node addon would otherwise call a null pointer at startup.
-- The STFT/iSTFT and chunking (8 s chunks every 6 s, 0.8 s crossfades, `stitch`) are ours in Rust, with tests (`bun run native:test`); the ONNX graph is only the network. Output matches the PyTorch reference (checked against a Python ONNX Runtime run); a 3-minute song takes about 40 s on an M5 Pro GPU, 3 minutes on its CPU.
+- The STFT/iSTFT and chunking (8 s chunks every 6 s, 0.8 s crossfades, `stitch`) are ours in Rust, with tests (`pnpm native:test`); the ONNX graph is only the network. Output matches the PyTorch reference (checked against a Python ONNX Runtime run); a 3-minute song takes about 40 s on an M5 Pro GPU, 3 minutes on its CPU.
 - Models (`models.ts`) are downloaded on first use from Hugging Face at a pinned revision, checked against their SHA-256 and size, into `<data>/models`: `mel-roformer.fp16.onnx` (audiojs export of Kimberley Jensen's vocals model, MIT, 464 MB) and `ggml-large-v3-turbo-q5_0.bin` (574 MB). `models.status` tells the dialog whether the download is part of the checklist. `installed.json` records each download's checksum and date, so a model only counts when it is the version this app pins (same size isn't enough: an update with a new pin downloads again); files from before the record are checked once by checksum and adopted with their file date. Each `ModelSource` has its `version` (release tag or pinned revision), `credit` and `license`. Settings lists them by feature (`models.list`/`download`/`remove`, `features.ts`; feature names in `src/lib/models.ts`) with versions, licenses and the download date, each downloadable ahead of time or removable to free the space; there is no update check (pins change with the app); sizes shown are binary like every file size in the app (547 MB for Whisper). Downloads and unpacked zips a crash or a quit cut off (`.<file>.<id>.download`, `.unpack`) are removed at startup.
 - `separateStems` (`separation.ts`) decodes the song to raw 44.1 kHz float samples with our FFmpeg and separates the vocals; the instrumental is the song minus the vocals (no second model run). Both are encoded in the audio format, at the song's own bitrate but no more than the setting, and saved as `[VOC]` and `[INSTR]` (source `generated`).
 - Listening (`listening/`): "Heard in the song" in the Lyrics stage (`drafts.listen`), picked when LRCLIB has nothing but only started by its "Listen to the song" button, in the song's language; Next waits while it runs. Whisper hears the separated vocals (16 kHz mono), only where something is sung (`voicedRanges`: loudness against the song's loud parts, breaths kept inside a line, stretches under 1 s dropped, nearby lines grouped up to 28 s). The addon votes on the language over the six longest stretches; "Several languages" (`mixed`) detects it per stretch (own language from 50% sure). `lyricsLines` drops what Whisper makes up (captions, low confidence, a word stretched over seconds) and splits run-on sentences at commas into lines of about 40 characters. Stored as lyrics with producer `whisper` and the language in the params. About 10 to 17 s per song on an M5 Pro. Language detection itself can't be interrupted (whisper.cpp has no abort there); cancelling takes effect after it, a few seconds at most.
@@ -368,7 +368,7 @@ resources/icons/          # App icon: icon.svg → icon.png (macOS, with Apple's
 - Shortcuts only where they clearly help (the editor's are listed under The editor). Projects take Enter, Shift+F10 / menu key and Delete
 - No "coming soon" placeholders: show only what exists
 
-### Dev loop (`bun run dev`)
+### Dev loop (`pnpm dev`)
 
 - Renderer edits hot-update through Vite with Solid's refresh (built into the Solid Vite plugin, dev only): a
   component edit keeps the page and other components' state; CSS and token edits apply in place
@@ -377,30 +377,33 @@ resources/icons/          # App icon: icon.svg → icon.png (macOS, with Apple's
   restart, which loads the newest bundle); if only the preload changed, the windows reload instead
 - If Vite doesn't answer within 30 s, or exits (e.g. port 1430 taken), the loop stops with a message and exit
   code 1. Closing the app or Ctrl+C stops Vite, esbuild and Electron
-- `bun run dev -- -- --remote-debugging-port=9333` (from the root) passes flags on to Electron
+- `pnpm dev --remote-debugging-port=9333` (from the root) passes flags on to Electron
 
 ### Testing
 
 - Vitest projects are by extension: `unit` = `src/**/*.test.ts` (node), `ui` = `src/**/*.test.tsx` (jsdom, Solid's
-  browser dev build without HMR wrappers, `tests/setup.ui.ts`), `electron` = `electron/**/*.test.ts` (node).
-  `scripts` = `scripts/**/*.test.ts` (node). `bunx vitest run --project ui` runs one. A `.test.tsx` under `--project unit` prints "No test files found" and exits
+  browser dev build without HMR wrappers, `tests/setup.ui.ts`), `browser` = `src/**/*.browser.test.tsx` (headless Chromium with the app's
+  styles, `tests/setup.browser.ts`), `electron` = `electron/**/*.test.ts` (node).
+  `scripts` = `scripts/**/*.test.ts` (node). `pnpm exec vp test run --project ui` runs one. A `.test.tsx` under `--project unit` prints "No test files found" and exits
   green: that is not a pass
-- Smallest proof first (`bunx vitest run src/lib/youtube.test.ts`), then `bun run test`, then `bun run test:e2e`
+- Smallest proof first (`pnpm exec vp test run src/lib/youtube.test.ts`), then `pnpm test`, then `pnpm test:e2e`
 - Component tests render with `@solidjs/testing-library` (the Solid 2 beta), query by role and accessible name, and
   drive the UI with `@testing-library/user-event`. Don't mock the unit under test; Node tests of main-process code
   mock only `electron` itself
 - Logic worth testing lives in plain modules (`src/lib`, `electron/csp.ts`) so the `unit`/`electron` projects can
   cover it without a DOM; a test that needs a timeout or sleep to pass is wrong
+- Anything that depends on layout, hit testing or pointer capture goes in a `*.browser.test.tsx`, moving the real mouse
+  with `commands.mouse` (`tests/mouse-command.ts`), not into jsdom with a faked `getBoundingClientRect`
 - Effects are tested with `@effect/vitest` (`it.effect`), providing test layers for services
   (`Layer.succeed(AppLog, ...)`) instead of mocking; see `electron/rpc/procedures.test.ts`
 - RPC handlers are tested through the renderer's real client over a Node MessageChannel (`connectClient` in
   `electron/rpc/test-client.ts`), so encoding, errors and cancelling are covered; component tests mock
   `~/lib/native/client` instead
 - Playwright e2e (`e2e/*.spec.ts`) drives the built Electron app; keep it to smoke flows that need the real shell
-- E2e and `bun run shots` launch the app with `TUNESTUDIO_BACKGROUND=1`: the window is never shown and never takes
+- E2e and `pnpm shots` launch the app with `TUNESTUDIO_BACKGROUND=1`: the window is never shown and never takes
   focus (no Dock icon), pages still render for screenshots. `TUNESTUDIO_E2E_SHOW=1` shows it when debugging. Take
   screenshots only when a visual check is actually needed
-- `bun run shots:readme -- <audio>` (after `build`) makes the README's screenshots from a real chart: the public
+- `pnpm shots:readme <audio>` (after `build`) makes the README's screenshots from a real chart: the public
   domain "Amazing Grace" recording named in `e2e/readme-shots.ts` (not committed; download it), imported, separated and
   charted through the audio file flow with the lyrics in the script. It runs online with its own data folder in
   `.local/readme-shots`, seeded with the dev app's models and tools (`TUNESTUDIO_README_MODELS` points elsewhere), keeps
@@ -409,10 +412,8 @@ resources/icons/          # App icon: icon.svg → icon.png (macOS, with Apple's
 - E2e never touches the system clipboard: `stubDesktop` makes main's `clipboard` a string in main (`clipboardText`
   reads it) and gives each page's copy/cut/paste events a DataTransfer of their own, whose text goes to main through
   the preload. Wait for what main did (`expect.poll` on main-process state) rather than sleeping
-- Turbo runs tasks in strict env mode: only listed variables reach them. `apps/studio/turbo.json` passes `TUNESTUDIO_*`
-  to `test`, `test:e2e` and `dev` (so `TUNESTUDIO_CHART_GOLDENS=… bun run test` from the root runs the golden tests);
-  `GGML_NATIVE` is part of the build's hash, and the build's cached outputs include the addon and its GPU libraries. A
-  new variable a task reads goes there too
+- Tasks run uncached and with your whole environment, so `TUNESTUDIO_CHART_GOLDENS=… pnpm test` from the root runs the
+  golden tests
 
 ## ui-sdk
 
@@ -435,14 +436,12 @@ a person), `data-agent-secret` (an agent may fill it but never read it) and `dat
 it, like the confirm dialog itself). Agents only see ui-sdk parts, by their accessible names: no plain `<button>`,
 and per-row actions named for their row ("Replace vocals"). Each component test file that checks this creates its
 own `createAgent()` (see `nav-rail.test.tsx`). Repros of suspected bugs live in `.repro/` (gitignored):
-run `bunx vite` and open `http://localhost:1430/.repro/<name>.html`. Report them at https://github.com/vercel-labs/ui.
+run `pnpm exec vp dev` and open `http://localhost:1430/.repro/<name>.html`. Report them at https://github.com/vercel-labs/ui.
 
 ## Common Gotchas
 
 - Terminals inside Electron-based editors may export `ELECTRON_RUN_AS_NODE=1`; the scripts strip it, clear it when
   running Electron by hand
-- Playwright's Electron driver doesn't connect when run by Bun: `e2e/shots.ts` runs under Node (`bun run shots`
-  does that), tests under `playwright test`
 - Development data lives in `Tune Studio Dev` (userData/logs), releases in `Tune Studio`; `TUNESTUDIO_DATA_DIR`
   moves it (tests use a temp dir, so they never collide with a running copy)
 - Electron downloads its binary on first `require("electron")`, not on install
@@ -452,5 +451,5 @@ run `bunx vite` and open `http://localhost:1430/.repro/<name>.html`. Report them
 ## Pre-PR Checks
 
 ```bash
-bun run lint && bun run format:check && bun run typecheck && bun run test && bun run test:e2e
+pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm test:e2e
 ```

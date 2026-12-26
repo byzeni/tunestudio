@@ -1,7 +1,7 @@
 /**
  * Builds the native addon (`native/`) with napi and puts the libraries it loads at runtime next
  * to it, where the app looks for them:
- *   bun scripts/native.ts [--release]
+ *   node scripts/native.ts [--release]
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

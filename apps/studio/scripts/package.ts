@@ -1,6 +1,6 @@
 /**
  * Builds and packages the app with electron-builder for the current platform:
- *   bun scripts/package.ts [--arch arm64|x64] [--dir]
+ *   node scripts/package.ts [--arch arm64|x64] [--dir]
  * `--dir` only produces the unpacked app. The version comes from `TUNESTUDIO_VERSION` or
  * package.json. Installers are unsigned for now (ad-hoc signature on macOS). On macOS the app also goes into a
  * `.app.tar.gz` next to the dmg: what the app's updater installs (`electron/updates/`).
@@ -14,8 +14,8 @@ import type { FuseV1Config } from "@electron/fuses";
 import { Arch, build, Platform } from "electron-builder";
 import type { Configuration } from "electron-builder";
 
-import { APP_ID, COPYRIGHT, PRODUCT_NAME } from "../electron/identity";
-import packageJson from "../package.json";
+import { APP_ID, COPYRIGHT, PRODUCT_NAME } from "../electron/identity.ts";
+import packageJson from "../package.json" with { type: "json" };
 import { checkPackage } from "./check-package.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -44,7 +44,7 @@ const arch = archName === "arm64" ? Arch.arm64 : Arch.x64;
 const dirOnly = args.includes("--dir");
 
 const version = (process.env.TUNESTUDIO_VERSION || packageJson.version).replace(/^v/, "");
-const electronVersion: string = (await import("electron/package.json")).default.version;
+const electronVersion: string = (await import("electron/package.json", { with: { type: "json" } })).default.version;
 
 function run(command: string, commandArgs: Array<string>) {
   execFileSync(command, commandArgs, { cwd: root, stdio: "inherit", shell: process.platform === "win32" });
@@ -52,7 +52,7 @@ function run(command: string, commandArgs: Array<string>) {
 
 /**
  * Stages a self-contained app directory: everything is bundled, so it needs no
- * node_modules, and electron-builder doesn't have to understand the Bun workspace.
+ * node_modules, and electron-builder doesn't have to understand the pnpm workspace.
  */
 function stage() {
   fs.rmSync(stageDir, { recursive: true, force: true });
@@ -195,7 +195,7 @@ let packedDir: string | undefined;
 const platform =
   process.platform === "darwin" ? Platform.MAC : process.platform === "win32" ? Platform.WINDOWS : Platform.LINUX;
 
-run("bun", ["run", "build"]);
+run("pnpm", ["build"]);
 stage();
 // Building from the staging directory keeps the workspace's node_modules out of the app.
 await build({ projectDir: stageDir, targets: platform.createTarget(null, arch), config, publish: "never" });

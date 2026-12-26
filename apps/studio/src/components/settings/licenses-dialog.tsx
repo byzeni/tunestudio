@@ -130,7 +130,7 @@ function NoticeGroups(props: { notices: Notices; query: string; onShowModels: ()
     <>
       <Show when={!props.notices.generated}>
         <Note tone="warning" testid="licenses-not-built">
-          The list is made when the app is built. Run bun run build to see it here.
+          The list is made when the app is built. Run pnpm build to see it here.
         </Note>
       </Show>
       <Show when={nothing()}>

@@ -1,5 +1,5 @@
 /**
- * Prepares a release on main: `bun run release 0.2.0` sets the app's version in apps/studio/package.json, commits it
+ * Prepares a release on main: `pnpm run release 0.2.0` sets the app's version in apps/studio/package.json, commits it
  * and tags the commit `v0.2.0`. Pushing the tag starts `.github/workflows/draft-release.yaml`.
  */
 import { execFileSync } from "node:child_process";
@@ -18,7 +18,7 @@ const git = (...args: Array<string>) => execFileSync("git", args, { cwd: root, e
 
 const version = process.argv[2]?.replace(/^v/, "");
 if (!version || !/^\d+\.\d+\.\d+$/.test(version)) {
-  fail("Usage: bun run release <major.minor.patch>");
+  fail("Usage: pnpm run release <major.minor.patch>");
 }
 const tag = `v${version}`;
 

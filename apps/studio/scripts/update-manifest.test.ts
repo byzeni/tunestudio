@@ -38,7 +38,7 @@ const RELEASE = {
 
 function run(folder: string, version: string) {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
-  execFileSync("bun", [script, folder, version], {
+  execFileSync(process.execPath, [script, folder, version], {
     env: { ...process.env, TUNESTUDIO_UPDATE_KEY: privateKey.export({ type: "pkcs8", format: "pem" }).toString() },
     stdio: "pipe",
   });

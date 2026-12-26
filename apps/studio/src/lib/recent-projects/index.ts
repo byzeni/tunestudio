@@ -31,7 +31,7 @@ export function toEntry(project: RecentProject): RecentProjectEntry {
 }
 
 /**
- * The recent projects from main, newest first. A plain browser (`bun run dev:vite`) has no
+ * The recent projects from main, newest first. A plain browser (`pnpm dev:vite`) has no
  * main process and no recents.
  */
 export async function loadRecentProjects(): Promise<Array<RecentProject>> {

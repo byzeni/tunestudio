@@ -1,6 +1,6 @@
 /**
  * The README's screenshots, from a real chart the app makes itself:
- *   bun run shots:readme -- <audio file>   (or TUNESTUDIO_README_SONG=<audio file>; run `bun run build` first)
+ *   pnpm shots:readme <audio file>   (or TUNESTUDIO_README_SONG=<audio file>; run `pnpm build` first)
  *
  * The song is "Amazing Grace" (John Newton, 1779; the last verse from "Uncle Tom's Cabin", 1852), as sung by Southern
  * Aire of the United States Air Force Reserve Band (2002). The recording is a work of the US federal government, in the
@@ -17,7 +17,6 @@
  * the chart) and kept, so a second run only takes the pictures (all but the new-project one, taken while making them);
  * delete `.local/readme-shots` to make them again.
  * Raw shots land in `.local/readme-shots/raw`, the README's (downscaled with `sips`, macOS) in `<repo>/docs/images`.
- * Runs under Node, since Playwright's Electron driver doesn't connect under Bun.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

@@ -1,0 +1,23 @@
+packages:
+  - apps/*
+  - packages/*
+
+catalog:
+  "@types/node": ^24.19.2
+  typescript: 7.1.2
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  vite-plus: 1.12.0
+  vitest: 5.1.2
+
+# Vite+ ships its own Vite. A second copy would also duplicate Vitest and its types.
+overrides:
+  vite: "catalog:"
+
+# A compromised release is public for a day before it can reach us.
+minimumReleaseAge: 1440
+
+# Which packages' install scripts run. electron-winstaller's only prepares Squirrel installers, which we don't make.
+allowBuilds:
+  electron: true
+  electron-winstaller: false
+  esbuild: true

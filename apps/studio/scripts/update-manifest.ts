@@ -1,6 +1,6 @@
 /**
  * Writes a release's update feed (`electron/updates/manifest.ts`) in the release job:
- *   bun scripts/update-manifest.ts <folder> <version>
+ *   node scripts/update-manifest.ts <folder> <version>
  * Finds the update files among the release's files in `<folder>` (at any depth), and writes `latest.json` (their
  * names as GitHub stores them, sizes and SHA-256) and `latest.json.sig` (its Ed25519 signature) into the folder. The
  * private key comes from `TUNESTUDIO_UPDATE_KEY` (PKCS #8 PEM, `scripts/update-key.ts`). Every system must have its
@@ -15,7 +15,7 @@ import type { UpdateFile } from "../electron/updates/manifest.ts";
 
 const [folder, tag] = process.argv.slice(2);
 if (!folder || !tag) {
-  throw new Error("Usage: bun scripts/update-manifest.ts <folder> <version>");
+  throw new Error("Usage: node scripts/update-manifest.ts <folder> <version>");
 }
 const version = tag.replace(/^v/, "");
 const key = process.env.TUNESTUDIO_UPDATE_KEY;

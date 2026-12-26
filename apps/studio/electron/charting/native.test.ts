@@ -1,7 +1,7 @@
 /**
  * The native addon's chart functions against the PoC on real songs. Local only: needs the goldens
  * (TUNESTUDIO_CHART_GOLDENS), the exported models (TUNESTUDIO_CHART_MODELS, a `tst export` folder) and a built addon
- * (`bun run native:build`).
+ * (`pnpm native:build`).
  */
 import fs from "node:fs";
 import { createRequire } from "node:module";

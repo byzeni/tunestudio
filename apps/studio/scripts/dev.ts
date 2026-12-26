@@ -8,9 +8,9 @@ import { setTimeout } from "node:timers/promises";
 import electronPath from "electron";
 import * as esbuild from "esbuild";
 
-import { DEV_RELOAD_MESSAGE } from "../electron/dev-reload";
-import { copyChartingTables, electronBuildOptions } from "./build-electron";
-import { DEV_SERVER_PORT } from "./dev-port";
+import { DEV_RELOAD_MESSAGE } from "../electron/dev-reload.ts";
+import { copyChartingTables, electronBuildOptions } from "./build-electron.ts";
+import { DEV_SERVER_PORT } from "./dev-port.ts";
 
 /**
  * Development loop: starts Vite, bundles the main process and preload in watch mode, restarts
@@ -49,7 +49,7 @@ function shutdown(code: number, reason?: string) {
   process.exit(code);
 }
 
-const native = spawnSync("bun", ["run", "native:build"], {
+const native = spawnSync("pnpm", ["native:build"], {
   cwd: root,
   stdio: "inherit",
   shell: process.platform === "win32",
@@ -59,7 +59,7 @@ if (native.status !== 0) {
   process.exit(native.status || 1);
 }
 
-// Vite+'s own binary, not `bun run dev:vite`: killing a package-manager wrapper can leave
+// Vite+'s own binary, not `pnpm dev:vite`: killing a package-manager wrapper can leave
 // the server behind.
 const vite = spawn(path.join(root, "node_modules/.bin/vp"), ["dev"], {
   cwd: root,

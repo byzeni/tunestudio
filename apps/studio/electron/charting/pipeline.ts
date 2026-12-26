@@ -15,7 +15,7 @@ import { markGolden } from "./golden";
 import { fitGrid, makeGrid, roundTempo, startAtFirstNote, tempoMultiple, toSec } from "./grid";
 import type { Grid } from "./grid";
 import { gameRequest, notesFromGame, syllableSpans } from "./notes";
-import type { GameNote, GameRequest, Note, TraceEntry } from "./notes";
+import type { GameNote, Note, TraceEntry } from "./notes";
 import { pitchTrack } from "./pitch-track";
 import type { FullPitchTrack } from "./pitch-track";
 import { applyEnds, applyPitchShifts, endFeatures, featureMatrix, noteFeatures } from "./refiners";
@@ -388,5 +388,3 @@ export function harmonicPairs(ratios: Float64Array): HarmonicRatios {
     Number.isNaN(ratios[2 * i]!) ? null : ([ratios[2 * i]!, ratios[2 * i + 1]!] as [number, number]),
   );
 }
-
-export type { GameRequest };

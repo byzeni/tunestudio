@@ -1,0 +1,24 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.ts"]
+    },
+    "apps/studio": {
+      "entry": [
+        "electron/main.ts",
+        "electron/preload.ts",
+        "scripts/*.ts",
+        "e2e/*.ts",
+        "src/main.tsx",
+        "src/routes/**/*.tsx"
+      ],
+      "ignore": ["native/index.*"],
+      "ignoreIssues": {
+        "src/components/ui/**": ["files", "exports", "types"]
+      }
+    }
+  },
+  "ignoreBinaries": ["uv", "rustc", "readelf", "sips"],
+  "ignoreExportsUsedInFile": true
+}
