@@ -46,23 +46,16 @@ syllable in order.
 
 ## Results
 
-Measured once on 74 held-out songs, English and German, against their hand-made charts: Tune Studio's chart
-pipeline today (this aligner, the boundary head, the note refiners and some rule changes) vs. its first version
-(the stock aligner, no learned steps):
+Tune Studio's charts, made with this aligner, the boundary head and the
+[note refiners](https://huggingface.co/tuneperfect/tunestudio-note-refiners), against the hand-made charts of 74 English
+and German songs by artists the models never saw (medians, octaves ignored):
 
-| | first version | today | songs better / worse |
-|---|---|---|---|
-| syllable F1 | 0.788 | 0.875 | 66 / 6 |
-| note F1 | 0.609 | 0.698 | 67 / 5 |
-| frame F1 | 0.526 | 0.589 | 60 / 10 |
-| exact pitch | 0.792 | 0.851 | 69 / 4 |
-
-On its own (same pipeline otherwise, 58 development songs), the fine-tuned aligner raised syllable F1 by 0.047 and
-note F1 by 0.029, and the boundary head on top of it syllable F1 by another 0.026.
-
-The first version was measured with syllable-splitting tables that had seen the test charts; today's tables
-were built from the training songs only. That flatters the first version, so the gain is, if anything,
-understated.
+| Metric | Score |
+|---|---|
+| Syllable F1 (starts within 100 ms) | 0.875 |
+| Exact pitch (where both have a note) | 0.851 |
+| Note F1 (start and pitch) | 0.698 |
+| Frame F1 (right pitch at the right time) | 0.589 |
 
 The ONNX files were checked against the PyTorch models: identical CTC alignment paths and syllable-start peaks on
 full songs.
