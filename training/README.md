@@ -323,13 +323,18 @@ it only where it beats the rules.
 
 `splits/` is frozen and committed (song folder names and chart hashes only), grouped by primary artist:
 
-| Split                 | Songs | Used for                                                                                            |
-| --------------------- | ----- | --------------------------------------------------------------------------------------------------- |
-| train                 | 2,667 | training. The first 669 (no `added` stamp in `manifest.json`) are the aligner's and boundary head's |
-| dev                   | 58    | every model decision. Other songs by these artists are in train, so dev is slightly optimistic      |
-| test                  | 80    | **locked**, artists in no other split: only the final report of a model already chosen              |
-| sel                   | 60    | train songs used as a second tuning set next to dev                                                 |
-| lang-&lt;language&gt; | 12-30 | evaluation sets for other languages, never in train/dev/test                                        |
+| Split                      | Songs | Used for                                                                                            |
+| -------------------------- | ----- | --------------------------------------------------------------------------------------------------- |
+| train                      | 2,667 | training. The first 669 (no `added` stamp in `manifest.json`) are the aligner's and boundary head's |
+| dev                        | 58    | every model decision. Other songs by these artists are in train, so dev is slightly optimistic      |
+| test                       | 80    | **locked**, artists in no other split: only the final report of a model already chosen              |
+| sel                        | 60    | train songs used as a second tuning set next to dev                                                 |
+| lang-&lt;language&gt;      | 12-30 | evaluation sets for other languages, never in train/dev/test                                        |
+| lang-&lt;language&gt;-usdb | 7-9   | Portuguese, Spanish, French, Japanese: charts of `TST_TEXTS`'s scored tenth with their USDB audio   |
+
+The `-usdb` sets are USDB songs downloaded with the YouTube audio their chart names (`#AUDIO`/`#VIDEO` `a=` or
+`v=`), one per artist, by artists the syllable tables neither learn from nor are scored on. Songs whose audio
+turned out not to match the chart (under half the charted notes within a semitone of the sung pitch) are left out.
 
 Nothing moves between splits: `tst splits add` assigns songs new in the library (to test if their artist is there,
 else train) and reports charts that changed since. Datasets record their songs with chart hashes and the manifest's
