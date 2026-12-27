@@ -43,14 +43,17 @@ test("an addon the system refuses says why, not napi's advice about npm", async 
 
   const { message } = await loadError();
 
-  expect(message).toContain("Reinstalling the app may help. (");
+  expect(message).toContain("Reinstalling the app may help.");
+  // Only x64 processors can be too old.
+  expect(message.includes("it needs AVX2")).toBe(process.arch === "x64");
   expect(message).toContain(`tunestudio-native.${process.platform}-${process.arch}`);
   expect(message).not.toMatch(/npm|Cannot find/);
   // The log keeps everything the loader tried.
   expect(logged).toHaveLength(1);
   expect(logged[0]).toContain(`[native][ERROR] Loading the audio engine from ${folder}`);
-  expect(logged[0]).toContain(message.slice(message.indexOf("(") + 1, -1));
+  expect(logged[0]).toContain(message.slice(message.lastIndexOf(" (") + 2, -1));
   expect(logged[0]).toContain("Cannot find module");
+  expect(logged[0]).toContain(os.cpus()[0]!.model.trim());
 });
 
 test("a missing addon file is named as missing, with a virus scanner as the likely reason", async () => {

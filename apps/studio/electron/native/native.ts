@@ -40,7 +40,7 @@ export function nativeLayer(folder: string) {
             log.write(
               "ERROR",
               "native",
-              `Loading the audio engine from ${folder} (${os.version()} ${os.release()}): ${reasons.join(" <- ")}`,
+              `Loading the audio engine from ${folder} (${os.version()} ${os.release()}, ${os.cpus()[0]?.model.trim()}): ${reasons.join(" <- ")}`,
             ),
           ),
           Effect.mapError(
@@ -70,5 +70,10 @@ function loadProblem([outer, ...inner]: Array<string>, folder: string) {
   if (inner.length > 0 && !system) {
     return `Its file is missing from ${folder}. A virus scanner may have removed it: allow Tune Studio there, then reinstall the app.`;
   }
-  return `Reinstalling the app may help. (${system ?? outer})`;
+  // Windows only says that a library failed to initialize, in its own language.
+  const processor =
+    process.arch === "x64"
+      ? " If it doesn't, the processor may be too old: it needs AVX2 (Intel since 2013, AMD since 2015)."
+      : "";
+  return `Reinstalling the app may help.${processor} (${system ?? outer})`;
 }
