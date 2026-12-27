@@ -237,7 +237,8 @@ uv run tst eval dev b2 --options '{"boundary_model": ".local/models/boundary/b2.
 ```
 
 Runs of one split share stems, beats, lyrics and alignments, so two runs differ only where their models do. In
-`--options`, `null` switches a learned step off. A song that fails keeps its error in `error.log` in its folder.
+`--options`, `null` for `notefix`, `boundary_model` or `ends_model` switches that step off. A song that fails keeps its
+error in `error.log` in its folder.
 
 ## Judging whether a change is better
 
