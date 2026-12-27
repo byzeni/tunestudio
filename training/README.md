@@ -120,7 +120,8 @@ It runs on whole songs only: charting a passage again leaves golden notes alone.
 - **GAME** by openvpi, release 1.0.3 large: writes the notes from the vocals and the syllable starts.
 - **Syllable tables**: how charters split common words, counted from charts (`tst syllables`), for English, German,
   Spanish, Portuguese, French, Italian, Japanese, Polish, Swedish, Finnish, Chinese and Croatian. Other words and
-  languages follow vowel-group rules. The app gets only the words those rules would split differently.
+  languages follow vowel-group rules, corrected in these languages by patterns learned from their tables. The app gets
+  the patterns and only the words that they, or the table a language borrows loanwords from, would split differently.
 
 ## How good the charts are
 
@@ -296,19 +297,19 @@ Each setting comes from its variable, else `training/tst.toml` (git-ignored, `ts
 relative to the file. Lists are TOML lists in the file and `:`-separated in variables (`;` on Windows). `tst status`
 shows every value and where it came from.
 
-| `tst.toml`       | Variable            | Default                               | What                                                                                                                                                                                          |
-| ---------------- | ------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `paths.library`  | `TST_LIBRARY`       | `.local/library`                      | song library roots: one folder per song with its chart and audio                                                                                                                              |
-| `paths.data`     | `TST_DATA`          | `.local/data`                         | vocal stems (`stems/<song>/`) and datasets                                                                                                                                                    |
-| `paths.stems`    | `TST_STEMS`         |                                       | more `<song>/vocals.flac` + `pitch.npz` folders to reuse                                                                                                                                      |
-| `paths.texts`    | `TST_TEXTS`         |                                       | charts without audio (`<song>/*.txt`), only for the syllable tables (see Data and splits)                                                                                                     |
-| `paths.models`   | `TST_MODELS`        | `.local/models`                       | `aligner/<name>/`, `boundary/<name>.pt`, `notefix/<name>.pkl`, `ends/<name>.pkl`, `game/GAME-1.0.3-large-onnx/` (openvpi's release, unzipped), the separation model (downloaded on first use) |
-| `paths.runs`     | `TST_RUNS`          | `.local/runs`                         | evaluation runs, exports, goldens                                                                                                                                                             |
-| `models.aligner` | `TST_ALIGNER`       | `<models>/aligner/aligner-ft2`        | the aligner the pipeline uses                                                                                                                                                                 |
-| `models.game`    | `TST_GAME`          | `<models>/game/GAME-1.0.3-large-onnx` | GAME's ONNX models                                                                                                                                                                            |
-| `devices.train`  | `TST_DEVICE`        | `auto`                                | training device: `auto` (CUDA when there is one, else CPU), `cuda`, `mps`, `cpu`                                                                                                              |
-| `devices.onnx`   | `TST_ORT_PROVIDERS` | `["CPUExecutionProvider"]`            | GAME's ONNX Runtime providers (comma-separated in the variable)                                                                                                                               |
-|                  | `TST_ONNX`          |                                       | run the learned models from an export folder, as the app does (`--onnx` sets it). Never in the file: it changes what a run measures                                                           |
+| `tst.toml`       | Variable            | Default                               | What                                                                                                                                                                                                               |
+| ---------------- | ------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `paths.library`  | `TST_LIBRARY`       | `.local/library`                      | song library roots: one folder per song with its chart and audio                                                                                                                                                   |
+| `paths.data`     | `TST_DATA`          | `.local/data`                         | vocal stems (`stems/<song>/`) and datasets                                                                                                                                                                         |
+| `paths.stems`    | `TST_STEMS`         |                                       | more `<song>/vocals.flac` + `pitch.npz` folders to reuse                                                                                                                                                           |
+| `paths.texts`    | `TST_TEXTS`         |                                       | charts without audio (`<song>/*.txt`), only for the syllable tables (see Data and splits)                                                                                                                          |
+| `paths.models`   | `TST_MODELS`        | `.local/models`                       | `aligner/<name>/`, `boundary/<name>.pt`, `notefix/<name>.pkl`, `ends/<name>.pkl`, `golden/<name>.pkl`, `game/GAME-1.0.3-large-onnx/` (openvpi's release, unzipped), the separation model (downloaded on first use) |
+| `paths.runs`     | `TST_RUNS`          | `.local/runs`                         | evaluation runs, exports, goldens                                                                                                                                                                                  |
+| `models.aligner` | `TST_ALIGNER`       | `<models>/aligner/aligner-ft2`        | the aligner the pipeline uses                                                                                                                                                                                      |
+| `models.game`    | `TST_GAME`          | `<models>/game/GAME-1.0.3-large-onnx` | GAME's ONNX models                                                                                                                                                                                                 |
+| `devices.train`  | `TST_DEVICE`        | `auto`                                | training device: `auto` (CUDA when there is one, else CPU), `cuda`, `mps`, `cpu`                                                                                                                                   |
+| `devices.onnx`   | `TST_ORT_PROVIDERS` | `["CPUExecutionProvider"]`            | GAME's ONNX Runtime providers (comma-separated in the variable)                                                                                                                                                    |
+|                  | `TST_ONNX`          |                                       | run the learned models from an export folder, as the app does (`--onnx` sets it). Never in the file: it changes what a run measures                                                                                |
 
 ### Data and splits
 
