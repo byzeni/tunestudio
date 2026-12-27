@@ -52,6 +52,20 @@ LANGUAGES = {
 }
 
 
+# preprocess_text splits these languages' text into characters whatever split_size says, but every word is one
+# timing here (and in the app's aligner-text.ts): their words are tokenized like any other language's.
+CHARACTER_SPLIT = ("jpn", "chi")
+
+
+def _word_tokens(text: str, lang: str) -> tuple[list[str], list[str]]:
+    """preprocess_text(text, romanize=True, language=lang, split_size="word") without its split into characters."""
+    from ctc_forced_aligner.text_utils import get_uroman_tokens, split_text, text_normalize
+
+    words = split_text(text, "word")
+    tokens = get_uroman_tokens([text_normalize(w.strip(), lang) for w in words], lang)
+    return [x for t in tokens for x in ("<star>", t)], [x for w in words for x in ("<star>", w)]
+
+
 def romanization(language: str) -> str:
     """The ISO 639-3 code the aligner romanizes `language` ("Portuguese (Brazil)") with."""
     return LANGUAGES.get(language_key(language), "eng")
@@ -202,7 +216,10 @@ def _align_tokens(em: torch.Tensor, stride: float, words: list[str], language: s
 
     tokenizer = _tokenizer()
     lang = romanization(language)
-    tokens, text = preprocess_text(" ".join(words), romanize=True, language=lang, split_size="word")
+    if lang in CHARACTER_SPLIT:
+        tokens, text = _word_tokens(" ".join(words), lang)
+    else:
+        tokens, text = preprocess_text(" ".join(words), romanize=True, language=lang, split_size="word")
     segments, scores, blank = get_alignments(em, tokens, tokenizer)
     spans = get_spans(tokens, segments, blank)
 

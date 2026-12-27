@@ -43,3 +43,17 @@ def test_snap_to_voice_moves_starts_to_loud_singing():
     align.snap_to_voice(words, midi, rms, hop)
     assert words[0].start == pytest.approx(1.2)
     assert words[1].start == 2.0  # already sung at its start
+
+
+def test_japanese_words_are_aligned_as_words():
+    # preprocess_text splits Japanese into characters, so word i would get the timing of character i.
+    tokens, text = align._word_tokens("Daijoubu ore ga ありがとう", "jpn")
+    assert text == ["<star>", "Daijoubu", "<star>", "ore", "<star>", "ga", "<star>", "ありがとう"]
+    assert tokens[1::2] == ["d a i j o u b u", "o r e", "g a", "a r i g a t o u"]
+
+
+def test_word_tokens_are_preprocess_texts_for_other_languages():
+    from ctc_forced_aligner import preprocess_text
+
+    for text, lang in (("Ça va, très bien!", "fra"), ("사랑해 you", "kor"), ("我爱你 ok", "cmn")):
+        assert align._word_tokens(text, lang) == preprocess_text(text, romanize=True, language=lang, split_size="word")
