@@ -330,7 +330,7 @@ it only where it beats the rules.
 | test                       | 80    | **locked**, artists in no other split: only the final report of a model already chosen              |
 | sel                        | 60    | train songs used as a second tuning set next to dev                                                 |
 | lang-&lt;language&gt;      | 12-30 | evaluation sets for other languages, never in train/dev/test                                        |
-| lang-&lt;language&gt;-usdb | 7-9   | Portuguese, Spanish, French, Japanese: charts of `TST_TEXTS`'s scored tenth with their USDB audio   |
+| lang-&lt;language&gt;-usdb | 6-9   | Portuguese, Spanish, French, Japanese: charts of `TST_TEXTS`'s scored tenth with their USDB audio   |
 
 The `-usdb` sets are USDB songs downloaded with the YouTube audio their chart names (`#AUDIO`/`#VIDEO` `a=` or
 `v=`), one per artist, by artists the syllable tables neither learn from nor are scored on. Songs whose audio
