@@ -33,13 +33,27 @@ export function nativeLayer(folder: string) {
           },
           catch: (error) =>
             new EngineUnavailable({
-              message: `Tune Studio's audio engine couldn't be loaded. Reinstalling the app may help. (${
-                error instanceof Error ? error.message : String(error)
-              })`,
+              message: `Tune Studio's audio engine couldn't be loaded. ${loadProblem(error, folder)}`,
             }),
         }),
       );
       return { addon: load } satisfies NativeShape;
     }),
   );
+}
+
+/**
+ * What kept the addon from loading. napi's loader always says "Cannot find native binding" and blames npm; the system's
+ * reason is among its causes, between the builds for other platforms it also looked for.
+ */
+function loadProblem(error: unknown, folder: string) {
+  const reasons: Array<string> = [];
+  for (let cause = error; cause instanceof Error; cause = cause.cause) {
+    reasons.push(cause.message);
+  }
+  const system = reasons.slice(1).find((reason) => !reason.startsWith("Cannot find module"));
+  if (reasons.length > 1 && !system) {
+    return `Its file is missing from ${folder}. A virus scanner may have removed it: allow Tune Studio there, then reinstall the app.`;
+  }
+  return `Reinstalling the app may help. (${system ?? reasons[0] ?? String(error)})`;
 }
