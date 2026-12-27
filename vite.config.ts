@@ -152,6 +152,9 @@ export default defineConfig({
       ".local/**",
       "**/.repro/**",
       "pnpm-lock.yaml",
+      // Release Please writes these.
+      "CHANGELOG.md",
+      ".release-please-manifest.json",
       ".claude/skills/**",
     ],
     overrides: [

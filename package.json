@@ -15,7 +15,6 @@
     "knip": "knip",
     "format": "vp fmt .",
     "format:check": "vp fmt --check .",
-    "release": "node scripts/release.ts",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm knip && pnpm test"
   },
   "devDependencies": {
