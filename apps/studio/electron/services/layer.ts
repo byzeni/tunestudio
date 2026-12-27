@@ -86,7 +86,7 @@ export function studioServices(options: StudioServicesOptions) {
       }).pipe(Layer.provide(Layer.mergeAll(downloads, options.log))),
     options.models ??
       modelsLayer({ folder: options.modelsFolder }).pipe(Layer.provide(Layer.mergeAll(downloads, options.log))),
-    options.native ?? nativeLayer(options.nativeFolder),
+    options.native ?? nativeLayer(options.nativeFolder).pipe(Layer.provide(options.log)),
     options.updates
       ? updatesLayer(options.updates).pipe(Layer.provide(Layer.mergeAll(downloads, options.log)))
       : noUpdates,
