@@ -11,9 +11,11 @@ import { mediaResponse, parseRange } from "./media";
 import { mediaUrl } from "./media-url";
 import { APP_ORIGIN } from "./schemes";
 
-let cleanups: (() => void | Promise<void>)[] = [];
+let cleanups: Array<() => void | Promise<void>> = [];
 afterEach(async () => {
-  for (const cleanup of cleanups.toReversed()) await cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    await cleanup();
+  }
   cleanups = [];
 });
 

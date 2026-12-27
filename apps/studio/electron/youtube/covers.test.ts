@@ -9,9 +9,11 @@ import { recordingDesktop, tempDir } from "../testing";
 import { DownloadFailed, Downloads, hostAllowed } from "../tools/downloads";
 import { coverTagUrl, findCovers, isVariant, normalize, scoreMatch, similarity } from "./covers";
 
-let cleanups: (() => void)[] = [];
+let cleanups: Array<() => void> = [];
 afterEach(() => {
-  for (const cleanup of cleanups.toReversed()) cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    cleanup();
+  }
   cleanups = [];
 });
 
@@ -32,8 +34,8 @@ const track = (artist: string, title: string, album: string, seconds: number, ar
 });
 
 /** Catalog answers by URL prefix; images by URL (missing ones fail like a 404). */
-function fakeCatalogs(answers: Record<string, unknown> & { images?: string[] }) {
-  const requests: string[] = [];
+function fakeCatalogs(answers: Record<string, unknown> & { images?: Array<string> }) {
+  const requests: Array<string> = [];
   const fail = (url: string) => Effect.fail(new DownloadFailed({ url, message: "The server answered 404." }));
   const layer = Layer.succeed(Downloads, {
     json: (url) =>
@@ -50,7 +52,9 @@ function fakeCatalogs(answers: Record<string, unknown> & { images?: string[] }) 
     file: (url, file) =>
       Effect.suspend(() => {
         requests.push(url);
-        if (!(answers.images ?? []).includes(url)) return fail(url);
+        if (!(answers.images ?? []).includes(url)) {
+          return fail(url);
+        }
         fs.writeFileSync(file, `image ${url}`);
         return Effect.succeed({ sha256: "", size: 1 });
       }),

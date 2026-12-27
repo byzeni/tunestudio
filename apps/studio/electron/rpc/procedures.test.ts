@@ -11,9 +11,11 @@ import { soloChart, syntheticBytes, tempDir, testRuntime, writeSong } from "../t
 import { nativeHandlers, progressStream } from "./procedures";
 import { connectClient } from "./test-client";
 
-let cleanups: (() => void | Promise<void>)[] = [];
+let cleanups: Array<() => void | Promise<void>> = [];
 afterEach(async () => {
-  for (const cleanup of cleanups.toReversed()) await cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    await cleanup();
+  }
   cleanups = [];
 });
 
@@ -36,17 +38,19 @@ const testLog = Layer.succeed(AppLog, { write: () => Effect.void });
 async function rejection(promise: Promise<unknown>) {
   const error = await promise.then(
     () => expect.unreachable("the call should have failed"),
-    (caught: unknown) => caught,
+    (error_: unknown) => error_,
   );
   return { message: errorMessage(error) };
 }
 
 /** Drains an import's progress and returns it with the opened project. */
 async function drain(iterator: AsyncIterator<Progress, OpenedProject>) {
-  const progress: Progress[] = [];
+  const progress: Array<Progress> = [];
   for (;;) {
     const next = await iterator.next();
-    if (next.done) return { progress, project: next.value };
+    if (next.done) {
+      return { progress, project: next.value };
+    }
     progress.push(next.value);
   }
 }
@@ -153,7 +157,11 @@ describe("import, open, export and recents", () => {
     const pitching = await rejection(
       (async () => {
         const stream = await rpc.project.autoPitch({ id: project.id, notes: ids });
-        for (;;) if ((await stream.next()).done) return;
+        for (;;) {
+          if ((await stream.next()).done) {
+            return;
+          }
+        }
       })(),
     );
     expect(pitching.message).toBe("The song needs its vocals separated first.");
@@ -212,7 +220,7 @@ describe("import, open, export and recents", () => {
 
 describe("progressStream", () => {
   it("hands over a result that was ready when the renderer stopped reading", async () => {
-    const undelivered: string[] = [];
+    const undelivered: Array<string> = [];
     const finished = Effect.runSync(Deferred.make<void>());
     const stream = progressStream<number, string, never, never, never>(
       (onProgress) => Effect.as(onProgress(1), "draft-1").pipe(Effect.ensuring(Deferred.succeed(finished, undefined))),
@@ -226,7 +234,7 @@ describe("progressStream", () => {
   });
 
   it("doesn't hand over a result that was read to the end", async () => {
-    const undelivered: string[] = [];
+    const undelivered: Array<string> = [];
     const stream = progressStream<number, string, never, never, never>(
       (onProgress) => Effect.as(onProgress(1), "draft-1"),
       (result) => Effect.sync(() => void undelivered.push(result)),

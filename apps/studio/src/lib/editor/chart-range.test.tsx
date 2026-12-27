@@ -50,7 +50,7 @@ const result = (): RangeChart => ({
 function setup(source = chart()) {
   return createRoot(() => {
     let selection = [101];
-    const saved: ChartChange[][] = [];
+    const saved: Array<Array<ChartChange>> = [];
     const doc = createChartDocument({
       chart: source,
       save: async (changes) => {
@@ -58,12 +58,12 @@ function setup(source = chart()) {
       },
       onFailed: () => {},
       selection: () => selection,
-      setSelection: (value: number[]) => {
+      setSelection: (value: Array<number>) => {
         selection = value;
       },
     });
     const apply = (output = result()) => {
-      let ids: number[] = [];
+      let ids: Array<number> = [];
       const applied = doc.edit(
         "Chart from lyrics",
         (tx) => {
@@ -114,7 +114,7 @@ describe("range replacement", () => {
     const source = chart();
     const { doc, apply, saved, selection } = setup(source);
     expect(apply()).toBe(true);
-    const after: EditorChart = JSON.parse(JSON.stringify(doc.chart()));
+    const after: EditorChart = structuredClone(doc.chart());
     const lines = after.singers[0]!.lines;
     expect(lines.map((line) => line.notes.map((note) => note.lyric))).toEqual([
       ["before "],
@@ -146,8 +146,11 @@ describe("range replacement", () => {
   it("inserts into a gap within one line and into an empty singer", () => {
     for (const empty of [false, true]) {
       const source = chart();
-      if (empty) source.singers[0]!.lines = [];
-      else source.singers[0]!.lines[0]!.notes.splice(1, 1);
+      if (empty) {
+        source.singers[0]!.lines = [];
+      } else {
+        source.singers[0]!.lines[0]!.notes.splice(1, 1);
+      }
       const { apply, doc } = setup(source);
       expect(apply()).toBe(true);
       expect(
@@ -177,7 +180,9 @@ describe("range replacement", () => {
     expect(generated).toMatchObject({ switchStart: 4.123, switchEnd: 4.323 });
     // A surviving start of the line gets the default break before the generated lines.
     const prefix = lines.find((item) => item.id === 10);
-    if (prefix) expect(prefix).toMatchObject({ switchStart: null, switchEnd: null });
+    if (prefix) {
+      expect(prefix).toMatchObject({ switchStart: null, switchEnd: null });
+    }
     expect(lines.at(-1)).toEqual(source.singers[0]!.lines[1]);
     doc.undo();
     flush();
@@ -201,9 +206,9 @@ describe("range replacement", () => {
       { ...result(), bpm: 301 },
       { ...result(), lines: [{ notes: [] }, ...result().lines.slice(1)] },
       { ...result(), lines: [result().lines[0]!, { notes: [] }] },
-      { ...result(), breaks: [NaN] },
+      { ...result(), breaks: [Number.NaN] },
     ];
-    for (const change of [{ start: 1 }, { duration: 10 }, { pitch: NaN }, { duration: 0 }, { start: 2.124 }]) {
+    for (const change of [{ start: 1 }, { duration: 10 }, { pitch: Number.NaN }, { duration: 0 }, { start: 2.124 }]) {
       const item = result();
       Object.assign(item.lines[0]!.notes[0]!, change);
       bad.push(item);

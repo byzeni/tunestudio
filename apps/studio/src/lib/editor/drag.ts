@@ -40,7 +40,9 @@ export function followDrag(options: {
     const pointer = event as PointerEvent;
     const dx = pointer.clientX - press.clientX;
     const dy = pointer.clientY - press.clientY;
-    if (!dragging && (options.threshold === "x" ? Math.abs(dx) : Math.hypot(dx, dy)) < DRAG_PX) return;
+    if (!dragging && (options.threshold === "x" ? Math.abs(dx) : Math.hypot(dx, dy)) < DRAG_PX) {
+      return;
+    }
     dragging = true;
     options.autoScroll?.track(pointer.clientX, () => move(event));
     options.onMove({ dx, dy, scrolled: (options.viewStart?.() ?? startView) - startView, event: pointer });

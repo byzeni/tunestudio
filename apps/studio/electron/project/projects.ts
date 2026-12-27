@@ -3,17 +3,10 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { Context, Effect, Exit, FileSystem, Layer, Path, Ref, Scope, Semaphore } from "effect";
 
-import {
-  type DiskFull,
-  type FileError,
-  mapFileError,
-  type NewerProjectVersion,
-  type NotTuneStudioFile,
-  type ProjectDamaged,
-  ProjectNotOpen,
-  quoted,
-} from "../errors";
-import { createDatabase, openDatabase, type ProjectDb } from "./database";
+import { mapFileError, ProjectNotOpen, quoted } from "../errors";
+import type { DiskFull, FileError, NewerProjectVersion, NotTuneStudioFile, ProjectDamaged } from "../errors";
+import { createDatabase, openDatabase } from "./database";
+import type { ProjectDb } from "./database";
 
 /** A project open in this app session. */
 export interface ProjectSession {
@@ -86,7 +79,9 @@ export function projectsLayer(appVersion: string) {
       const pathLocks = new Map<string, Semaphore.Semaphore>();
       const lockFor = (path: string) => {
         let lock = pathLocks.get(path);
-        if (!lock) pathLocks.set(path, (lock = Semaphore.makeUnsafe(1)));
+        if (!lock) {
+          pathLocks.set(path, (lock = Semaphore.makeUnsafe(1)));
+        }
         return lock;
       };
 
@@ -123,7 +118,9 @@ export function projectsLayer(appVersion: string) {
       const close = (id: string) =>
         Effect.flatMap(Ref.get(open), (entries) => {
           const found = entries.get(id);
-          if (!found) return Effect.void;
+          if (!found) {
+            return Effect.void;
+          }
           return lockFor(found.session.path).withPermits(1)(
             Effect.flatMap(
               Ref.modify(open, (current) => {
@@ -151,7 +148,9 @@ export function projectsLayer(appVersion: string) {
       const openPath = (resolved: string) =>
         Effect.gen(function* () {
           const existing = yield* findByPath(resolved);
-          if (existing) return existing.session;
+          if (existing) {
+            return existing.session;
+          }
           const scope = yield* Scope.make();
           const db = yield* openDatabase(resolved, paths.basename(resolved), appVersion).pipe(
             Scope.provide(scope),
@@ -184,12 +183,16 @@ export function projectsLayer(appVersion: string) {
                 // swapped. The app doesn't let a new project replace one a window shows (`rpc/procedures.ts`).
                 const replaced = yield* Ref.modify(open, (entries) => {
                   const entry = [...entries.values()].find((candidate) => candidate.session.path === target);
-                  if (!entry) return [undefined, entries];
+                  if (!entry) {
+                    return [undefined, entries];
+                  }
                   const next = new Map(entries);
                   next.delete(entry.session.id);
                   return [entry, next];
                 });
-                if (replaced) yield* closeEntry(replaced);
+                if (replaced) {
+                  yield* closeEntry(replaced);
+                }
                 yield* fs.rename(temporary, target).pipe(
                   mapFileError(quoted(name), "save"),
                   Effect.onError(() => removeTemporary),
@@ -208,7 +211,9 @@ export function projectsLayer(appVersion: string) {
         track: <A, E, R>(id: string, use: (session: ProjectSession) => Effect.Effect<A, E, R>) =>
           Effect.flatMap(Ref.get(open), (entries): Effect.Effect<A, E | ProjectNotOpen, R> => {
             const entry = entries.get(id);
-            if (!entry) return Effect.fail(notOpen());
+            if (!entry) {
+              return Effect.fail(notOpen());
+            }
             return entry.users.withPermits(1)(
               Effect.suspend((): Effect.Effect<A, E | ProjectNotOpen, R> =>
                 entry.closing ? Effect.fail(notOpen()) : use(entry.session),

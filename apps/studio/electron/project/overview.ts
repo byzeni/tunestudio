@@ -85,25 +85,30 @@ export function recentEntry(
     const { songRow } = yield* readSong(session.db);
     const cover = (yield* listMedia(session.db)).find((row) => row.role === "cover");
     let image: string | null = null;
-    if (cover && previous?.coverSha256 === cover.sha256) image = previous.cover ?? null;
-    else if (cover && cover.size <= THUMBNAIL_MAX_BYTES) image = yield* thumbnail(yield* readAll(session, cover.id));
+    if (cover && previous?.coverSha256 === cover.sha256) {
+      image = previous.cover ?? null;
+    } else if (cover && cover.size <= THUMBNAIL_MAX_BYTES) {
+      image = yield* thumbnail(yield* readAll(session, cover.id));
+    }
     return {
       path: session.path,
       title: songRow.title || "Untitled",
       artist: songRow.artist || "Unknown artist",
       lastOpened: new Date().toISOString(),
-      ...(image ? { cover: image } : {}),
-      ...(cover ? { coverSha256: cover.sha256 } : {}),
+      ...(image ? { cover: image } : null),
+      ...(cover ? { coverSha256: cover.sha256 } : null),
     } satisfies StoredRecent;
   });
 }
 
 function readAll(session: ProjectSession, mediaId: number) {
   return Effect.gen(function* () {
-    const parts: Uint8Array[] = [];
+    const parts: Array<Uint8Array> = [];
     for (let index = 0; ; index++) {
       const chunk = yield* readChunk(session.db, mediaId, index);
-      if (!chunk) break;
+      if (!chunk) {
+        break;
+      }
       parts.push(chunk);
     }
     return Buffer.concat(parts);

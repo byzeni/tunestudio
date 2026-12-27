@@ -9,7 +9,7 @@ export function intersectsRange(note: { start: number; duration: number }, range
 }
 
 /** Empty rows are spacing, not lyric lines. */
-export function lyricLines(text: string): string[] {
+export function lyricLines(text: string): Array<string> {
   return text
     .split(/\r?\n/u)
     .map((line) => line.trim())
@@ -17,10 +17,15 @@ export function lyricLines(text: string): string[] {
 }
 
 /** A reason the passage cannot be charted, or null when it can. */
-export function rangeProblem(range: TimeRange, lines: readonly string[]): string | null {
-  if (!Number.isFinite(range.start) || !Number.isFinite(range.end) || range.start < 0 || range.end <= range.start)
+export function rangeProblem(range: TimeRange, lines: ReadonlyArray<string>): string | null {
+  if (!Number.isFinite(range.start) || !Number.isFinite(range.end) || range.start < 0 || range.end <= range.start) {
     return "Select a time range first.";
-  if (!lines.length) return "Enter the lyrics sung in this range.";
-  if (lines.some((line) => !/\p{L}/u.test(line))) return "Each line needs words to sing.";
+  }
+  if (!lines.length) {
+    return "Enter the lyrics sung in this range.";
+  }
+  if (lines.some((line) => !/\p{L}/u.test(line))) {
+    return "Each line needs words to sing.";
+  }
   return null;
 }

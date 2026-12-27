@@ -1,6 +1,6 @@
-import type { JSX } from "@solidjs/web";
-import { ContextMenu as ContextMenuPrimitive } from "base-ui-solid/context-menu";
+import * as MenuPrimitive from "@ui-sdk/solid/menu";
 import { omit } from "solid-js";
+import type { ComponentProps } from "solid-js";
 import CheckIcon from "~icons/lucide/check";
 import ChevronRightIcon from "~icons/lucide/chevron-right";
 
@@ -8,6 +8,7 @@ import { cn, stateClass } from "~/lib/utils";
 
 import {
   menuCheckItemClass,
+  menuIndicatorClass,
   menuItemClass,
   menuLabelClass,
   menuPopupClass,
@@ -15,156 +16,125 @@ import {
   menuShortcutClass,
 } from "./menu-classes";
 
-/** shadcn/ui ContextMenu (Base UI variant) on base-ui-solid. */
-export function ContextMenu(props: ContextMenuPrimitive.Root.Props) {
-  return <ContextMenuPrimitive.Root data-slot="context-menu" {...props} />;
-}
-export function ContextMenuPortal(props: ContextMenuPrimitive.Portal.Props) {
-  return <ContextMenuPrimitive.Portal data-slot="context-menu-portal" {...props} />;
-}
-export function ContextMenuTrigger(props: ContextMenuPrimitive.Trigger.Props) {
+/**
+ * shadcn/ui ContextMenu on ui-sdk's Menu: `ContextMenuTrigger` is a `MenuContextTrigger`, which opens the menu at
+ * the pointer on a right-click or long press. Items run `onSelect` (or the menu's `onAction`).
+ */
+export const ContextMenu = MenuPrimitive.Menu;
+
+/** The area that opens the menu. */
+export function ContextMenuTrigger(props: ComponentProps<typeof MenuPrimitive.MenuContextTrigger>) {
   const rest = omit(props, "class");
   return (
-    <ContextMenuPrimitive.Trigger
-      data-slot="context-menu-trigger"
-      class={(state) => cn("select-none", stateClass(props.class, state))}
-      {...rest}
-    />
+    <MenuPrimitive.MenuContextTrigger class={(state) => cn("select-none", stateClass(props.class, state))} {...rest} />
   );
 }
 
-export type ContextMenuContentProps = ContextMenuPrimitive.Popup.Props &
-  Pick<ContextMenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">;
+export type ContextMenuContentProps = ComponentProps<typeof MenuPrimitive.MenuContent>;
 
+/** The menu's popup, opening below and after the pointer unless `side` and `align` say otherwise. */
 export function ContextMenuContent(props: ContextMenuContentProps) {
-  const rest = omit(props, "class", "side", "sideOffset", "align", "alignOffset");
+  const rest = omit(props, "class");
+  return <MenuPrimitive.MenuContent class={(state) => cn(menuPopupClass, stateClass(props.class, state))} {...rest} />;
+}
+
+/** A group of items, named by a `ContextMenuLabel` or `aria-label`. */
+export const ContextMenuGroup = MenuPrimitive.MenuGroup;
+
+/** A group's heading. */
+export function ContextMenuLabel(props: ComponentProps<typeof MenuPrimitive.MenuGroupLabel>) {
+  const rest = omit(props, "class");
   return (
-    <ContextMenuPrimitive.Portal>
-      <ContextMenuPrimitive.Positioner
-        class="isolate z-[110] outline-none"
-        align={props.align ?? "start"}
-        alignOffset={props.alignOffset ?? 4}
-        side={props.side ?? "right"}
-        sideOffset={props.sideOffset ?? 0}
-      >
-        <ContextMenuPrimitive.Popup
-          data-slot="context-menu-content"
-          class={(state) => cn(menuPopupClass, stateClass(props.class, state))}
-          {...rest}
-        />
-      </ContextMenuPrimitive.Positioner>
-    </ContextMenuPrimitive.Portal>
+    <MenuPrimitive.MenuGroupLabel class={(state) => cn(menuLabelClass, stateClass(props.class, state))} {...rest} />
   );
 }
 
-export function ContextMenuGroup(props: ContextMenuPrimitive.Group.Props) {
-  return <ContextMenuPrimitive.Group data-slot="context-menu-group" {...props} />;
+/**
+ * An action, run by `onSelect`; `destructive` marks it as dangerous, like Delete. A handler that returns a Promise
+ * keeps the menu open and the item pending until it settles, so fire-and-forget work uses a block body.
+ */
+export function ContextMenuItem(props: ComponentProps<typeof MenuPrimitive.MenuItem>) {
+  const rest = omit(props, "class");
+  return <MenuPrimitive.MenuItem class={(state) => cn(menuItemClass, stateClass(props.class, state))} {...rest} />;
 }
 
-export function ContextMenuLabel(props: ContextMenuPrimitive.GroupLabel.Props & { inset?: boolean }) {
-  const rest = omit(props, "class", "inset");
+/** A decorative icon in an item, which screen readers and typeahead skip. */
+export function ContextMenuItemIcon(props: ComponentProps<typeof MenuPrimitive.MenuItemIcon>) {
+  const rest = omit(props, "class");
+  return <MenuPrimitive.MenuItemIcon class={(state) => cn("flex", stateClass(props.class, state))} {...rest} />;
+}
+
+/** A submenu: holds a `ContextMenuSubTrigger` and a `ContextMenuSubContent`. */
+export const ContextMenuSub = MenuPrimitive.MenuSub;
+
+/** The item that opens its submenu, with a chevron. */
+export function ContextMenuSubTrigger(props: ComponentProps<typeof MenuPrimitive.MenuSubTrigger>) {
+  const rest = omit(props, "class", "children");
   return (
-    <ContextMenuPrimitive.GroupLabel
-      data-slot="context-menu-label"
-      data-inset={props.inset ? "" : undefined}
-      class={(state) => cn(menuLabelClass, stateClass(props.class, state))}
-      {...rest}
-    />
-  );
-}
-
-export function ContextMenuItem(
-  props: ContextMenuPrimitive.Item.Props & { inset?: boolean; variant?: "default" | "destructive" },
-) {
-  const rest = omit(props, "class", "inset", "variant");
-  return (
-    <ContextMenuPrimitive.Item
-      data-slot="context-menu-item"
-      data-inset={props.inset ? "" : undefined}
-      data-variant={props.variant ?? "default"}
-      class={(state) => cn(menuItemClass, stateClass(props.class, state))}
-      {...rest}
-    />
-  );
-}
-
-export function ContextMenuSub(props: ContextMenuPrimitive.SubmenuRoot.Props) {
-  return <ContextMenuPrimitive.SubmenuRoot data-slot="context-menu-sub" {...props} />;
-}
-
-export function ContextMenuSubTrigger(props: ContextMenuPrimitive.SubmenuTrigger.Props & { inset?: boolean }) {
-  const rest = omit(props, "class", "inset", "children");
-  return (
-    <ContextMenuPrimitive.SubmenuTrigger
-      data-slot="context-menu-sub-trigger"
-      data-inset={props.inset ? "" : undefined}
-      class={(state) => cn(menuItemClass, "data-popup-open:bg-sage-23", stateClass(props.class, state))}
+    <MenuPrimitive.MenuSubTrigger
+      class={(state) => cn(menuItemClass, "data-open:bg-sage-23", stateClass(props.class, state))}
       {...rest}
     >
       {props.children}
-      <ChevronRightIcon class="ml-auto" />
-    </ContextMenuPrimitive.SubmenuTrigger>
+      <MenuPrimitive.MenuItemIcon mirror class="ml-auto flex">
+        <ChevronRightIcon />
+      </MenuPrimitive.MenuItemIcon>
+    </MenuPrimitive.MenuSubTrigger>
   );
 }
 
+/** The submenu's popup, beside its trigger with its first item level with it. */
 export function ContextMenuSubContent(props: ContextMenuContentProps) {
-  return <ContextMenuContent data-slot="context-menu-sub-content" side="right" {...props} />;
-}
-
-export function ContextMenuCheckboxItem(props: ContextMenuPrimitive.CheckboxItem.Props & { inset?: boolean }) {
-  const rest = omit(props, "class", "inset", "children");
-  return (
-    <ContextMenuPrimitive.CheckboxItem
-      data-slot="context-menu-checkbox-item"
-      data-inset={props.inset ? "" : undefined}
-      class={(state) => cn(menuCheckItemClass, stateClass(props.class, state))}
-      {...rest}
-    >
-      <span class="pointer-events-none absolute right-2 flex items-center">
-        <ContextMenuPrimitive.CheckboxItemIndicator>
-          <CheckIcon />
-        </ContextMenuPrimitive.CheckboxItemIndicator>
-      </span>
-      {props.children}
-    </ContextMenuPrimitive.CheckboxItem>
-  );
-}
-
-export function ContextMenuRadioGroup(props: ContextMenuPrimitive.RadioGroup.Props) {
-  return <ContextMenuPrimitive.RadioGroup data-slot="context-menu-radio-group" {...props} />;
-}
-
-export function ContextMenuRadioItem(props: ContextMenuPrimitive.RadioItem.Props & { inset?: boolean }) {
-  const rest = omit(props, "class", "inset", "children");
-  return (
-    <ContextMenuPrimitive.RadioItem
-      data-slot="context-menu-radio-item"
-      data-inset={props.inset ? "" : undefined}
-      class={(state) => cn(menuCheckItemClass, stateClass(props.class, state))}
-      {...rest}
-    >
-      <span class="pointer-events-none absolute right-2 flex items-center">
-        <ContextMenuPrimitive.RadioItemIndicator>
-          <CheckIcon />
-        </ContextMenuPrimitive.RadioItemIndicator>
-      </span>
-      {props.children}
-    </ContextMenuPrimitive.RadioItem>
-  );
-}
-
-export function ContextMenuSeparator(props: ContextMenuPrimitive.Separator.Props) {
   const rest = omit(props, "class");
   return (
-    <ContextMenuPrimitive.Separator
-      data-slot="context-menu-separator"
-      class={(state) => cn(menuSeparatorClass, stateClass(props.class, state))}
-      {...rest}
-    />
+    <MenuPrimitive.MenuSubContent class={(state) => cn(menuPopupClass, stateClass(props.class, state))} {...rest} />
   );
 }
 
-export function ContextMenuShortcut(props: JSX.HTMLAttributes<HTMLSpanElement>) {
+/** An item that checks and unchecks an option, with a tick by its name while checked. */
+export function ContextMenuCheckboxItem(props: ComponentProps<typeof MenuPrimitive.MenuCheckboxItem>) {
+  const rest = omit(props, "class", "children");
+  return (
+    <MenuPrimitive.MenuCheckboxItem class={(state) => cn(menuCheckItemClass, stateClass(props.class, state))} {...rest}>
+      {props.children}
+      <MenuPrimitive.MenuItemIndicator class={menuIndicatorClass}>
+        <CheckIcon />
+      </MenuPrimitive.MenuItemIndicator>
+    </MenuPrimitive.MenuCheckboxItem>
+  );
+}
+
+/** Radio items that share one value. */
+export const ContextMenuRadioGroup = MenuPrimitive.MenuRadioGroup;
+
+/** An item in a `ContextMenuRadioGroup`, with a tick by its name while it's the group's value. */
+export function ContextMenuRadioItem(props: ComponentProps<typeof MenuPrimitive.MenuRadioItem>) {
+  const rest = omit(props, "class", "children");
+  return (
+    <MenuPrimitive.MenuRadioItem class={(state) => cn(menuCheckItemClass, stateClass(props.class, state))} {...rest}>
+      {props.children}
+      <MenuPrimitive.MenuItemIndicator class={menuIndicatorClass}>
+        <CheckIcon />
+      </MenuPrimitive.MenuItemIndicator>
+    </MenuPrimitive.MenuRadioItem>
+  );
+}
+
+/** A line between items or groups. */
+export function ContextMenuSeparator(props: ComponentProps<typeof MenuPrimitive.MenuSeparator>) {
   const rest = omit(props, "class");
-  return <span data-slot="context-menu-shortcut" class={cn(menuShortcutClass, props.class as string)} {...rest} />;
+  return (
+    <MenuPrimitive.MenuSeparator class={(state) => cn(menuSeparatorClass, stateClass(props.class, state))} {...rest} />
+  );
+}
+
+/**
+ * An item's keys as the app shows them (`keyOf`), hidden from screen readers. Display only: the app's own key
+ * handlers run them. ui-sdk's item `shortcut` formats keys its own way, so it isn't used for these.
+ */
+export function ContextMenuShortcut(props: ComponentProps<typeof MenuPrimitive.MenuShortcut>) {
+  const rest = omit(props, "class");
+  return (
+    <MenuPrimitive.MenuShortcut class={(state) => cn(menuShortcutClass, stateClass(props.class, state))} {...rest} />
+  );
 }

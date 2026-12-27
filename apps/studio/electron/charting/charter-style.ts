@@ -3,7 +3,8 @@
  * usdb_syncer makes it on download, a held syllable's closing consonants and punctuation on its last held note, where
  * charters put them, and line ends that stop where the voice fades.
  */
-import { toSec, unit, type Grid } from "./grid";
+import { toSec, unit } from "./grid";
+import type { Grid } from "./grid";
 import type { Note } from "./notes";
 import { nuclei } from "./syllables";
 
@@ -14,11 +15,13 @@ const VOWEL_SPLIT = new Set(["german"]);
  * Shortens every note that touches the next one (in place), so a beat lies between them: usdb_syncer shortens them on
  * download (`fix_overlapping_and_touching_notes`), so the chart reads the same before. A one-beat note stays.
  */
-export function keepNotesApart(lines: Note[][]): void {
+export function keepNotesApart(lines: Array<Array<Note>>): void {
   const notes = lines.flat();
   for (let i = 0; i + 1 < notes.length; i++) {
     const [a, b] = [notes[i]!, notes[i + 1]!];
-    if (a.start + a.length >= b.start) a.length = Math.max(1, b.start - a.start - 1);
+    if (a.start + a.length >= b.start) {
+      a.length = Math.max(1, b.start - a.start - 1);
+    }
   }
 }
 
@@ -33,15 +36,21 @@ const APOSTROPHES = /^['’]*/u;
  * every language ("you," on two notes becomes "you" and "~,"), and in `language`s whose spelling says where the vowel
  * ends its closing consonants too ("Hand," becomes "Ha" and "~nd,": the vowel is held, the consonants come at the end).
  */
-export function codaOnHold(lines: Note[][], language: string): void {
+export function codaOnHold(lines: Array<Array<Note>>, language: string): void {
   const splitVowel = VOWEL_SPLIT.has(language);
   for (const line of lines) {
     for (let i = 0; i < line.length; i++) {
       const first = line[i]!;
-      if (first.text.trim().startsWith("~")) continue;
+      if (first.text.trim().startsWith("~")) {
+        continue;
+      }
       let last = i;
-      while (line[last + 1]?.text.trim() === "~") last++;
-      if (last === i) continue;
+      while (line[last + 1]?.text.trim() === "~") {
+        last++;
+      }
+      if (last === i) {
+        continue;
+      }
       const [, lead, letters, after] = SYLLABLE.exec(first.text)!;
       const chars = [...letters!];
       const end = splitVowel
@@ -55,7 +64,9 @@ export function codaOnHold(lines: Note[][], language: string): void {
       const moved = (end === undefined ? after!.slice(kept.length) : after!).trimEnd();
       const coda = end === undefined ? "" : chars.slice(end).join("");
       // Nothing to move.
-      if (!coda && !moved) continue;
+      if (!coda && !moved) {
+        continue;
+      }
       const hold = line[last]!;
       const space = /\s$/.test(after!) || /\s$/.test(hold.text) ? " " : "";
       first.text = `${lead}${end === undefined ? letters : chars.slice(0, end).join("")}${kept}`;
@@ -77,30 +88,47 @@ const FADE_SLACK = 0.15;
  * the end of a line ran on through the reverb or backing singers left in the vocals, a second or more past where
  * charters end them; the notes inside a line end at the next syllable anyway.
  */
-export function endLinesAtFade(lines: Note[][], grid: Grid, track: { times: Float64Array; rms: Float32Array }): void {
+export function endLinesAtFade(
+  lines: Array<Array<Note>>,
+  grid: Grid,
+  track: { times: Float64Array; rms: Float32Array },
+): void {
   const firstFrame = (t: number) => {
     let lo = 0;
     let hi = track.times.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (track.times[mid]! < t) lo = mid + 1;
-      else hi = mid;
+      if (track.times[mid]! < t) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
     }
     return lo;
   };
   for (const line of lines) {
     const note = line.at(-1);
-    if (!note) continue;
+    if (!note) {
+      continue;
+    }
     const start = toSec(grid, note.start);
     const end = toSec(grid, note.start + note.length);
     const [from, to] = [firstFrame(start), firstFrame(end)];
-    if (to - from < 3) continue;
+    if (to - from < 3) {
+      continue;
+    }
     let peak = -Infinity;
-    for (let i = from; i < to; i++) peak = Math.max(peak, track.rms[i]!);
+    for (let i = from; i < to; i++) {
+      peak = Math.max(peak, track.rms[i]!);
+    }
     let last = to - 1;
-    while (last > from && track.rms[last]! <= peak - FADE_DB) last--;
+    while (last > from && track.rms[last]! <= peak - FADE_DB) {
+      last--;
+    }
     const fade = track.times[last]! + FADE_MARGIN;
-    if (end - fade <= FADE_SLACK) continue;
+    if (end - fade <= FADE_SLACK) {
+      continue;
+    }
     note.length = Math.max(1, Math.ceil((fade - grid.gap) / unit(grid)) - note.start);
   }
 }

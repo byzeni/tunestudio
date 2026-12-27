@@ -4,7 +4,7 @@
  * back); a title or artist left empty, or a year that isn't one, goes back to what it was.
  */
 import type { JSX } from "@solidjs/web";
-import { flush, For, Show } from "solid-js";
+import { For, Show } from "solid-js";
 import ChevronRightIcon from "~icons/lucide/chevron-right";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible";
@@ -16,8 +16,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
+import { Field, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
 import { formatNumber } from "~/lib/format";
 import type { SongFields } from "~/lib/native/contract";
 import type { EditorSong, LyricsLine } from "~/lib/native/types";
@@ -32,7 +32,7 @@ export interface SongDetailsSinger {
 }
 
 /** A comma-separated list as its items (trimmed, no empty ones). */
-export function listFrom(text: string): string[] {
+export function listFrom(text: string): Array<string> {
   return text
     .split(",")
     .map((item) => item.trim())
@@ -42,7 +42,9 @@ export function listFrom(text: string): string[] {
 /** A year as typed: null when empty, undefined when it isn't a year. */
 export function yearFrom(text: string): number | null | undefined {
   const trimmed = text.trim();
-  if (!trimmed) return null;
+  if (!trimmed) {
+    return null;
+  }
   return /^\d{4}$/.test(trimmed) ? Number(trimmed) : undefined;
 }
 
@@ -53,7 +55,7 @@ const optional = (text: string) => text.trim() || null;
  * A text field saved when it is left (or Enter is pressed). Afterwards it shows the value as saved: tidied, or as it
  * was when `save` refused the text or nothing changed.
  */
-function Field(props: {
+function TextField(props: {
   label: string;
   value: string;
   placeholder?: string;
@@ -62,25 +64,21 @@ function Field(props: {
   inputmode?: "numeric" | "text";
 }) {
   return (
-    <Label layout="stacked">
-      {props.label}
+    <Field>
+      <FieldLabel>{props.label}</FieldLabel>
       <Input
         value={props.value}
         placeholder={props.placeholder}
         inputmode={props.inputmode}
-        onChange={(event) => {
-          const input = event.currentTarget;
-          props.save(input.value);
-          // The edit applies first, then the field shows it.
-          flush();
-          input.value = props.value;
-        }}
+        onCommit={(text) => props.save(text)}
         onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
+          if (event.key === "Enter") {
+            event.currentTarget.blur();
+          }
         }}
         data-testid={props.testid}
       />
-    </Label>
+    </Field>
   );
 }
 
@@ -90,9 +88,9 @@ export function SongDetailsDialog(props: {
   song: EditorSong;
   /** The chart's grid (shown; its gap is edited with the timing). */
   bpm: number;
-  singers: readonly SongDetailsSinger[];
+  singers: ReadonlyArray<SongDetailsSinger>;
   /** Headers the song came with that Tune Studio doesn't edit (kept for export). */
-  otherHeaders: readonly (readonly [string, string])[];
+  otherHeaders: ReadonlyArray<readonly [string, string]>;
   /** Saves a change as an edit called `label`. */
   onChange: (label: string, patch: SongFields) => void;
   onSingerName: (id: number, name: string | null) => void;
@@ -103,7 +101,7 @@ export function SongDetailsDialog(props: {
   /** Dialogs opened from this one (they dim it while open). */
   nested?: JSX.Element;
   /** The lyrics the song came with (to chart them by hand), if any. */
-  lyrics?: readonly LyricsLine[];
+  lyrics?: ReadonlyArray<LyricsLine>;
 }) {
   const change = (label: string, patch: SongFields) => props.onChange(label, patch);
   return (
@@ -117,61 +115,67 @@ export function SongDetailsDialog(props: {
         </DialogHeader>
         <DialogBody>
           <div class="grid grid-cols-2 gap-3">
-            <Field
+            <TextField
               label="Title"
               value={props.song.title}
               testid="song-title"
               save={(text) => {
-                if (text.trim()) change("Change title", { title: text.trim() });
+                if (text.trim()) {
+                  change("Change title", { title: text.trim() });
+                }
               }}
             />
-            <Field
+            <TextField
               label="Artist"
               value={props.song.artist}
               testid="song-artist"
               save={(text) => {
-                if (text.trim()) change("Change artist", { artist: text.trim() });
+                if (text.trim()) {
+                  change("Change artist", { artist: text.trim() });
+                }
               }}
             />
-            <Field
+            <TextField
               label="Languages"
               value={props.song.language.join(", ")}
               placeholder="English, German"
               testid="song-languages"
               save={(text) => change("Change languages", { language: listFrom(text) })}
             />
-            <Field
+            <TextField
               label="Year"
               value={props.song.year === null ? "" : String(props.song.year)}
               inputmode="numeric"
               testid="song-year"
               save={(text) => {
                 const year = yearFrom(text);
-                if (year !== undefined) change("Change year", { year });
+                if (year !== undefined) {
+                  change("Change year", { year });
+                }
               }}
             />
-            <Field
+            <TextField
               label="Genre"
               value={props.song.genre ?? ""}
               placeholder="e.g. Pop"
               testid="song-genre"
               save={(text) => change("Change genre", { genre: optional(text) })}
             />
-            <Field
+            <TextField
               label="Edition"
               value={props.song.edition ?? ""}
               placeholder="e.g. SingStar Pop"
               testid="song-edition"
               save={(text) => change("Change edition", { edition: optional(text) })}
             />
-            <Field
+            <TextField
               label="Creator"
               value={props.song.creator ?? ""}
               placeholder="Who made the chart"
               testid="song-creator"
               save={(text) => change("Change creator", { creator: optional(text) })}
             />
-            <Field
+            <TextField
               label="Tags"
               value={props.song.tags.join(", ")}
               placeholder="live, acoustic"
@@ -179,7 +183,7 @@ export function SongDetailsDialog(props: {
               save={(text) => change("Change tags", { tags: listFrom(text) })}
             />
             <div class="col-span-2">
-              <Field
+              <TextField
                 label="YouTube video"
                 value={props.song.youtubeId ? watchUrl(props.song.youtubeId) : ""}
                 testid="song-youtube"
@@ -189,14 +193,14 @@ export function SongDetailsDialog(props: {
                   if (id !== null || !text.trim()) {
                     change("Change YouTube video", {
                       youtubeId: id,
-                      ...(id && id === props.song.youtubeAudioId ? { youtubeAudioId: null } : {}),
+                      ...(id && id === props.song.youtubeAudioId ? { youtubeAudioId: null } : null),
                     });
                   }
                 }}
               />
             </div>
             <div class="col-span-2">
-              <Field
+              <TextField
                 label="YouTube audio"
                 value={props.song.youtubeAudioId ? watchUrl(props.song.youtubeAudioId) : ""}
                 testid="song-youtube-audio"
@@ -212,7 +216,7 @@ export function SongDetailsDialog(props: {
               {/* Keyed by id: every edit makes new singer objects, and the fields (with their focus) must stay. */}
               <For each={props.singers} keyed={(singer) => singer.id}>
                 {(singer) => (
-                  <Field
+                  <TextField
                     label={`Singer ${singer().index}`}
                     value={singer().name ?? ""}
                     placeholder={`P${singer().index}`}
@@ -238,7 +242,7 @@ export function SongDetailsDialog(props: {
                         data-testid="lyrics-toggle"
                       >
                         <span class="flex items-center gap-1.5 eyebrow">
-                          <ChevronRightIcon class="size-3 transition-transform group-data-panel-open:rotate-90" />
+                          <ChevronRightIcon class="size-3 transition-transform group-data-open:rotate-90 motion-reduce:transition-none" />
                           Lyrics ({lines().length} lines)
                         </span>
                       </button>

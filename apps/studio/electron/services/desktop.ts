@@ -1,4 +1,5 @@
-import { Context, type Effect } from "effect";
+import { Context } from "effect";
+import type { Effect } from "effect";
 import type { BrowserWindow } from "electron";
 
 import type { FileNotFound, FileSystemFailure } from "../../src/lib/errors";

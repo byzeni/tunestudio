@@ -36,12 +36,14 @@ const DETAILS: AudioFileDetails = {
 };
 const DRAFT: DownloadedDraft = { draftId: "draft-1", audio: { size: 5_200_000 }, video: null, videoProblem: null };
 
-const toolsReady = (): AsyncIterator<ToolProgress, ToolStatus[]> => ({
+const toolsReady = (): AsyncIterator<ToolProgress, Array<ToolStatus>> => ({
   next: async () => ({ done: true, value: [] }),
 });
 
-async function* steps<R>(progress: Progress[], result: R) {
-  for (const step of progress) yield step;
+async function* steps<R>(progress: Array<Progress>, result: R) {
+  for (const step of progress) {
+    yield step;
+  }
   return result;
 }
 

@@ -13,9 +13,9 @@ import { lazy, readTable } from "./tables";
 interface Rules {
   vowels: string;
   /** Letter groups that are one vowel sound, longest first. */
-  digraphs: string[];
+  digraphs: Array<string>;
   /** Consonant groups that stay together and start the next syllable, longest first. */
-  onsets: string[];
+  onsets: Array<string>;
   /** "english": silent final e, es, ed; "french": silent final e and es. */
   finalE: "" | "english" | "french";
   /** A y before a vowel is a consonant, and so is the y ending a group like "ay" before a vowel. */
@@ -30,7 +30,7 @@ interface Rules {
 
 const RULES = lazy(() => readTable("syllable-rules.json") as { languages: Record<string, Rules>; default: Rules });
 
-type LearnedTable = Record<string, string[]>;
+type LearnedTable = Record<string, Array<string>>;
 
 /** The learned splits by language, each read on first use. */
 const TABLES: Record<string, () => LearnedTable> = {
@@ -52,7 +52,7 @@ const TABLES: Record<string, () => LearnedTable> = {
  * Liang hyphenation patterns that correct the rules (`syllables.learn_patterns`): letters ("." a word edge) and a
  * value per gap between them. A word's gap takes the highest value of every pattern around it; odd is a cut.
  */
-type Patterns = Record<string, number[]>;
+type Patterns = Record<string, Array<number>>;
 
 const PATTERNS = lazy(() => readTable("syllable-patterns.json") as Record<string, Patterns>);
 const LONGEST = new Map<Patterns, number>();
@@ -89,18 +89,20 @@ const NOT_WORD = /[^\p{L}\p{N}_']+/gu;
 
 /** A word as the learned tables key it: lowercase letters and apostrophes. */
 export function normalize(word: string): string {
-  return word.toLowerCase().replaceAll("’", "'").replace(NOT_WORD, "");
+  return word.toLowerCase().replaceAll("’", "'").replaceAll(NOT_WORD, "");
 }
 
-function startsWith(chars: string[], group: string, at: number): boolean {
+function startsWith(chars: Array<string>, group: string, at: number): boolean {
   const parts = [...group];
   return parts.every((char, k) => chars[at + k] === char);
 }
 
 /** One syllable per Chinese character, Hangul block or kana mora; anything else stays with its neighbour. */
-function syllabicSplit(word: string): string[] | null {
-  if (!SYLLABIC.test(word)) return null;
-  const parts: string[] = [];
+function syllabicSplit(word: string): Array<string> | null {
+  if (!SYLLABIC.test(word)) {
+    return null;
+  }
+  const parts: Array<string> = [];
   let prefix = "";
   for (const char of word) {
     if (SYLLABIC.test(char) && !SMALL_KANA.has(char)) {
@@ -112,15 +114,17 @@ function syllabicSplit(word: string): string[] | null {
       prefix += char;
     }
   }
-  if (prefix) parts.push(prefix);
+  if (prefix) {
+    parts.push(prefix);
+  }
   return parts;
 }
 
 /** [start, end) of each vowel sound in the (lowercase) word, in code points. */
-export function nuclei(word: string[], language: string): [number, number][] {
+export function nuclei(word: Array<string>, language: string): Array<[number, number]> {
   const rules = rulesFor(language);
   const vowelAt = (k: number) => k < word.length && rules.vowels.includes(word[k]!);
-  const out: [number, number][] = [];
+  const out: Array<[number, number]> = [];
   let i = 0;
   while (i < word.length) {
     const char = word[i]!;
@@ -186,31 +190,42 @@ export function nuclei(word: string[], language: string): [number, number][] {
   if (rules.finalE === "french" && out.length > 1) {
     // Charters leave a final e or es unsung ("danse", "elle", "aimes", "poupée").
     const [s, e] = out.at(-1)!;
-    if (word.slice(s, e).join("") === "e" && ["", "s"].includes(word.slice(e).join(""))) out.pop();
+    if (word.slice(s, e).join("") === "e" && ["", "s"].includes(word.slice(e).join(""))) {
+      out.pop();
+    }
   }
   return out;
 }
 
 /** Split before the consonants leading into each vowel sound (one consonant or a known onset cluster). */
-export function ruleSplit(word: string, language: string): string[] {
+export function ruleSplit(word: string, language: string): Array<string> {
   const syllabic = syllabicSplit(word);
-  if (syllabic) return syllabic;
+  if (syllabic) {
+    return syllabic;
+  }
   const original = [...word];
   const low = [...word.toLowerCase()];
   const found = nuclei(low, language);
-  if (found.length < 2) return [word];
+  if (found.length < 2) {
+    return [word];
+  }
   const { onsets } = rulesFor(language);
-  const cuts: number[] = [];
+  const cuts: Array<number> = [];
   for (let k = 1; k < found.length; k++) {
     const previousEnd = found[k - 1]![1];
     const start = found[k]![0];
     const cluster = low.slice(previousEnd, start).join("");
     const onset = onsets.find((o) => cluster.endsWith(o));
-    if (!cluster) cuts.push(start); // vowel directly after vowel: "cre-ate"
-    else if (onset) cuts.push(start - [...onset].length);
-    else cuts.push(start - 1); // one consonant starts the next syllable
+    if (!cluster) {
+      cuts.push(start);
+    } // vowel directly after vowel: "cre-ate"
+    else if (onset) {
+      cuts.push(start - [...onset].length);
+    } else {
+      cuts.push(start - 1);
+    } // one consonant starts the next syllable
   }
-  const parts: string[] = [];
+  const parts: Array<string> = [];
   let last = 0;
   for (const cut of cuts) {
     if (cut > last) {
@@ -219,11 +234,11 @@ export function ruleSplit(word: string, language: string): string[] {
     }
   }
   parts.push(original.slice(last).join(""));
-  return parts.filter((part) => part);
+  return parts.filter(Boolean);
 }
 
 /** The rules' cuts of a normalized word as gap values of ".key.": a cut before letter i is gap i + 1. */
-function ruleValues(key: string, language: string): number[] {
+function ruleValues(key: string, language: string): Array<number> {
   const values = Array.from<number>({ length: [...key].length + 3 }).fill(0);
   let position = 0;
   for (const part of ruleSplit(key, language).slice(0, -1)) {
@@ -234,7 +249,7 @@ function ruleValues(key: string, language: string): number[] {
 }
 
 /** A normalized word's split: the rules' cuts corrected by the patterns, then parts without a vowel joined on. */
-function patternSplit(key: string, language: string, patterns: Patterns): string[] {
+function patternSplit(key: string, language: string, patterns: Patterns): Array<string> {
   const dotted = [".", ...key, "."];
   const values = ruleValues(key, language);
   let longest = LONGEST.get(patterns);
@@ -246,12 +261,14 @@ function patternSplit(key: string, language: string, patterns: Patterns): string
     for (let b = a + 1; b <= Math.min(dotted.length, a + longest); b++) {
       const found = own(patterns, dotted.slice(a, b).join(""));
       found?.forEach((x, t) => {
-        if (x > values[a + t]!) values[a + t] = x;
+        if (x > values[a + t]!) {
+          values[a + t] = x;
+        }
       });
     }
   }
   const letters = [...key];
-  const parts: string[] = [];
+  const parts: Array<string> = [];
   let last = 0;
   for (let gap = 2; gap <= letters.length; gap++) {
     if (values[gap]! % 2 === 1) {
@@ -262,27 +279,32 @@ function patternSplit(key: string, language: string, patterns: Patterns): string
   parts.push(letters.slice(last).join(""));
   const vowels = new Set([...rulesFor(language).vowels, "y"]);
   const voiced = (part: string) => [...part].some((char) => vowels.has(char));
-  const out: string[] = [];
+  const out: Array<string> = [];
   for (const part of parts) {
-    if (out.length && (!voiced(part) || !voiced(out.at(-1)!))) out[out.length - 1] += part;
-    else out.push(part);
+    if (out.length && (!voiced(part) || !voiced(out.at(-1)!))) {
+      out[out.length - 1] += part;
+    } else {
+      out.push(part);
+    }
   }
   return out;
 }
 
 /** The learned split of a word: its language's, else the language it borrows words from. */
-function learned(word: string, language: string): string[] | undefined {
+function learned(word: string, language: string): Array<string> | undefined {
   const key = normalize(word);
   const ownSplit = own(TABLES, language)?.();
   const found = ownSplit && own(ownSplit, key);
-  if (found) return found;
+  if (found) {
+    return found;
+  }
   const { loanwords } = rulesFor(language);
   const borrowed = loanwords ? own(TABLES, loanwords)?.() : undefined;
   return borrowed && own(borrowed, key);
 }
 
 /** A word's sung syllables, keeping its casing and punctuation; `language` is e.g. "English" or "Portuguese (Brazil)". */
-export function syllabify(word: string, language: string): string[] {
+export function syllabify(word: string, language: string): Array<string> {
   const lang = languageKey(language);
   let pattern = learned(word, lang);
   const key = normalize(word);
@@ -290,17 +312,21 @@ export function syllabify(word: string, language: string): string[] {
   if (!pattern && patterns && Object.keys(patterns).length && key && !syllabicSplit(key)) {
     pattern = patternSplit(key, lang, patterns);
   }
-  if (!pattern) return ruleSplit(word, lang);
+  if (!pattern) {
+    return ruleSplit(word, lang);
+  }
   // Map the learned split (on normalized letters) back onto the original word.
   const bounds = new Set(
     pattern.slice(0, -1).map((_, i) => pattern.slice(0, i + 1).reduce((n, part) => n + [...part].length, 0)),
   );
   const chars = [...word];
-  const out: string[] = [];
+  const out: Array<string> = [];
   let position = 0;
   let letters = 0;
   chars.forEach((char, i) => {
-    if (!normalize(char)) return;
+    if (!normalize(char)) {
+      return;
+    }
     if (bounds.has(letters) && i > position) {
       out.push(chars.slice(position, i).join(""));
       position = i;

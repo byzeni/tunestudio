@@ -14,19 +14,20 @@ import VolumeXIcon from "~icons/lucide/volume-x";
 import ZoomInIcon from "~icons/lucide/zoom-in";
 import ZoomOutIcon from "~icons/lucide/zoom-out";
 
-import { Button } from "~/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/ui/select";
+import { Select, SelectContent, SelectTrigger, SelectValue } from "~/components/ui/select";
 import { Slider } from "~/components/ui/slider";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
+import { Toolbar, ToolbarButton, ToolbarSeparator } from "~/components/ui/toolbar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
-import { type Playback, SOURCE_LABELS, type Speed, SPEEDS } from "~/lib/editor/playback";
+import { SOURCE_LABELS, SPEEDS } from "~/lib/editor/playback";
+import type { Playback, Speed } from "~/lib/editor/playback";
 import type { Volumes } from "~/lib/editor/prefs";
 import { keyOf } from "~/lib/editor/shortcuts";
 import { formatTime } from "~/lib/editor/view";
 
 import { IconButton, KeyHint } from "./icon-button";
 
-const speedLabel = (speed: number) => `${speed}×`;
+const SPEED_ITEMS = SPEEDS.map((speed) => ({ value: speed, label: `${speed}×` }));
 
 /** A volume slider in the bar (its percentage in its tooltip). */
 function InlineVolume(props: {
@@ -48,7 +49,7 @@ function InlineVolume(props: {
               step={1}
               value={Math.round(props.value * 100)}
               getAriaLabel={() => props.label}
-              onValueChange={(value: number | readonly number[]) =>
+              onValueChange={(value: number | ReadonlyArray<number>) =>
                 props.onChange((typeof value === "number" ? value : (value[0] ?? 0)) / 100)
               }
             />
@@ -133,9 +134,13 @@ export function Transport(props: {
   /** The tones' slider: at nothing they are off, like a muted song; moved up from off, they are on. */
   const changeTones = (value: number) => {
     if (value === 0) {
-      if (props.volumes.tones > 0) tonesBefore = props.volumes.tones;
+      if (props.volumes.tones > 0) {
+        tonesBefore = props.volumes.tones;
+      }
       props.onTones(false);
-    } else if (!props.tones) props.onTones(true);
+    } else if (!props.tones) {
+      props.onTones(true);
+    }
     props.onVolume("tones", value);
   };
   const toggleTones = () => {
@@ -144,84 +149,101 @@ export function Transport(props: {
       return;
     }
     props.onTones(true);
-    if (props.volumes.tones === 0) props.onVolume("tones", tonesBefore || 1);
+    if (props.volumes.tones === 0) {
+      props.onVolume("tones", tonesBefore || 1);
+    }
   };
   const toggleMute = () => {
     if (props.volumes.song > 0) {
       beforeMute = props.volumes.song;
       props.onVolume("song", 0);
-    } else props.onVolume("song", beforeMute || 1);
+    } else {
+      props.onVolume("song", beforeMute || 1);
+    }
   };
   return (
     <footer
       class="flex h-11 shrink-0 items-center gap-3 border-t border-bar-border bg-transport px-3"
       data-testid="transport"
     >
-      <Button
-        class="relative"
-        size="icon-sm"
-        aria-label={props.playback.playing() ? "Pause" : "Play"}
-        disabled={!props.playback.source()}
-        onClick={() => props.onPlay()}
-        data-testid="transport-play"
-      >
-        <Show when={props.playback.playing()} fallback={<PlayIcon />}>
-          <PauseIcon />
-        </Show>
-        <KeyHint keys={keyOf("play")} side="above" />
-      </Button>
-      <span class="font-mono text-[11px] text-foreground tabular-nums" data-testid="transport-time">
-        {formatTime(props.playback.time())}
-        <span class="text-faint-foreground"> / {formatTime(props.length, false)}</span>
-      </span>
-      <div class="h-4 w-px bg-bar-border" aria-hidden="true" />
+      {/* The volume sliders stay out of the toolbar: a slider doesn't join its arrow keys. */}
       <div class="flex items-center gap-1">
-        <Show when={props.playback.available.length > 1}>
-          <ToggleGroup
-            variant="segment"
-            size="segment"
-            spacing={0.5}
-            aria-label="Listen to"
-            class="mr-1"
-            value={props.playback.source() ? [props.playback.source()!] : []}
-            onValueChange={(value: unknown[]) => {
-              const next = props.playback.available.find((source) => source === value[0]);
-              if (next) props.playback.setSource(next);
-            }}
+        <Toolbar aria-label="Playback" pageKeysAfterClick>
+          <ToolbarButton
+            class="relative"
+            size="icon-sm"
+            aria-label={props.playback.playing() ? "Pause" : "Play"}
+            disabled={!props.playback.source()}
+            onClick={() => props.onPlay()}
+            data-testid="transport-play"
           >
-            <For each={props.playback.available}>
-              {(source) => (
-                <ToggleGroupItem value={source} data-testid={`source-${source}`}>
-                  {SOURCE_LABELS[source]}
-                </ToggleGroupItem>
-              )}
-            </For>
-          </ToggleGroup>
-        </Show>
-        <IconButton
-          label="Loop"
-          shortcut={keyOf("loop")}
-          hintSide="above"
-          pressed={props.looping}
-          onClick={() => props.onLoop()}
-          testid="loop"
-        >
-          <RepeatIcon />
-        </IconButton>
-        <Select
-          items={SPEEDS.map((speed) => ({ value: speed, label: speedLabel(speed) }))}
-          value={props.playback.speed()}
-          onValueChange={(value: Speed | null) => {
-            if (value !== null) props.playback.setSpeed(value);
-          }}
-        >
-          <SelectTrigger variant="ghost" size="sm" class="w-[62px]" aria-label="Speed" data-testid="speed">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <For each={SPEEDS}>{(speed) => <SelectItem value={speed}>{speedLabel(speed)}</SelectItem>}</For>
-          </SelectContent>
-        </Select>
+            <Show when={props.playback.playing()} fallback={<PlayIcon />}>
+              <PauseIcon />
+            </Show>
+            <KeyHint keys={keyOf("play")} side="above" />
+          </ToolbarButton>
+          <span class="mx-2 font-mono text-[11px] text-foreground tabular-nums" data-testid="transport-time">
+            {formatTime(props.playback.time())}
+            <span class="text-faint-foreground"> / {formatTime(props.length, false)}</span>
+          </span>
+          <ToolbarSeparator class="mr-2 ml-0" />
+          <div class="flex items-center gap-1">
+            <Show when={props.playback.available.length > 1}>
+              <ToggleGroup
+                variant="segment"
+                size="segment"
+                aria-label="Listen to"
+                class="mr-1"
+                value={props.playback.source() ? [props.playback.source()!] : []}
+                deselectable={false}
+                onValueChange={([value]) => {
+                  const next = props.playback.available.find((source) => source === value);
+                  if (next) {
+                    props.playback.setSource(next);
+                  }
+                }}
+              >
+                <For each={props.playback.available}>
+                  {(source) => (
+                    <ToggleGroupItem value={source} data-testid={`source-${source}`}>
+                      {SOURCE_LABELS[source]}
+                    </ToggleGroupItem>
+                  )}
+                </For>
+              </ToggleGroup>
+            </Show>
+            <IconButton
+              label="Loop"
+              shortcut={keyOf("loop")}
+              hintSide="above"
+              pressed={props.looping}
+              onClick={() => props.onLoop()}
+              testid="loop"
+            >
+              <RepeatIcon />
+            </IconButton>
+            <Select
+              items={SPEED_ITEMS}
+              value={props.playback.speed()}
+              onValueChange={(value: Speed | null) => {
+                if (value !== null) {
+                  props.playback.setSpeed(value);
+                }
+              }}
+            >
+              <ToolbarButton
+                aria-label="Speed"
+                data-testid="speed"
+                render={(itemProps) => (
+                  <SelectTrigger {...itemProps} variant="ghost" size="sm" class="w-[62px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                )}
+              />
+              <SelectContent />
+            </Select>
+          </div>
+        </Toolbar>
         <IconButton label={props.volumes.song === 0 ? "Unmute" : "Mute"} onClick={toggleMute} testid="mute">
           <Show when={props.volumes.song === 0} fallback={<Volume2Icon />}>
             <VolumeXIcon />
@@ -260,7 +282,7 @@ export function Transport(props: {
           </>
         )}
       </Show>
-      <div class="ml-auto flex items-center gap-1">
+      <Toolbar aria-label="View" pageKeysAfterClick class="ml-auto">
         <ViewToggle label="Sung pitch" shown={props.showPitch} onShow={props.onShowPitch} testid="show-pitch">
           <ActivityIcon />
         </ViewToggle>
@@ -286,13 +308,13 @@ export function Transport(props: {
         >
           <LocateFixedIcon />
         </IconButton>
-        <Button variant="ghost" size="icon-sm" aria-label="Zoom out" onClick={() => props.onZoom(1 / 1.5)}>
+        <ToolbarButton variant="ghost" size="icon-sm" aria-label="Zoom out" onClick={() => props.onZoom(1 / 1.5)}>
           <ZoomOutIcon />
-        </Button>
-        <Button variant="ghost" size="icon-sm" aria-label="Zoom in" onClick={() => props.onZoom(1.5)}>
+        </ToolbarButton>
+        <ToolbarButton variant="ghost" size="icon-sm" aria-label="Zoom in" onClick={() => props.onZoom(1.5)}>
           <ZoomInIcon />
-        </Button>
-      </div>
+        </ToolbarButton>
+      </Toolbar>
     </footer>
   );
 }

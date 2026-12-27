@@ -4,7 +4,7 @@
  * cover don't matter. Shared by the renderer (is the made chart still current?) and main (is it still right to save?).
  */
 export function chartInputsKey(
-  lines: readonly { start: number | null; text: string }[] | null | undefined,
+  lines: ReadonlyArray<{ start: number | null; text: string }> | null | undefined,
   language: string | null,
 ): string {
   return JSON.stringify([language, (lines ?? []).map((line) => [line.text.trim(), line.start])]);

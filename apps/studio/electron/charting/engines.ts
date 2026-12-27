@@ -15,7 +15,9 @@ export function chartEngines(
 ): ChartEngines {
   const path = (model: ChartModel) => {
     const found = models[model];
-    if (found === undefined) throw new Error(`The ${model} model wasn't downloaded.`);
+    if (found === undefined) {
+      throw new Error(`The ${model} model wasn't downloaded.`);
+    }
     return found;
   };
   return {

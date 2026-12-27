@@ -1,6 +1,7 @@
 import type { EditorChart, RangeChart } from "~/lib/native/types";
 
-import { intersectsRange, type TimeRange } from "../chart-range";
+import { intersectsRange } from "../chart-range";
+import type { TimeRange } from "../chart-range";
 import { gridCeil, gridFloor, gridStep, lineText, onGrid } from "./chart";
 import type { EditRecorder } from "./document";
 
@@ -20,8 +21,9 @@ export function rangeScope(chart: EditorChart, singerId: number, requested: Time
     !Number.isFinite(chart.bpm) ||
     chart.bpm <= 0 ||
     !Number.isFinite(chart.gap)
-  )
+  ) {
     return null;
+  }
   const notes = singer.lines.flatMap((line) => line.notes);
   const range = {
     start: Math.max(0, gridFloor(chart, requested.start)),
@@ -31,7 +33,9 @@ export function rangeScope(chart: EditorChart, singerId: number, requested: Time
   while (changed) {
     changed = false;
     for (const note of notes) {
-      if (!intersectsRange(note, range)) continue;
+      if (!intersectsRange(note, range)) {
+        continue;
+      }
       const noteEnd = note.start + note.duration;
       const start = note.start < range.start - EPSILON ? Math.max(0, gridFloor(chart, note.start)) : range.start;
       const end = noteEnd > range.end + EPSILON ? gridCeil(chart, noteEnd) : range.end;
@@ -60,12 +64,15 @@ export function validRangeChart(chart: EditorChart, range: TimeRange, result: Ra
     result.gap !== chart.gap ||
     !result.lines.length ||
     result.breaks.length !== result.lines.length - 1
-  )
+  ) {
     return false;
+  }
   let end = range.start;
   const onTick = (time: number) => Number.isFinite(time) && Math.abs(onGrid(chart, time) - time) < EPSILON;
   for (const [i, line] of result.lines.entries()) {
-    if (!line.notes.length || (i < result.lines.length - 1 && !result.lines[i + 1]!.notes.length)) return false;
+    if (!line.notes.length || (i < result.lines.length - 1 && !result.lines[i + 1]!.notes.length)) {
+      return false;
+    }
     for (const note of line.notes) {
       if (
         !onTick(note.start) ||
@@ -76,13 +83,16 @@ export function validRangeChart(chart: EditorChart, range: TimeRange, result: Ra
         note.start + note.duration > range.end + EPSILON ||
         note.type !== "normal" ||
         !note.lyric
-      )
+      ) {
         return false;
+      }
       end = note.start + note.duration;
     }
     if (i < result.breaks.length) {
       const time = result.breaks[i]!;
-      if (!onTick(time) || time < end - EPSILON || time > result.lines[i + 1]!.notes[0]!.start + EPSILON) return false;
+      if (!onTick(time) || time < end - EPSILON || time > result.lines[i + 1]!.notes[0]!.start + EPSILON) {
+        return false;
+      }
     }
   }
   return true;
@@ -95,9 +105,11 @@ export function replaceRange(
   singerId: number,
   range: TimeRange,
   result: RangeChart,
-): number[] {
+): Array<number> {
   const singer = chart.singers.find((item) => item.id === singerId);
-  if (!singer || !validRangeChart(chart, range, result)) return [];
+  if (!singer || !validRangeChart(chart, range, result)) {
+    return [];
+  }
   const notes = singer.lines.flatMap((line) => line.notes);
   if (
     notes.some(
@@ -105,8 +117,9 @@ export function replaceRange(
         intersectsRange(note, range) &&
         (note.start < range.start - EPSILON || note.start + note.duration > range.end + EPSILON),
     )
-  )
+  ) {
     return [];
+  }
   // The last line starting before the passage's end holds the break to the line after it. Unless a suffix of it
   // survives (and keeps it), that break now follows the last generated line.
   const last = singer.lines.findLast((line) => line.notes.some((note) => note.start < range.end - EPSILON));
@@ -119,21 +132,30 @@ export function replaceRange(
     const before = line.notes.filter((note) => note.start + note.duration <= range.start + EPSILON);
     const after = line.notes.filter((note) => note.start >= range.end - EPSILON);
     const replaced = line.notes.filter((note) => intersectsRange(note, range));
-    if (before.length) prefix = { id: line.id, end: Math.max(...before.map((note) => note.start + note.duration)) };
+    if (before.length) {
+      prefix = { id: line.id, end: Math.max(...before.map((note) => note.start + note.duration)) };
+    }
     if (before.length && after.length) {
       const suffix = tx.createLine({ singerId, switchStart: line.switchStart, switchEnd: line.switchEnd });
-      for (const note of after) tx.updateNote(note.id, { lineId: suffix, edited: note.edited });
+      for (const note of after) {
+        tx.updateNote(note.id, { lineId: suffix, edited: note.edited });
+      }
     }
-    for (const note of replaced) tx.deleteNote(note.id);
-    if (replaced.length && !before.length && !after.length) tx.deleteLine(line.id);
+    for (const note of replaced) {
+      tx.deleteNote(note.id);
+    }
+    if (replaced.length && !before.length && !after.length) {
+      tx.deleteLine(line.id);
+    }
   }
   if (prefix) {
     const line = tx.line(prefix.id)!;
     const first = result.lines[0]!.notes[0]!.start;
     if (prefix.id === outgoing?.id) {
       // Its break moved past the generated lines; the one before them is the default.
-      if (line.switchStart !== null || line.switchEnd !== null)
+      if (line.switchStart !== null || line.switchEnd !== null) {
         tx.updateLine(prefix.id, { switchStart: null, switchEnd: null });
+      }
     } else if (line.switchStart !== null) {
       const start = Math.min(first, Math.max(prefix.end, line.switchStart));
       const end = line.switchEnd === null ? null : Math.min(first, Math.max(start, line.switchEnd));
@@ -141,10 +163,11 @@ export function replaceRange(
     }
   }
   const generatedEnd = result.lines.at(-1)!.notes.at(-1)!;
-  const tailStart =
-    outgoing?.start == null ? null : Math.max(generatedEnd.start + generatedEnd.duration, outgoing.start);
-  const tailEnd = tailStart === null || outgoing?.end == null ? null : Math.max(tailStart, outgoing.end);
-  const created: number[] = [];
+  const breakStart = outgoing?.start ?? null;
+  const breakEnd = outgoing?.end ?? null;
+  const tailStart = breakStart === null ? null : Math.max(generatedEnd.start + generatedEnd.duration, breakStart);
+  const tailEnd = tailStart === null || breakEnd === null ? null : Math.max(tailStart, breakEnd);
+  const created: Array<number> = [];
   result.lines.forEach((line, i) => {
     const final = i === result.lines.length - 1;
     const lineId = tx.createLine({
@@ -152,7 +175,9 @@ export function replaceRange(
       switchStart: final ? tailStart : (result.breaks[i] ?? null),
       switchEnd: final ? tailEnd : null,
     });
-    for (const note of line.notes) created.push(tx.createNote({ ...note, lineId }));
+    for (const note of line.notes) {
+      created.push(tx.createNote({ ...note, lineId }));
+    }
   });
   return created;
 }

@@ -1,4 +1,3 @@
-import type { JSX } from "@solidjs/web";
 import { useRouter } from "@tanstack/solid-router";
 import { createSignal, For, onSettled, Show } from "solid-js";
 import PlusIcon from "~icons/lucide/plus";
@@ -12,7 +11,8 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { toastError } from "~/components/ui/toast";
-import { GAME_NAMES, type Game } from "~/lib/games";
+import { GAME_NAMES } from "~/lib/games";
+import type { Game } from "~/lib/games";
 import { native } from "~/lib/native/client";
 import type { GamesStatus, GameStatus } from "~/lib/native/types";
 
@@ -47,8 +47,9 @@ export function GamesSection() {
   const choose = (game: Game) => void run("Couldn't use this app", () => native.games.choose({ game }));
 
   onSettled(() => {
-    if (router.state.location.hash === "games")
+    if (router.state.location.hash === "games") {
       document.getElementById("games-title")?.scrollIntoView({ block: "start" });
+    }
   });
 
   /** The games with an app: found, chosen, or chosen and not startable anymore (so it can be fixed or cleared). */
@@ -94,22 +95,27 @@ export function GamesSection() {
 }
 
 /** "Add a game…": a menu of the games not there, each asking main for its app. */
-function AddGame(props: { games: readonly Game[]; disabled: boolean; onChoose: (game: Game) => void }) {
+function AddGame(props: { games: ReadonlyArray<Game>; disabled: boolean; onChoose: (game: Game) => void }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         disabled={props.disabled}
-        render={(triggerProps: JSX.HTMLAttributes<HTMLButtonElement>) => (
+        render={(triggerProps) => (
           <Button variant="outline" size="sm" class="self-start" {...triggerProps} data-testid="games-add">
             <PlusIcon />
             Add a game…
           </Button>
         )}
       />
-      <DropdownMenuContent align="start" data-testid="games-add-menu">
+      <DropdownMenuContent data-testid="games-add-menu">
         <For each={props.games}>
           {(game) => (
-            <DropdownMenuItem onClick={() => props.onChoose(game)} data-testid={`games-add-${game}`}>
+            <DropdownMenuItem
+              onSelect={() => {
+                props.onChoose(game);
+              }}
+              data-testid={`games-add-${game}`}
+            >
               {GAME_NAMES[game]}…
             </DropdownMenuItem>
           )}
@@ -125,8 +131,12 @@ function GameRow(props: { status: GameStatus; disabled: boolean; onChoose: () =>
   /** Where the game is, or why it can't be started. */
   const where = () => {
     const status = props.status;
-    if (status.chosen && status.found === status.chosen) return status.chosen;
-    if (status.chosen) return `Can't be started from ${status.chosen}`;
+    if (status.chosen && status.found === status.chosen) {
+      return status.chosen;
+    }
+    if (status.chosen) {
+      return `Can't be started from ${status.chosen}`;
+    }
     return `Found at ${status.found}`;
   };
   return (

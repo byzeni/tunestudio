@@ -4,7 +4,7 @@ import { For, Show } from "solid-js";
 import { formatDuration } from "~/lib/format";
 import type { LyricsLine } from "~/lib/native/types";
 
-export function LyricsList(props: { lines: readonly LyricsLine[] }) {
+export function LyricsList(props: { lines: ReadonlyArray<LyricsLine> }) {
   return (
     <ol
       aria-label="Lyrics"

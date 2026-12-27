@@ -5,9 +5,11 @@
 import { Context, Effect, FileSystem, Layer, Path, Semaphore } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 
-import { defaultGame, GAME_NAMES, GAMES, type Game } from "../../src/lib/games";
+import { defaultGame, GAME_NAMES, GAMES } from "../../src/lib/games";
+import type { Game } from "../../src/lib/games";
 import type { GamesStatus } from "../../src/lib/native/types";
-import { type FileError, GameNotFound, GameUnusable, quoted } from "../errors";
+import { GameNotFound, GameUnusable, quoted } from "../errors";
+import type { FileError } from "../errors";
 import { AppSettings } from "../services/settings";
 import { GameLauncher } from "./launcher";
 import { readInfoPlist } from "./plist";
@@ -17,7 +19,7 @@ import { readInfoPlist } from "./plist";
  * through the folders below too), and only Tune Perfect, Vocaluxe and Performous then show just that one; UltraStar
  * Deluxe adds it to its own song folders.
  */
-export function launchArgs(game: Game, folder: string): string[] {
+export function launchArgs(game: Game, folder: string): Array<string> {
   switch (game) {
     case "tune-perfect":
       return ["--songpath", folder];
@@ -40,7 +42,9 @@ const APPIMAGE_VARIABLES = new Set(["APPDIR", "APPIMAGE", "ARGV0", "OWD"]);
 export function cleanEnv(env: Record<string, string | undefined>): Record<string, string> {
   const clean: Record<string, string> = {};
   for (const [key, value] of Object.entries(env)) {
-    if (value === undefined || OWN_VARIABLES.test(key) || APPIMAGE_VARIABLES.has(key)) continue;
+    if (value === undefined || OWN_VARIABLES.test(key) || APPIMAGE_VARIABLES.has(key)) {
+      continue;
+    }
     clean[key] = value;
   }
   return clean;
@@ -53,14 +57,14 @@ export interface GamePlatform {
   /** The app's environment (PATH, the program folders on Windows). */
   readonly env: Record<string, string | undefined>;
   /** Where macOS apps are looked for; `/Applications` and `~/Applications` by default. */
-  readonly appFolders?: readonly string[];
+  readonly appFolders?: ReadonlyArray<string>;
 }
 
 /** How an app's name on macOS reads when matched: lower case, letters and digits only. */
-const squash = (name: string) => name.toLowerCase().replace(/[^a-z\d]/g, "");
+const squash = (name: string) => name.toLowerCase().replaceAll(/[^a-z\d]/g, "");
 
 /** What the games' macOS bundles are called (squashed), also when renamed ("UltraStar Deluxe 2025.app"). */
-const BUNDLE_NAMES: Record<Game, string[]> = {
+const BUNDLE_NAMES: Record<Game, Array<string>> = {
   "tune-perfect": ["tuneperfect"],
   usdx: ["ultrastardeluxe", "ultrastardx", "usdx"],
   vocaluxe: ["vocaluxe"],
@@ -68,7 +72,7 @@ const BUNDLE_NAMES: Record<Game, string[]> = {
 };
 
 /** The programs on Linux, looked for on the PATH. */
-const LINUX_PROGRAMS: Record<Game, string[]> = {
+const LINUX_PROGRAMS: Record<Game, Array<string>> = {
   "tune-perfect": ["tuneperfect", "tune-perfect"],
   usdx: ["ultrastardx"],
   vocaluxe: ["vocaluxe", "Vocaluxe"],
@@ -76,7 +80,7 @@ const LINUX_PROGRAMS: Record<Game, string[]> = {
 };
 
 /** Where Windows installers put them: a folder variable and the path under it. */
-const WINDOWS_PROGRAMS: Record<Game, [variable: string, ...path: string[]][]> = {
+const WINDOWS_PROGRAMS: Record<Game, Array<[variable: string, ...path: Array<string>]>> = {
   "tune-perfect": [["LOCALAPPDATA", "Programs", "Tune Perfect", "Tune Perfect.exe"]],
   usdx: [
     ["ProgramFiles(x86)", "UltraStar Deluxe", "ultrastardx.exe"],
@@ -105,10 +109,14 @@ export function programOf(app: string, os: NodeJS.Platform) {
     const paths = yield* Path.Path;
     const name = quoted(paths.basename(app));
     const info = yield* fs.stat(app).pipe(Effect.orElseSucceed(() => null));
-    if (!info) return yield* unusable(`${name} doesn't exist anymore.`);
+    if (!info) {
+      return yield* unusable(`${name} doesn't exist anymore.`);
+    }
 
     if (os === "darwin" && app.toLowerCase().endsWith(".app")) {
-      if (info.type !== "Directory") return yield* unusable(`${name} isn't an app.`);
+      if (info.type !== "Directory") {
+        return yield* unusable(`${name} isn't an app.`);
+      }
       const plist = yield* readInfoPlist(app);
       const executable = plist?.get("CFBundleExecutable");
       // A name in Contents/MacOS, never a path out of it.
@@ -146,7 +154,7 @@ export function findGame(game: Game, platform: GamePlatform) {
 
     if (platform.os === "darwin") {
       for (const folder of platform.appFolders ?? ["/Applications", paths.join(platform.home, "Applications")]) {
-        const entries = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed((): string[] => []));
+        const entries = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed((): Array<string> => []));
         // The game's own name first, then renamed copies, in name order.
         const names = BUNDLE_NAMES[game];
         const rank = (entry: string) => (names.includes(squash(entry.slice(0, -4))) ? 0 : 1);
@@ -156,7 +164,9 @@ export function findGame(game: Game, platform: GamePlatform) {
           .toSorted((a, b) => rank(a) - rank(b) || a.localeCompare(b));
         for (const entry of apps) {
           const app = paths.join(folder, entry);
-          if (yield* usable(app)) return app;
+          if (yield* usable(app)) {
+            return app;
+          }
         }
       }
       return null;
@@ -173,7 +183,9 @@ export function findGame(game: Game, platform: GamePlatform) {
             .filter((folder) => folder !== "")
             .flatMap((folder) => LINUX_PROGRAMS[game].map((name) => paths.join(folder, name)));
     for (const candidate of candidates) {
-      if (yield* usable(candidate)) return candidate;
+      if (yield* usable(candidate)) {
+        return candidate;
+      }
     }
     return null;
   });
@@ -220,7 +232,9 @@ export function gamesLayer(options: { folder: string; platform: GamePlatform }) 
               Effect.as(true),
               Effect.orElseSucceed(() => false),
             );
-            if (ok) return chosen;
+            if (ok) {
+              return chosen;
+            }
           }
           return yield* run(findGame(game, options.platform));
         });

@@ -7,7 +7,8 @@ import type { EditorChart, RangeChart } from "~/lib/native/types";
 
 import { createChartRangeJob } from "./chart-range-job";
 import { createChartDocument } from "./document";
-import { NOTHING, type Selection } from "./selection";
+import { NOTHING } from "./selection";
+import type { Selection } from "./selection";
 import { testSong } from "./test-chart";
 
 const asked: ChartRangeInput = { id: "project", singerId: 7, start: 1, end: 2, lines: ["da"], language: "en" };
@@ -48,8 +49,8 @@ function setup(save: () => Promise<void> = async () => {}) {
         selected = s;
       },
     });
-    const pending: ReturnType<typeof deferred<RangeChart | null>>[] = [];
-    const signals: AbortSignal[] = [];
+    const pending: Array<ReturnType<typeof deferred<RangeChart | null>>> = [];
+    const signals: Array<AbortSignal> = [];
     const done = vi.fn();
     const request = vi.fn(async (_input, signal: AbortSignal) => {
       signals.push(signal);
@@ -102,11 +103,15 @@ describe("range chart job", () => {
       const { job, pending, doc, changeMedia, changeProject, done } = setup();
       const run = job.run(asked);
       await Promise.resolve();
-      if (change === "media") changeMedia();
-      else if (change === "project") changeProject();
-      else {
+      if (change === "media") {
+        changeMedia();
+      } else if (change === "project") {
+        changeProject();
+      } else {
         doc.edit("Title", (tx) => tx.updateSong({ title: "Changed" }));
-        if (change === "undo") doc.undo();
+        if (change === "undo") {
+          doc.undo();
+        }
       }
       pending[0]!.resolve(output);
       await run;

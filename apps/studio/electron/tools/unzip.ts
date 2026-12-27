@@ -11,9 +11,9 @@ export function isZip(bytes: Uint8Array): boolean {
 }
 
 /** Signatures of the zip records read here. */
-const END_OF_DIRECTORY = 0x06054b50;
-const DIRECTORY_ENTRY = 0x02014b50;
-const LOCAL_HEADER = 0x04034b50;
+const END_OF_DIRECTORY = 0x06_05_4b_50;
+const DIRECTORY_ENTRY = 0x02_01_4b_50;
+const LOCAL_HEADER = 0x04_03_4b_50;
 
 /** Limits far above any tool download (FFmpeg unpacks to a few hundred MB), so a broken or hostile zip can't fill the disk. */
 const MOST_BYTES = 2 * 1024 ** 3;
@@ -32,30 +32,40 @@ interface Entry {
 }
 
 /** The zip's directory: every entry, checked against the limits before anything is unpacked. */
-function directory(zip: Buffer): Entry[] {
+function directory(zip: Buffer): Array<Entry> {
   // The end-of-directory record sits in the last 64 KiB (after an optional comment).
   let end = -1;
-  for (let at = zip.length - 22; at >= Math.max(0, zip.length - 22 - 0xffff); at--) {
+  for (let at = zip.length - 22; at >= Math.max(0, zip.length - 22 - 0xff_ff); at--) {
     if (zip.readUInt32LE(at) === END_OF_DIRECTORY) {
       end = at;
       break;
     }
   }
-  if (end < 0) throw new Error("Not a zip file.");
+  if (end < 0) {
+    throw new Error("Not a zip file.");
+  }
   const count = zip.readUInt16LE(end + 10);
   if (zip.readUInt16LE(end + 4) !== 0 || zip.readUInt16LE(end + 6) !== 0 || zip.readUInt16LE(end + 8) !== count) {
     throw new Error("Zip files split into parts aren't supported.");
   }
-  if (count > MOST_ENTRIES) throw new Error("The zip file has too many entries.");
+  if (count > MOST_ENTRIES) {
+    throw new Error("The zip file has too many entries.");
+  }
 
-  const entries: Entry[] = [];
+  const entries: Array<Entry> = [];
   let total = 0;
   let at = zip.readUInt32LE(end + 16);
   for (let index = 0; index < count; index++) {
-    if (zip.readUInt32LE(at) !== DIRECTORY_ENTRY) throw new Error("The zip file's directory is damaged.");
-    if (zip.readUInt16LE(at + 8) & 1) throw new Error("Encrypted zip files aren't supported.");
+    if (zip.readUInt32LE(at) !== DIRECTORY_ENTRY) {
+      throw new Error("The zip file's directory is damaged.");
+    }
+    if (zip.readUInt16LE(at + 8) & 1) {
+      throw new Error("Encrypted zip files aren't supported.");
+    }
     const nameLength = zip.readUInt16LE(at + 28);
-    if (at + 46 + nameLength > zip.length) throw new Error("The zip file's directory is damaged.");
+    if (at + 46 + nameLength > zip.length) {
+      throw new Error("The zip file's directory is damaged.");
+    }
     const entry: Entry = {
       name: zip.toString("utf8", at + 46, at + 46 + nameLength),
       method: zip.readUInt16LE(at + 10),
@@ -67,11 +77,13 @@ function directory(zip: Buffer): Entry[] {
       offset: zip.readUInt32LE(at + 42),
     };
     at += 46 + nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
-    if (entry.compressedSize === 0xffffffff || entry.size === 0xffffffff || entry.offset === 0xffffffff) {
+    if (entry.compressedSize === 0xff_ff_ff_ff || entry.size === 0xff_ff_ff_ff || entry.offset === 0xff_ff_ff_ff) {
       throw new Error("Zip64 files aren't supported.");
     }
     total += entry.size;
-    if (total > MOST_BYTES) throw new Error("The zip file unpacks to more than 2 GB.");
+    if (total > MOST_BYTES) {
+      throw new Error("The zip file unpacks to more than 2 GB.");
+    }
     entries.push(entry);
   }
   return entries;
@@ -79,16 +91,27 @@ function directory(zip: Buffer): Entry[] {
 
 /** An entry's content, checked against its recorded size and CRC. */
 async function content(zip: Buffer, entry: Entry): Promise<Buffer> {
-  if (zip.readUInt32LE(entry.offset) !== LOCAL_HEADER) throw new Error("The zip file is damaged.");
+  if (zip.readUInt32LE(entry.offset) !== LOCAL_HEADER) {
+    throw new Error("The zip file is damaged.");
+  }
   const start = entry.offset + 30 + zip.readUInt16LE(entry.offset + 26) + zip.readUInt16LE(entry.offset + 28);
-  if (start + entry.compressedSize > zip.length) throw new Error("The zip file is damaged.");
+  if (start + entry.compressedSize > zip.length) {
+    throw new Error("The zip file is damaged.");
+  }
   const stored = zip.subarray(start, start + entry.compressedSize);
   let bytes: Buffer;
-  if (entry.method === 0) bytes = stored;
+  if (entry.method === 0) {
+    bytes = stored;
+  }
   // One byte more than recorded is enough to notice a lie without inflating a bomb.
-  else if (entry.method === 8) bytes = await inflate(stored, { maxOutputLength: entry.size + 1 });
-  else throw new Error(`Unsupported compression in the zip file: ${entry.method}`);
-  if (bytes.length !== entry.size || crc32(bytes) !== entry.crc) throw new Error("The zip file is damaged.");
+  else if (entry.method === 8) {
+    bytes = await inflate(stored, { maxOutputLength: entry.size + 1 });
+  } else {
+    throw new Error(`Unsupported compression in the zip file: ${entry.method}`);
+  }
+  if (bytes.length !== entry.size || crc32(bytes) !== entry.crc) {
+    throw new Error("The zip file is damaged.");
+  }
   return bytes;
 }
 
@@ -99,7 +122,7 @@ const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d|conin\$|conout\$)(\..*)?$/i;
 const folded = (name: string) => name.normalize("NFC").toLowerCase();
 
 /** Whether an entry is a symlink (its content is the target). */
-const isLink = (entry: Entry) => (entry.unix & 0o170000) === 0o120000;
+const isLink = (entry: Entry) => (entry.unix & 0o17_0000) === 0o12_0000;
 
 /** Whether `target` is `root` or inside it. */
 function inside(root: string, target: string): boolean {
@@ -114,7 +137,9 @@ function inside(root: string, target: string): boolean {
  * would land outside `folder`.
  */
 export async function unzip(file: string, folder: string): Promise<void> {
-  if ((await fs.stat(file)).size > MOST_BYTES) throw new Error("The zip file is larger than 2 GB.");
+  if ((await fs.stat(file)).size > MOST_BYTES) {
+    throw new Error("The zip file is larger than 2 GB.");
+  }
   const zip = await fs.readFile(file);
   const root = path.resolve(folder);
   await fs.mkdir(root, { recursive: true });
@@ -132,16 +157,22 @@ export async function unzip(file: string, folder: string): Promise<void> {
       entry.name.split("/").some((segment) => RESERVED.test(segment.replace(/[. ]+$/, ""))) ||
       // Electron reads into .asar archives as if they were folders.
       /\.asar(\/|$)/i.test(entry.name);
-    if (unsafe) throw new Error(`Unsafe path in the zip file: ${entry.name}`);
+    if (unsafe) {
+      throw new Error(`Unsafe path in the zip file: ${entry.name}`);
+    }
     // Nothing is unpacked through a symlink: with that, every path's real location is the one checked here.
     for (let parent = path.dirname(target); inside(root, parent) && parent !== root; parent = path.dirname(parent)) {
-      if (links.has(folded(parent))) throw new Error(`Unsafe path in the zip file: ${entry.name}`);
+      if (links.has(folded(parent))) {
+        throw new Error(`Unsafe path in the zip file: ${entry.name}`);
+      }
     }
     return { entry, target };
   });
 
   for (const { entry, target } of resolved) {
-    if (isLink(entry)) continue;
+    if (isLink(entry)) {
+      continue;
+    }
     if (entry.name.endsWith("/")) {
       await fs.mkdir(target, { recursive: true });
       continue;
@@ -150,14 +181,16 @@ export async function unzip(file: string, folder: string): Promise<void> {
     await fs.mkdir(path.dirname(target), { recursive: true });
     const mode = entry.unix & 0o777;
     // `wx`: a name listed twice can't overwrite what was unpacked first.
-    await fs.writeFile(target, bytes, { flag: "wx", ...(mode ? { mode } : {}) });
+    await fs.writeFile(target, bytes, { flag: "wx", ...(mode ? { mode } : null) });
   }
 
   // Symlinks (macOS app bundles have them) come last, so nothing is written through one. A
   // target may only climb with leading "..": then, followed from the link's real folder, it
   // stays inside, and any symlink it passes through was checked the same way.
   for (const { entry, target } of resolved) {
-    if (!isLink(entry)) continue;
+    if (!isLink(entry)) {
+      continue;
+    }
     const link = (await content(zip, entry)).toString("utf8");
     // Checked as written, not normalized: the system resolves "a/../x" through "a", even when "a" is a symlink.
     const segments = link.split("/");

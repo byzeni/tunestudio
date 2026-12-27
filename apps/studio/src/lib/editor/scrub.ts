@@ -18,7 +18,9 @@ const LOOP_EVERY_MS = 60;
 
 async function fetchAndDecode(url: string, context: AudioContext): Promise<AudioBuffer> {
   const response = await fetch(url);
-  if (!response.ok) throw new Error(`Couldn't load ${url}: ${response.status}`);
+  if (!response.ok) {
+    throw new Error(`Couldn't load ${url}: ${response.status}`);
+  }
   return context.decodeAudioData(await response.arrayBuffer());
 }
 
@@ -54,14 +56,18 @@ export function createScrub(options: {
       output.gain.value = volume;
       output.connect(context.destination);
     }
-    if (context.state === "suspended") void context.resume();
+    if (context.state === "suspended") {
+      void context.resume();
+    }
     return { context, output: output! };
   };
 
   /** The selected source's samples, once decoded; starts decoding them the first time. */
   const buffer = () => {
     const url = options.url();
-    if (!url) return null;
+    if (!url) {
+      return null;
+    }
     if (decoded?.url !== url) {
       const loading = { url, buffer: null as AudioBuffer | null };
       decoded = loading;
@@ -69,7 +75,9 @@ export function createScrub(options: {
         (result) => void (loading.buffer = result),
         (error: unknown) => {
           console.warn("Couldn't decode the audio to scrub", error);
-          if (decoded === loading) decoded = null;
+          if (decoded === loading) {
+            decoded = null;
+          }
         },
       );
     }
@@ -78,7 +86,9 @@ export function createScrub(options: {
 
   /** Fades out the grain sounding now. */
   const quiet = () => {
-    if (!sounding || !context) return;
+    if (!sounding || !context) {
+      return;
+    }
     const at = context.currentTime;
     sounding.gain.gain.cancelScheduledValues(at);
     sounding.gain.gain.setValueAtTime(sounding.gain.gain.value, at);
@@ -90,7 +100,9 @@ export function createScrub(options: {
   /** Plays from `seconds`; false if there is nothing to hear there (yet). */
   const grain = (seconds: number, length = GRAIN) => {
     const samples = buffer();
-    if (!samples || seconds < 0 || seconds >= samples.duration) return false;
+    if (!samples || seconds < 0 || seconds >= samples.duration) {
+      return false;
+    }
     lastGrain = now();
     quiet();
     const { context, output } = audio();
@@ -107,25 +119,33 @@ export function createScrub(options: {
     const playing = { source, gain };
     sounding = playing;
     source.addEventListener("ended", () => {
-      if (sounding === playing) sounding = null;
+      if (sounding === playing) {
+        sounding = null;
+      }
     });
     return true;
   };
 
   const stopHolding = () => {
-    if (holding) clearTimeout(holding);
+    if (holding) {
+      clearTimeout(holding);
+    }
     holding = null;
   };
 
   const cancelWaiting = () => {
-    if (waiting) clearTimeout(waiting.timer);
+    if (waiting) {
+      clearTimeout(waiting.timer);
+    }
     waiting = null;
     stopHolding();
   };
 
   /** A grain at `seconds`, then, if the playhead stays there, the stretch from there over and over. */
   const grainThenHold = (seconds: number) => {
-    if (!grain(seconds)) return;
+    if (!grain(seconds)) {
+      return;
+    }
     const repeat = () => {
       grain(seconds, LOOP);
       holding = setTimeout(repeat, LOOP_EVERY_MS);
@@ -143,8 +163,9 @@ export function createScrub(options: {
       if (wait <= 0) {
         cancelWaiting();
         grainThenHold(seconds);
-      } else if (waiting) waiting.seconds = seconds;
-      else {
+      } else if (waiting) {
+        waiting.seconds = seconds;
+      } else {
         const timer = setTimeout(() => {
           const next = waiting!.seconds;
           waiting = null;
@@ -160,7 +181,9 @@ export function createScrub(options: {
     },
     setVolume: (next: number) => {
       volume = Math.min(1, Math.max(0, next));
-      if (output) output.gain.value = volume;
+      if (output) {
+        output.gain.value = volume;
+      }
     },
     dispose: () => {
       cancelWaiting();
@@ -172,5 +195,3 @@ export function createScrub(options: {
     },
   };
 }
-
-export type Scrub = ReturnType<typeof createScrub>;

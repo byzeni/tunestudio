@@ -60,6 +60,33 @@ describe("Transport", () => {
     await user.click(screen.getByRole("button", { name: "Vocals" }));
     expect(playback.source()).toBe("vocals");
     expect(screen.getByRole("button", { name: "Vocals" })).toHaveAttribute("aria-pressed", "true");
+    // Pressing the one playing again keeps it.
+    await user.click(screen.getByRole("button", { name: "Vocals" }));
+    expect(playback.source()).toBe("vocals");
+  });
+
+  it("moves along the playback controls with the arrow keys once tabbed into, but not after a click", async () => {
+    const user = userEvent.setup();
+    render(() => <Transport playback={createPlayback({ audio: "a", vocals: "v" })} {...rest} />);
+    const toolbar = screen.getByRole("toolbar", { name: "Playback" });
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Play" })).toHaveFocus();
+    const names: Array<string | null> = [];
+    for (let step = 0; step < 4; step++) {
+      await user.keyboard("{ArrowRight}");
+      names.push(document.activeElement!.getAttribute("aria-label") ?? document.activeElement!.textContent);
+    }
+    expect(names).toEqual(["Song", "Vocals", "Loop", "Speed"]);
+    // Tab leaves the toolbar in one step, for the volume controls.
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Mute" })).toHaveFocus();
+    expect(toolbar).not.toHaveAttribute("data-pointer-focus");
+
+    // After a click the arrows are the editor's (they nudge notes), so focus stays.
+    await user.click(screen.getByRole("button", { name: "Loop" }));
+    expect(toolbar).toHaveAttribute("data-pointer-focus");
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("button", { name: "Loop" })).toHaveFocus();
   });
 
   it("changes the speed, and turns tones on", async () => {
@@ -184,6 +211,6 @@ describe("Transport", () => {
     fireEvent.click(screen.getByTestId("tones"));
     flush();
     expect(onTones).toHaveBeenLastCalledWith(true);
-    expect(screen.getByLabelText("Tones volume")).toHaveAttribute("aria-valuenow", "1");
+    expect(screen.getByLabelText("Tones volume")).toHaveValue("1");
   });
 });

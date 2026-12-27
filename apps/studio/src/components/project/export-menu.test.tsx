@@ -6,7 +6,7 @@ import type { Game } from "~/lib/games";
 
 import { ExportMenu } from "./export-menu";
 
-function setup(games: Game[] = ["tune-perfect"], shortcutGame: Game | null = games[0] ?? null) {
+function setup(games: Array<Game> = ["tune-perfect"], shortcutGame: Game | null = games[0] ?? null) {
   const props = { onSongFolder: vi.fn(), onUsdb: vi.fn(), onTryInGame: vi.fn(), onOpen: vi.fn() };
   render(() => <ExportMenu busy={false} games={games} shortcutGame={shortcutGame} tryShortcut="⌘T" {...props} />);
   return { ...props, user: userEvent.setup() };

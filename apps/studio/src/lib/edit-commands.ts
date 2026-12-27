@@ -24,7 +24,9 @@ let handler: EditHandler | null = null;
 export function setEditHandler(next: EditHandler): () => void {
   handler = next;
   return () => {
-    if (handler === next) handler = null;
+    if (handler === next) {
+      handler = null;
+    }
   };
 }
 
@@ -45,17 +47,24 @@ export function inMenu(target: EventTarget | null): boolean {
 
 /**
  * Whether `key` on `target` belongs to a focused control rather than to the editor: Enter presses a button and Tab
- * moves focus on, the arrows move a slider or a set of radios. Space stays the editor's (play and pause, as in every
- * audio editor), and arrows on a plain button still move notes.
+ * moves focus on, the arrows move a slider, a set of radios, or along a toolbar tabbed into. Space stays the editor's
+ * (play and pause, as in every audio editor), and arrows on a plain button, or a toolbar item just clicked
+ * (`data-pointer-focus`), still move notes.
  */
 export function controlKey(target: EventTarget | null, key: string): boolean {
-  if (!(target instanceof Element)) return false;
-  if (key === "Enter" || key === "Tab")
+  if (!(target instanceof Element)) {
+    return false;
+  }
+  if (key === "Enter" || key === "Tab") {
     return !!target.closest(
       "button,a[href],[role=button],[role=switch],[role=checkbox],[role=radio],[role=tab],[role=slider]",
     );
-  if (key.startsWith("Arrow") || key === "Home" || key === "End")
-    return !!target.closest("[role=slider],[role=radio],[role=tab],[role=radiogroup],[role=tablist]");
+  }
+  if (key.startsWith("Arrow") || key === "Home" || key === "End") {
+    return !!target.closest(
+      "[role=slider],[role=radio],[role=tab],[role=radiogroup],[role=tablist],[role=toolbar]:not([data-pointer-focus])",
+    );
+  }
   return false;
 }
 
@@ -64,7 +73,9 @@ export function controlKey(target: EventTarget | null, key: string): boolean {
  * at its middle would: macOS has no key for it, and some menus have no other way in. Returns whether it did.
  */
 export function openContextMenu(event: KeyboardEvent, target: Element | null): boolean {
-  if (!target || !(event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) return false;
+  if (!target || !(event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) {
+    return false;
+  }
   const box = target.getBoundingClientRect();
   target.dispatchEvent(
     new MouseEvent("contextmenu", {
@@ -82,17 +93,23 @@ export function openContextMenu(event: KeyboardEvent, target: Element | null): b
 export function runEditCommand(command: EditCommand, text?: string) {
   const editor = handler && !isTyping(document.activeElement) ? handler : null;
   if (command === "undo" || command === "redo") {
-    if (editor) editor[command]();
-    // oxlint-disable-next-line typescript/no-deprecated -- the only way to undo typing in a field from a menu
-    else document.execCommand(command);
+    if (editor) {
+      editor[command]();
+    } else {
+      document.execCommand(command);
+    }
     return;
   }
   if (command === "paste") {
-    if (!editor?.paste?.(text)) window.tunestudio?.clipboard?.({ native: "paste" });
+    if (!editor?.paste?.(text)) {
+      window.tunestudio?.clipboard?.({ native: "paste" });
+    }
     return;
   }
   const copied = editor?.[command]?.() ?? null;
-  if (copied === false) return;
+  if (copied === false) {
+    return;
+  }
   window.tunestudio?.clipboard?.(copied === null ? { native: command } : { write: copied });
 }
 

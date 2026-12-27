@@ -10,7 +10,9 @@ import { createChartDocument } from "../../src/lib/editor/document";
 import type { ChartRangeInput } from "../../src/lib/native/contract";
 import { errorMessage } from "../../src/lib/native/errors";
 import type { Progress } from "../../src/lib/native/types";
-import { Native, type NativeAddon } from "../native/native";
+import type * as RangeChart from "../charting/range-chart";
+import { Native } from "../native/native";
+import type { NativeAddon } from "../native/native";
 import { listMedia, readChunk } from "../project/media";
 import { Projects } from "../project/projects";
 import { media } from "../project/schema";
@@ -24,16 +26,15 @@ import { connectClient } from "./test-client";
  * run's work by calling its `then`, which is how a test knows the retry got there.
  */
 const work = vi.hoisted(() => ({
-  started: [] as Promise<unknown>[],
+  started: [] as Array<Promise<unknown>>,
   onThen: undefined as ((promise: Promise<unknown>) => void) | undefined,
 }));
 vi.mock("../charting/range-chart", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../charting/range-chart")>();
+  const actual = await importOriginal<typeof RangeChart>();
   class Watched<T> extends Promise<T> {
     static override get [Symbol.species]() {
       return Promise;
     }
-    // oxlint-disable-next-line unicorn/no-thenable -- a Promise subclass that sees who waits on it, on purpose
     override then<A = T, B = never>(
       fulfilled?: ((value: T) => A | PromiseLike<A>) | null,
       rejected?: ((reason: unknown) => B | PromiseLike<B>) | null,
@@ -53,17 +54,21 @@ vi.mock("../charting/range-chart", async (importOriginal) => {
   };
 });
 
-let cleanups: (() => void | Promise<void>)[] = [];
+let cleanups: Array<() => void | Promise<void>> = [];
 afterEach(async () => {
-  for (const cleanup of cleanups.toReversed()) await cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    await cleanup();
+  }
   cleanups = [];
 });
 
 async function drain<T>(iterator: AsyncIterator<Progress, T>) {
-  const progress: Progress[] = [];
+  const progress: Array<Progress> = [];
   for (;;) {
     const next = await iterator.next();
-    if (next.done) return { progress, result: next.value };
+    if (next.done) {
+      return { progress, result: next.value };
+    }
     progress.push(next.value);
   }
 }
@@ -155,7 +160,7 @@ describe("project.chartRange", () => {
       expect(await sources()).toEqual(originalMedia);
 
       // The real recorder's transaction goes through RPC and SQLite, including undo/redo ordering.
-      const failures: unknown[] = [];
+      const failures: Array<unknown> = [];
       const doc = createChartDocument({
         chart: before,
         save: (changes) => rpc.project.applyChanges({ id: input.id, changes }),
@@ -204,7 +209,7 @@ describe("project.chartRange", () => {
     for (const asked of [input, { ...input, end: input.start }, { ...input, end: 90 }, { ...input, lines: ["!"] }]) {
       await expect(run(asked)).rejects.toBeDefined();
     }
-    await expect(run({ ...input, start: NaN })).rejects.toBeDefined();
+    await expect(run({ ...input, start: Number.NaN })).rejects.toBeDefined();
     expect(ensure).not.toHaveBeenCalled();
   });
 
@@ -294,8 +299,12 @@ describe("project.chartRange", () => {
     });
     const test = await setup({
       trackPitch: async (...args) => {
-        if (holding) overlapped = true;
-        if (retrying) modelsStarted();
+        if (holding) {
+          overlapped = true;
+        }
+        if (retrying) {
+          modelsStarted();
+        }
         return fakeAddon.trackPitch(...args);
       },
       harmonicRatios: async (...args) => {
@@ -316,7 +325,9 @@ describe("project.chartRange", () => {
     const stopped = work.started.at(-1)!;
     const waiting = new Promise<void>((resolve) => {
       work.onThen = (promise) => {
-        if (promise === stopped) resolve();
+        if (promise === stopped) {
+          resolve();
+        }
       };
     });
     retrying = true;

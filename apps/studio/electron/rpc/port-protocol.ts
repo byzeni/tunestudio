@@ -7,7 +7,7 @@
  * Electron's MessagePortMain can only transfer ports, so nothing is transferred: typed arrays are copied.
  */
 import { Effect, FiberSet, Queue, Schema } from "effect";
-import type { RpcMessage, RpcSerialization } from "effect/rpc";
+import type { RpcMessage } from "effect/rpc";
 import { RpcServer } from "effect/rpc";
 import type { MessagePortMain } from "electron";
 
@@ -45,7 +45,9 @@ export const makePortProtocol = <Meta>() =>
 
     const drop = (clientId: number) => {
       const connection = connections.get(clientId);
-      if (!connection) return;
+      if (!connection) {
+        return;
+      }
       connections.delete(clientId);
       connection.stop();
       Queue.offerUnsafe(disconnects, clientId);
@@ -71,13 +73,15 @@ export const makePortProtocol = <Meta>() =>
         supportsTransferables: false,
         supportsSpanPropagation: true,
         supportsNotifications: false,
-        codecFor: Schema.toCodecJson as RpcSerialization.CodecFor,
+        codecFor: Schema.toCodecJson,
       });
     });
 
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
-        for (const connection of connections.values()) connection.port.close();
+        for (const connection of connections.values()) {
+          connection.port.close();
+        }
         connections.clear();
       }),
     );

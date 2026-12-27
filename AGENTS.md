@@ -2,21 +2,23 @@
 
 ## Project Snapshot
 
-- **Monorepo** (Bun workspaces + Turborepo): a desktop UltraStar chart editor in the TunePerfect family
-- **Stack**: TypeScript, Electron, Solid 2, base-ui-solid, Tailwind CSS v4, TanStack Router, Effect RPC
-- **Linter/Formatter**: Oxc (`oxlint.config.ts`, `.oxfmtrc.json`)
+- **Monorepo** (pnpm workspaces, tasks run by Vite+): a desktop UltraStar chart editor in the TunePerfect family
+- **Stack**: TypeScript, Electron, Solid 2, ui-sdk (`@ui-sdk/solid`), Tailwind CSS v4, TanStack Router, Effect RPC
+- **Toolchain**: Node 24, pnpm (shared versions in `pnpm-workspace.yaml`'s catalog, new releases wait a day) and Vite+
+  (`vp`: Vite, Vitest, Oxlint, Oxfmt and the task runner; lint and format settings in the root `vite.config.ts`)
 - Sub-packages have their own `AGENTS.md`; always check the nearest one first
 
 ## Setup
 
 ```bash
-bun install
-bun run dev          # the studio app (Vite on :1430 + Electron)
-bun run build        # turbo build all
-bun run typecheck    # turbo typecheck all
-bun run test         # Vitest in every package (no build needed)
-bun run test:e2e     # build, then the Playwright Electron end-to-end tests
-bun run release 0.2.0  # on a clean main: set the app's version, commit and tag v0.2.0 (see Releasing)
+pnpm install
+pnpm dev          # the studio app (Vite on :1430 + Electron)
+pnpm build        # the app: renderer, main process, native addon
+pnpm typecheck    # every tsconfig
+pnpm test         # Vitest in every package (no build needed; once: `pnpm exec playwright install chromium` in apps/studio)
+pnpm check        # lint, format, types, unused code and tests
+pnpm test:e2e     # build, then the Playwright Electron end-to-end tests
+pnpm run release 0.2.0  # on a clean main: set the app's version, commit and tag v0.2.0 (see Releasing)
 ```
 
 ## Universal Conventions
@@ -31,7 +33,11 @@ bun run release 0.2.0  # on a clean main: set the app's version, commit and tag 
 - **RPC**: Effect RPC (`effect/rpc`) between the renderer and Electron's main process, over a MessagePort
 - **Routing**: TanStack Router (Solid) with file-based routes
 - **Styling**: Tailwind CSS v4 with `class-variance-authority` for variants; colours only from theme tokens
-- **UI primitives**: base-ui-solid (maintained by the repo owner: report bugs with a minimal repro, don't hide them)
+- **UI primitives**: `@ui-sdk/solid` (unstyled parts on `@ui-sdk/core`'s behaviors, popups in the browser's top layer).
+  Before using it follow the ui-sdk skill (`.claude/skills/ui-sdk`, pinned in `skills-lock.json`; update with
+  `npx skills update ui-sdk`) and read `node_modules/@ui-sdk/solid/docs/llms.txt` and the pages of the components you
+  touch; to build a new component, also search `node_modules/@ui-sdk/solid/docs/core.md` by heading and read
+  `rendering.md` next to it. Where the skill and this guide disagree (it wants no JSDoc on app code), this guide wins
 - **Icons**: `unplugin-icons` with `@iconify-json/lucide` (`import XIcon from "~icons/lucide/x"`)
 - **Comments**: short JSDoc on exports; explain why, not what. No em dashes in prose (lint enforces it)
 - **Tests**: Vitest for logic and components (`*.test.ts`, `*.test.tsx` beside the code), Playwright for end-to-end
@@ -39,11 +45,12 @@ bun run release 0.2.0  # on a clean main: set the app's version, commit and tag 
 
 ## Testing
 
-- Vitest projects are by extension: `unit` is `src/**/*.test.ts` (node), `ui` is `src/**/*.test.tsx` (jsdom), `electron`
-  is `electron/**/*.test.ts` (node). `bunx vitest run --project ui` (in `apps/studio`) runs one. Running a `.test.tsx`
+- Vitest projects are by extension: `unit` is `src/**/*.test.ts` (node), `ui` is `src/**/*.test.tsx` (jsdom),
+  `browser` is `src/**/*.browser.test.tsx` (headless Chromium, for real layout or a real mouse), `electron`
+  is `electron/**/*.test.ts` (node). `pnpm exec vp test run --project ui` (in `apps/studio`) runs one. Running a `.test.tsx`
   under `unit` prints "No test files found" and exits green. That is not a pass
-- Smallest proof first: the one test file you touched (`bunx vitest run src/lib/youtube.test.ts`), then the whole
-  `bun run test`, then `bun run test:e2e` for anything the Electron shell touches
+- Smallest proof first: the one test file you touched (`pnpm exec vp test run src/lib/youtube.test.ts`), then the whole
+  `pnpm test`, then `pnpm test:e2e` for anything the Electron shell touches
 - Tests assert real behaviour against real components: query by role and accessible name, drive them with
   `@testing-library/user-event`. Don't mock the unit under test; mock only what can't run in the test runtime
   (`electron` in node tests)
@@ -58,6 +65,8 @@ bun run release 0.2.0  # on a clean main: set the app's version, commit and tag 
 - `slop/*`: no em dashes, jargon, trivial wrappers or over-long comments
 - `solid/*`: Solid reactivity and JSX rules (`eslint-plugin-solid` as an Oxlint JS plugin)
 - `import/no-cycle`
+- The rest is `@cloudflare/oxlint-config`, type-aware, with every warning an error. Rules turned off say why in
+  `vite.config.ts`. Read what `vp lint --fix` changed: a fix can change behaviour
 
 ## JIT Index
 
@@ -73,13 +82,13 @@ rg -n '^  "[a-z]+\.[a-zA-Z]+":' apps/studio/electron/rpc/handlers   # find RPC h
 
 ## Training (`training/`)
 
-- A Python (uv) project, not a Bun workspace: rebuilds, evaluates and exports the models the app downloads, and records
+- A Python (uv) project, not a pnpm workspace: rebuilds, evaluates and exports the models the app downloads, and records
   the goldens and generates the tables and fixtures `apps/studio/electron/charting` tests against
   (`cd training && uv sync && uv run tst init --library <songs> && uv run tst status`,
   [training/README.md](training/README.md))
-- Python with type hints, ruff-clean at 120 columns (`bun run lint:training`, or `uv run ruff check` and
+- Python with type hints, ruff-clean at 120 columns (`pnpm lint:training`, or `uv run ruff check` and
   `uv run ruff format` in `training/`: the dev group pins ruff, so don't use `uvx ruff`)
-- Tests: `bun run test:training` (the fast suite, offline, seconds), `uv run pytest -m slow` in `training/` with the
+- Tests: `pnpm test:training` (the fast suite, offline, seconds), `uv run pytest -m slow` in `training/` with the
   real data. A change to what tst makes is checked with `tst fingerprint` before and after, and the exports with
   `tst export all --verify` (byte for byte against `training/shipped.sha256`)
 - Never commit lyrics, audio, charts, weights, datasets, goldens or outputs: they live in the git-ignored
@@ -89,10 +98,10 @@ rg -n '^  "[a-z]+\.[a-zA-Z]+":' apps/studio/electron/rpc/handlers   # find RPC h
 ## CI and Releasing
 
 - **CI** (`.github/workflows/ci.yaml`, on pull requests and pushes to main, Linux only): lint, format check, typecheck
-  and Vitest's `unit`, `ui` and `electron` projects. No e2e or packaging there: both need the release build of the
+  unused code (Knip) and Vitest's `unit`, `ui`, `browser` and `electron` projects. No e2e or packaging there: both need the release build of the
   native addon (Rust, whisper.cpp), which only the release build makes. `training.yaml` runs the training project's
   ruff and fast tests, only when `training/` or the app's generated charting tables change
-- **Releasing**: `bun run release 0.2.0` on an up-to-date, clean main sets `apps/studio/package.json`'s version (the
+- **Releasing**: `pnpm run release 0.2.0` on an up-to-date, clean main sets `apps/studio/package.json`'s version (the
   one the app shows), commits "chore(release): v0.2.0" and tags `v0.2.0`; then `git push origin main v0.2.0`. The tag
   starts `draft-release.yaml`: `build-app.yaml` packages macOS Apple Silicon (dmg, and the `.app.tar.gz` updates
   install), Windows x64 (installer) and Linux x64 (AppImage) on their own runners, then the release job signs the
@@ -120,7 +129,7 @@ rg -n '^  "[a-z]+\.[a-zA-Z]+":' apps/studio/electron/rpc/handlers   # find RPC h
 
 ## Definition of Done
 
-1. `bun run lint` and `bun run format:check` pass with no warnings
-2. `bun run typecheck` passes
-3. `bun run test` passes; `bun run build` and `bun run test:e2e` pass for changes the app shell or a screen sees
-4. Screens you changed look right in a screenshot (`bun run shots` in `apps/studio`)
+1. `pnpm lint`, `pnpm format:check` and `pnpm knip` pass with no warnings
+2. `pnpm typecheck` passes
+3. `pnpm test` passes; `pnpm build` and `pnpm test:e2e` pass for changes the app shell or a screen sees
+4. Screens you changed look right in a screenshot (`pnpm shots` in `apps/studio`)

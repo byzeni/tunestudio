@@ -24,7 +24,7 @@ declare global {
   }
 }
 
-// Missing when the renderer runs in a plain browser (`bun run dev:vite`).
+// Missing when the renderer runs in a plain browser (`pnpm dev:vite`).
 const globals: DesktopGlobals = window.tunestudio ?? { platform: "browser" };
 
 export type Platform = "macos" | "windows" | "linux" | "browser";

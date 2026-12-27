@@ -16,7 +16,8 @@ import {
 } from "~/components/ui/dialog";
 import { Kbd } from "~/components/ui/kbd";
 import { platform } from "~/lib/desktop";
-import { NOTE_FLAGS, type NoteFlag } from "~/lib/editor/edits";
+import { NOTE_FLAGS } from "~/lib/editor/edits";
+import type { NoteFlag } from "~/lib/editor/edits";
 import { shortcutGroups } from "~/lib/editor/shortcuts";
 import { TIMING_WORDS } from "~/lib/editor/timing-words";
 
@@ -24,7 +25,7 @@ import { TIMING_WORDS } from "~/lib/editor/timing-words";
 const MOD = platform === "macos" ? "Cmd" : "Ctrl";
 
 /** What the mouse does, where nothing on screen says so. */
-const MOUSE: { term: string; says: string }[] = [
+const MOUSE: Array<{ term: string; says: string }> = [
   {
     term: "A note",
     says: `Click to select it (Shift: a range, ${MOD}: add or take out), drag to move it, drag its edges to change its length, double-click to type its syllable.`,
@@ -61,7 +62,7 @@ const MOUSE: { term: string; says: string }[] = [
   { term: `${MOD} + wheel, or pinch`, says: "Zoom at the pointer. The wheel scrolls through the song (Shift too)." },
 ];
 
-const TIMING: { term: string; says: string }[] = [
+const TIMING: Array<{ term: string; says: string }> = [
   { term: "Gap", says: TIMING_WORDS.gap },
   { term: "Video offset", says: TIMING_WORDS.videoOffset },
   { term: "Start and End", says: TIMING_WORDS.startEnd },
@@ -77,7 +78,7 @@ const NOTE_MEANINGS: Record<NoteFlag, string> = {
 };
 
 /** Terms and what they say, in two columns. */
-function TermList(props: { items: { term: string; says: string }[] }) {
+function TermList(props: { items: Array<{ term: string; says: string }> }) {
   return (
     <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
       <For each={props.items}>

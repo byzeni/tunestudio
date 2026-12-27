@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-import { launchStudio, resize, type Studio } from "./app.ts";
+import { launchStudio, resize } from "./app.ts";
+import type { Studio } from "./app.ts";
 
 let studio: Studio;
 
@@ -16,7 +17,9 @@ test("opens the start screen from the app:// build without console problems", as
   const { page } = studio;
   expect(page.url()).toBe("app://tunestudio/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome to Tune Studio");
-  for (const option of ["youtube", "audio", "song"]) await expect(page.getByTestId(`start-${option}`)).toBeVisible();
+  for (const option of ["youtube", "audio", "song"]) {
+    await expect(page.getByTestId(`start-${option}`)).toBeVisible();
+  }
   // A fresh data directory: the first-launch state.
   await expect(page.getByTestId("recent-empty")).toBeVisible();
   await expect(page.getByTestId("open-project")).toBeVisible();
@@ -27,11 +30,13 @@ test("opens the start screen from the app:// build without console problems", as
 test("keyboard navigation reaches the three start options", async () => {
   const { page } = studio;
   const wanted = new Set(["youtube-url", "audio-choose", "song-choose"]);
-  const reached: string[] = [];
+  const reached: Array<string> = [];
   for (let press = 0; press < 25 && reached.length < wanted.size; press++) {
     await page.keyboard.press("Tab");
     const id = await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? "");
-    if (wanted.has(id) && !reached.includes(id)) reached.push(id);
+    if (wanted.has(id) && !reached.includes(id)) {
+      reached.push(id);
+    }
   }
   expect(reached).toEqual(["youtube-url", "audio-choose", "song-choose"]);
 });

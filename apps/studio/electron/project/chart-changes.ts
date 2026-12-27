@@ -10,7 +10,8 @@ import { Effect, Schema } from "effect";
 import type { ChartChange, LineFields, NoteFields, SingerFields, SongFields } from "../../src/lib/native/contract";
 import { ChartOutOfStep } from "../errors";
 import { readSong } from "./chart";
-import { orDiskFull, type Queryable } from "./database";
+import { orDiskFull } from "./database";
+import type { Queryable } from "./database";
 import { ExtraHeaders, Languages, lines, notes, singers, song } from "./schema";
 import { tagsOf, withTags } from "./tags";
 
@@ -32,7 +33,7 @@ type NoteRow = typeof notes.$inferSelect;
 const IDS_PER_QUERY = 500;
 
 /** The notes an edit touches as they are in the file, read in a few queries instead of one per change. */
-function readNotes(db: Queryable, ids: readonly number[]) {
+function readNotes(db: Queryable, ids: ReadonlyArray<number>) {
   return Effect.gen(function* () {
     const rows = new Map<number, NoteRow>();
     const unique = [...new Set(ids)];
@@ -42,7 +43,9 @@ function readNotes(db: Queryable, ids: readonly number[]) {
         .from(notes)
         .where(inArray(notes.id, unique.slice(from, from + IDS_PER_QUERY)))
         .pipe(Effect.orDie);
-      for (const row of found) rows.set(row.id, row);
+      for (const row of found) {
+        rows.set(row.id, row);
+      }
     }
     return rows;
   });
@@ -85,7 +88,9 @@ function noteChange(
 ) {
   return Effect.gen(function* () {
     const row = rows.get(id);
-    if (before ? !row || !matches(row, before) : row) return yield* outOfStep();
+    if (before ? !row || !matches(row, before) : row) {
+      return yield* outOfStep();
+    }
     if (!after) {
       yield* writes.remove.run({ id }).pipe(orDiskFull);
       rows.delete(id);
@@ -107,7 +112,9 @@ function noteChange(
 function lineChange(db: Queryable, id: number, before: LineFields | null, after: LineFields | null) {
   return Effect.gen(function* () {
     const [row] = yield* db.select().from(lines).where(eq(lines.id, id)).limit(1).pipe(Effect.orDie);
-    if (before ? !row || !matches(row, before) : row) return yield* outOfStep();
+    if (before ? !row || !matches(row, before) : row) {
+      return yield* outOfStep();
+    }
     if (!after) {
       // A line is deleted after its notes (or they were moved): deleting it would take them along unseen.
       const [left] = yield* db
@@ -116,7 +123,9 @@ function lineChange(db: Queryable, id: number, before: LineFields | null, after:
         .where(eq(notes.lineId, id))
         .limit(1)
         .pipe(Effect.orDie);
-      if (left) return yield* outOfStep();
+      if (left) {
+        return yield* outOfStep();
+      }
       yield* db.delete(lines).where(eq(lines.id, id)).pipe(orDiskFull);
     } else if (!before) {
       yield* db
@@ -133,14 +142,16 @@ function songChange(db: Queryable, before: SongFields, after: SongFields) {
   return Effect.gen(function* () {
     const { songRow, language: stored, extraHeaders: headers } = yield* readSong(db);
     const current = { ...songRow, language: stored, tags: tagsOf(headers) };
-    if (!matches(current, before)) return yield* outOfStep();
+    if (!matches(current, before)) {
+      return yield* outOfStep();
+    }
     const { language, tags, ...rest } = after;
     yield* db
       .update(song)
       .set({
         ...rest,
-        ...(language === undefined ? {} : { language: encodeLanguages(language) }),
-        ...(tags === undefined ? {} : { extraHeaders: encodeExtraHeaders(withTags(headers, tags)) }),
+        ...(language === undefined ? null : { language: encodeLanguages(language) }),
+        ...(tags === undefined ? null : { extraHeaders: encodeExtraHeaders(withTags(headers, tags)) }),
       })
       .pipe(orDiskFull);
   });
@@ -149,7 +160,9 @@ function songChange(db: Queryable, before: SongFields, after: SongFields) {
 function singerChange(db: Queryable, id: number, before: SingerFields | null, after: SingerFields | null) {
   return Effect.gen(function* () {
     const [row] = yield* db.select().from(singers).where(eq(singers.id, id)).limit(1).pipe(Effect.orDie);
-    if (before ? !row || !matches(row, before) : row) return yield* outOfStep();
+    if (before ? !row || !matches(row, before) : row) {
+      return yield* outOfStep();
+    }
     if (!after) {
       // A singer is deleted after its lines: deleting it would take them (and their notes) along unseen.
       const [left] = yield* db
@@ -158,7 +171,9 @@ function singerChange(db: Queryable, id: number, before: SingerFields | null, af
         .where(eq(lines.singerId, id))
         .limit(1)
         .pipe(Effect.orDie);
-      if (left) return yield* outOfStep();
+      if (left) {
+        return yield* outOfStep();
+      }
       yield* db.delete(singers).where(eq(singers.id, id)).pipe(orDiskFull);
     } else if (!before) {
       yield* db
@@ -192,7 +207,9 @@ function putInOrder(db: Queryable) {
     const firstStart = new Map<number, number>();
     const counters = new Map<number, number>();
     for (const note of noteRows) {
-      if (!firstStart.has(note.lineId)) firstStart.set(note.lineId, note.start);
+      if (!firstStart.has(note.lineId)) {
+        firstStart.set(note.lineId, note.start);
+      }
       const position = counters.get(note.lineId) ?? 0;
       counters.set(note.lineId, position + 1);
       if (note.position !== position) {
@@ -221,7 +238,7 @@ function putInOrder(db: Queryable) {
 }
 
 /** Applies one edit's changes in order, then puts notes and lines in order. Run it in a transaction. */
-export function applyChartChanges(db: Queryable, changes: readonly ChartChange[]) {
+export function applyChartChanges(db: Queryable, changes: ReadonlyArray<ChartChange>) {
   return Effect.gen(function* () {
     // Only note changes write notes (a line or singer is only deleted once empty), so the read rows stay true.
     const noteRows = yield* readNotes(
@@ -230,10 +247,15 @@ export function applyChartChanges(db: Queryable, changes: readonly ChartChange[]
     );
     const writes = noteWrites(db);
     for (const change of changes) {
-      if (change.table === "note") yield* noteChange(noteRows, writes, change.id, change.before, change.after);
-      else if (change.table === "line") yield* lineChange(db, change.id, change.before, change.after);
-      else if (change.table === "singer") yield* singerChange(db, change.id, change.before, change.after);
-      else yield* songChange(db, change.before, change.after);
+      if (change.table === "note") {
+        yield* noteChange(noteRows, writes, change.id, change.before, change.after);
+      } else if (change.table === "line") {
+        yield* lineChange(db, change.id, change.before, change.after);
+      } else if (change.table === "singer") {
+        yield* singerChange(db, change.id, change.before, change.after);
+      } else {
+        yield* songChange(db, change.before, change.after);
+      }
     }
     yield* putInOrder(db);
   });

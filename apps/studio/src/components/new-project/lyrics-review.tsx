@@ -1,12 +1,12 @@
-import { For, Match, Show, Switch } from "solid-js";
+import { createMemo, Match, Show, Switch } from "solid-js";
 import LoaderCircleIcon from "~icons/lucide/loader-circle";
 
 import { Button } from "~/components/ui/button";
 import { Note } from "~/components/ui/note";
 import { ProgressBar } from "~/components/ui/progress-bar";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/ui/select";
+import { SegmentedControl, SegmentedControlItem } from "~/components/ui/segmented-control";
+import { Select, SelectContent, SelectTrigger, SelectValue } from "~/components/ui/select";
 import { Textarea } from "~/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { formatFileSize } from "~/lib/format";
 import { LANGUAGES, languageName } from "~/lib/languages";
 import { guessLyricsLanguage } from "~/lib/lyrics-language";
@@ -70,18 +70,24 @@ export function languageMismatch(
   listening: Listening,
   text: string,
 ): { text: string; listenAgain: boolean } | null {
-  if (!language) return null;
+  if (!language) {
+    return null;
+  }
   const sung = languageName(language);
   if (source === "heard") {
     const heard = listening.status === "done" ? listening.heard : null;
-    if (!heard || heard.mixed || heard.lines.length === 0 || heard.language === language) return null;
+    if (!heard || heard.mixed || heard.lines.length === 0 || heard.language === language) {
+      return null;
+    }
     return {
       text: `These were heard in ${languageName(heard.language)}, but the song is sung in ${sung}, so the words are likely wrong.`,
       listenAgain: true,
     };
   }
   const looks = guessLyricsLanguage(text);
-  if (!looks || looks === language) return null;
+  if (!looks || looks === language) {
+    return null;
+  }
   return {
     text: `These lyrics look ${languageName(looks)}, but the song is sung in ${sung}. Check that they belong to it, or change the language.`,
     listenAgain: false,
@@ -110,11 +116,19 @@ export function describeSource(
       : { text: "Paste or write the lyrics, one line of the song per row.", tone: "plain" };
   }
   if (source === "heard") {
-    if (listening.status === "idle") return { text: "Not listened to yet.", tone: "plain" };
-    if (listening.status === "listening") return { text: describeListening(listening.progress), tone: "busy" };
-    if (listening.status === "failed") return { text: listening.message, tone: "warning" };
+    if (listening.status === "idle") {
+      return { text: "Not listened to yet.", tone: "plain" };
+    }
+    if (listening.status === "listening") {
+      return { text: describeListening(listening.progress), tone: "busy" };
+    }
+    if (listening.status === "failed") {
+      return { text: listening.message, tone: "warning" };
+    }
     const heard = listening.heard;
-    if (heard.lines.length === 0) return { text: "Nothing sung was heard.", tone: "plain" };
+    if (heard.lines.length === 0) {
+      return { text: "Nothing sung was heard.", tone: "plain" };
+    }
     const languages = heard.mixed
       ? `several languages, mostly ${languageName(heard.language)}`
       : languageName(heard.language);
@@ -123,10 +137,16 @@ export function describeSource(
       tone: "plain",
     };
   }
-  if (search.status === "searching") return { text: "Looking for lyrics online…", tone: "busy" };
-  if (search.status === "failed") return { text: "Couldn't look for lyrics online right now.", tone: "warning" };
+  if (search.status === "searching") {
+    return { text: "Looking for lyrics online…", tone: "busy" };
+  }
+  if (search.status === "failed") {
+    return { text: "Couldn't look for lyrics online right now.", tone: "warning" };
+  }
   const found = search.found;
-  if (!found) return { text: "No lyrics found online.", tone: "plain" };
+  if (!found) {
+    return { text: "No lyrics found online.", tone: "plain" };
+  }
   if (found.instrumental && found.lines.length === 0) {
     return { text: "Listed online as an instrumental, without lyrics.", tone: "plain" };
   }
@@ -177,7 +197,9 @@ export function LyricsReview(props: {
   const describe = () => describeSource(props.source, props.search, props.listening, ownLines(), props.videoDuration);
   const heard = () => (props.listening.status === "done" ? props.listening.heard : null);
   const shownText = () => {
-    if (props.source === "own") return props.ownText;
+    if (props.source === "own") {
+      return props.ownText;
+    }
     return props.source === "heard" ? heardText(props.listening) : foundText(props.search);
   };
   const showsText = () =>
@@ -186,34 +208,38 @@ export function LyricsReview(props: {
     (props.source === "heard" && (heard()?.lines.length ?? 0) > 0);
   const songLanguage = (): HeardLanguage => ({ language: props.language, mixed: false });
   const mismatch = () => languageMismatch(props.language, props.source, props.listening, shownText());
-  const languages = () => {
+  const languageItems = createMemo(() => {
     const current = heard()?.language;
-    return current && !LANGUAGES.includes(current) ? [current, ...LANGUAGES] : LANGUAGES;
-  };
+    const codes = current && !LANGUAGES.includes(current) ? [current, ...LANGUAGES] : LANGUAGES;
+    return [
+      { value: MIXED, label: "Several languages" },
+      ...codes.map((code) => ({ value: code, label: languageName(code) })),
+    ];
+  });
   const listeningProgress = () => {
-    if (props.listening.status !== "listening") return undefined;
+    if (props.listening.status !== "listening") {
+      return undefined;
+    }
     return percentOf(props.listening.progress);
   };
   return (
     <div class="flex flex-col gap-2" data-testid="lyrics-review">
-      <ToggleGroup
-        variant="segment"
-        size="segment"
-        spacing={0.5}
+      <SegmentedControl
         aria-label="Lyrics from"
-        value={[props.source]}
+        value={props.source}
         disabled={props.disabled}
-        onValueChange={(value: unknown[]) => {
-          const next = value[0];
-          if (next === "found" || next === "heard" || next === "own") props.onSource(next);
+        onValueChange={(next) => {
+          if (next === "found" || next === "heard" || next === "own") {
+            props.onSource(next);
+          }
         }}
       >
-        <ToggleGroupItem value="found" disabled={props.search.status === "done" && !hasFound(props.search)}>
+        <SegmentedControlItem value="found" disabled={props.search.status === "done" && !hasFound(props.search)}>
           Found online
-        </ToggleGroupItem>
-        <ToggleGroupItem value="heard">Heard in the song</ToggleGroupItem>
-        <ToggleGroupItem value="own">Your own</ToggleGroupItem>
-      </ToggleGroup>
+        </SegmentedControlItem>
+        <SegmentedControlItem value="heard">Heard in the song</SegmentedControlItem>
+        <SegmentedControlItem value="own">Your own</SegmentedControlItem>
+      </SegmentedControl>
       <div class="flex min-h-[26px] items-center gap-3">
         <p
           data-tone={describe().tone}
@@ -238,8 +264,11 @@ export function LyricsReview(props: {
               disabled={props.disabled}
               onClick={() => {
                 const listening = props.listening;
-                if (props.source !== "heard") props.onRetry();
-                else props.onListen(listening.status === "failed" ? listening.request : songLanguage());
+                if (props.source !== "heard") {
+                  props.onRetry();
+                } else {
+                  props.onListen(listening.status === "failed" ? listening.request : songLanguage());
+                }
               }}
               data-testid="lyrics-retry"
             >
@@ -250,30 +279,21 @@ export function LyricsReview(props: {
         <Show when={props.source === "heard" && heard()}>
           {(current) => (
             <Select
+              items={languageItems()}
               value={current().mixed ? MIXED : current().language}
               disabled={props.disabled}
-              onValueChange={(value: unknown) => {
-                if (value === MIXED && !current().mixed) props.onListen({ language: null, mixed: true });
-                else if (
-                  typeof value === "string" &&
-                  value !== MIXED &&
-                  (current().mixed || value !== current().language)
-                ) {
+              onValueChange={(value: string | null) => {
+                if (value === MIXED && !current().mixed) {
+                  props.onListen({ language: null, mixed: true });
+                } else if (value !== null && value !== MIXED && (current().mixed || value !== current().language)) {
                   props.onListen({ language: value, mixed: false });
                 }
               }}
             >
               <SelectTrigger size="sm" aria-label="Language of the song">
-                <SelectValue>
-                  {(value: () => unknown) => (
-                    <>{value() === MIXED ? "Several languages" : languageName(String(value()))}</>
-                  )}
-                </SelectValue>
+                <SelectValue />
               </SelectTrigger>
-              <SelectContent class="min-w-40">
-                <SelectItem value={MIXED}>Several languages</SelectItem>
-                <For each={languages()}>{(code) => <SelectItem value={code}>{languageName(code)}</SelectItem>}</For>
-              </SelectContent>
+              <SelectContent class="min-w-40" />
             </Select>
           )}
         </Show>
@@ -302,11 +322,12 @@ export function LyricsReview(props: {
         <Match when={showsText()}>
           <Textarea
             aria-label="Lyrics"
-            class="[field-sizing:fixed] h-[260px] scrollbar-thin overflow-y-auto"
+            autoResize={false}
+            class="h-[260px] scrollbar-thin overflow-y-auto"
             value={shownText()}
             disabled={props.disabled}
             placeholder="One line of the song per row"
-            onInput={(event) => props.onOwnText(event.currentTarget.value)}
+            onValueChange={(value) => props.onOwnText(value)}
             data-testid="lyrics-text"
           />
         </Match>

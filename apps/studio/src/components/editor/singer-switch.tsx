@@ -4,7 +4,7 @@
  * renames them. Right-clicking a chip shows only that singer (or both again), renames or removes them. Removing a singer
  * with notes asks what to do with them.
  */
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, flush, For, Show } from "solid-js";
 import EyeIcon from "~icons/lucide/eye";
 import EyeOffIcon from "~icons/lucide/eye-off";
 import UserPlusIcon from "~icons/lucide/user-plus";
@@ -36,7 +36,7 @@ import { IconButton } from "./icon-button";
 const noteCount = (singer: EditorSinger) => singer.lines.reduce((sum, line) => sum + line.notes.length, 0);
 
 export function SingerSwitch(props: {
-  singers: readonly EditorSinger[];
+  singers: ReadonlyArray<EditorSinger>;
   /** The active singer's index. */
   active: number;
   isHidden: (index: number) => boolean;
@@ -56,14 +56,26 @@ export function SingerSwitch(props: {
   const [removing, setRemoving] = createSignal<EditorSinger | null>(null);
   const other = (singer: EditorSinger) => props.singers.find((item) => item.id !== singer.id);
   const remove = (singer: EditorSinger) => {
-    if (noteCount(singer) === 0) props.onRemove(singer.id, false);
-    else setRemoving(singer);
+    if (noteCount(singer) === 0) {
+      props.onRemove(singer.id, false);
+    } else {
+      setRemoving(singer);
+    }
   };
+  /** Enter, leaving the field and the field's own commit (an agent's change) may each finish it: the first one does. */
   const finishRename = (singer: EditorSinger, value: string | null) => {
+    if (renaming() !== singer.id) {
+      return;
+    }
     setRenaming(null);
-    if (value === null) return;
+    flush();
+    if (value === null) {
+      return;
+    }
     const name = value.trim() || null;
-    if (name !== singer.name) props.onRename(singer.id, name);
+    if (name !== singer.name) {
+      props.onRename(singer.id, name);
+    }
   };
 
   return (
@@ -76,7 +88,9 @@ export function SingerSwitch(props: {
           disabled={props.busy}
           onClick={() => {
             const id = props.onAdd();
-            if (id !== null) setRenaming(id);
+            if (id !== null) {
+              setRenaming(id);
+            }
           }}
           testid="add-singer"
         >
@@ -133,16 +147,18 @@ export function SingerSwitch(props: {
                           element.select();
                         })
                       }
+                      onCommit={(text) => finishRename(singer(), text)}
                       onKeyDown={(event: KeyboardEvent & { currentTarget: HTMLInputElement }) => {
-                        if (event.key === "Enter") finishRename(singer(), event.currentTarget.value);
-                        else if (event.key === "Escape") {
+                        if (event.key === "Enter") {
+                          finishRename(singer(), event.currentTarget.value);
+                        } else if (event.key === "Escape") {
                           event.stopPropagation();
                           finishRename(singer(), null);
                         }
                       }}
-                      onBlur={(event: FocusEvent & { currentTarget: HTMLInputElement }) => {
-                        if (renaming() === singer().id) finishRename(singer(), event.currentTarget.value);
-                      }}
+                      onBlur={(event: FocusEvent & { currentTarget: HTMLInputElement }) =>
+                        finishRename(singer(), event.currentTarget.value)
+                      }
                       data-testid="singer-name"
                     />
                   </Show>
@@ -165,22 +181,38 @@ export function SingerSwitch(props: {
               {/* Renaming: the name field keeps the focus the menu would give back to the chip. */}
               <ContextMenuContent
                 class="min-w-[180px]"
-                finalFocus={() => renaming() === null}
+                finalFocus={renaming() === null ? "trigger" : "none"}
                 data-testid="singer-menu"
               >
                 <Show
                   when={props.singers.some((item) => props.isHidden(item.index))}
                   fallback={
-                    <ContextMenuItem onClick={() => props.onSolo(singer().index)}>
+                    <ContextMenuItem
+                      onSelect={() => {
+                        props.onSolo(singer().index);
+                      }}
+                    >
                       Show only {singerLabel(singer())}
                     </ContextMenuItem>
                   }
                 >
-                  <ContextMenuItem onClick={() => props.onShowAll()}>Show both</ContextMenuItem>
+                  <ContextMenuItem
+                    onSelect={() => {
+                      props.onShowAll();
+                    }}
+                  >
+                    Show both
+                  </ContextMenuItem>
                 </Show>
-                <ContextMenuItem onClick={() => setRenaming(singer().id)}>Rename</ContextMenuItem>
+                <ContextMenuItem onSelect={() => setRenaming(singer().id)}>Rename</ContextMenuItem>
                 <ContextMenuSeparator />
-                <ContextMenuItem variant="destructive" disabled={props.busy} onClick={() => remove(singer())}>
+                <ContextMenuItem
+                  destructive
+                  disabled={props.busy}
+                  onSelect={() => {
+                    remove(singer());
+                  }}
+                >
                   Remove {singerLabel(singer())}
                 </ContextMenuItem>
               </ContextMenuContent>
@@ -191,7 +223,9 @@ export function SingerSwitch(props: {
       <Dialog
         open={removing() !== null}
         onOpenChange={(open: boolean) => {
-          if (!open) setRemoving(null);
+          if (!open) {
+            setRemoving(null);
+          }
         }}
       >
         <DialogContent class="w-[min(420px,calc(100vw-32px))]" data-testid="remove-singer-dialog">

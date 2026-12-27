@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { ChartChange } from "~/lib/native/contract";
 
-import { createHistory, invert, mergeChanges, type Transaction } from "./history";
+import { createHistory, invert, mergeChanges } from "./history";
+import type { Transaction } from "./history";
 
 const fields = (start: number, pitch = 64) => ({
   lineId: 1,
@@ -21,7 +22,7 @@ const move = (id: number, from: number, to: number): ChartChange => ({
   after: fields(to),
 });
 
-const step = (label: string, changes: ChartChange[], at = 0, merge?: string): Transaction<number[]> => ({
+const step = (label: string, changes: Array<ChartChange>, at = 0, merge?: string): Transaction<Array<number>> => ({
   label,
   changes,
   selection: { before: [], after: [1] },
@@ -31,7 +32,7 @@ const step = (label: string, changes: ChartChange[], at = 0, merge?: string): Tr
 
 describe("invert", () => {
   it("undoes backwards with before and after swapped", () => {
-    const changes: ChartChange[] = [
+    const changes: Array<ChartChange> = [
       { table: "line", id: 9, before: null, after: { singerId: 1, switchStart: null, switchEnd: null } },
       move(1, 1, 2),
     ];
@@ -59,7 +60,7 @@ describe("mergeChanges", () => {
 
 describe("history", () => {
   it("undoes and redoes in order, and a new step drops what could be redone", () => {
-    const history = createHistory<number[]>();
+    const history = createHistory<Array<number>>();
     history.push(step("Move note", [move(1, 1, 2)]));
     history.push(step("Move note again", [move(1, 2, 3)]));
     expect(history.undoLabel()).toBe("Move note again");
@@ -73,7 +74,7 @@ describe("history", () => {
   });
 
   it("merges steps with the same key close together into one", () => {
-    const history = createHistory<number[]>();
+    const history = createHistory<Array<number>>();
     history.push(step("Nudge", [move(1, 1, 1.1)], 0, "nudge"));
     history.push(step("Nudge", [move(1, 1.1, 1.2)], 400, "nudge"));
     history.push(step("Nudge", [move(1, 1.2, 1.3)], 800, "nudge"));
@@ -92,8 +93,10 @@ describe("history", () => {
   });
 
   it("keeps the newest steps up to its limit", () => {
-    const history = createHistory<number[]>(2);
-    for (const label of ["a", "b", "c"]) history.push(step(label, [move(1, 0, 1)]));
+    const history = createHistory<Array<number>>(2);
+    for (const label of ["a", "b", "c"]) {
+      history.push(step(label, [move(1, 0, 1)]));
+    }
     expect(history.undo()?.label).toBe("c");
     expect(history.undo()?.label).toBe("b");
     expect(history.undo()).toBeUndefined();

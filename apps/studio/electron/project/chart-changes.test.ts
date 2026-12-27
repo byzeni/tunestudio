@@ -84,7 +84,7 @@ const fields = (n: EditorChart["singers"][number]["lines"][number]["notes"][numb
 });
 
 /** The changes undone: in reverse order, before and after swapped. */
-const inverse = (changes: ChartChange[]): ChartChange[] =>
+const inverse = (changes: Array<ChartChange>): Array<ChartChange> =>
   changes.toReversed().map((change) => ({ ...change, before: change.after, after: change.before }) as ChartChange);
 
 describe("applyChartChanges", () => {
@@ -97,8 +97,8 @@ describe("applyChartChanges", () => {
           after: { youtubeId: "kPBzTxZQG5Q", youtubeAudioId: "dQw4w9WgXcQ" },
         };
         yield* db.transaction((tx) => applyChartChanges(tx, [edit]));
-        expect((yield* readEditorChart(db)).song).toMatchObject(edit.after!);
-        expect((yield* readChart(db)).song).toMatchObject(edit.after!);
+        expect((yield* readEditorChart(db)).song).toMatchObject(edit.after);
+        expect((yield* readChart(db)).song).toMatchObject(edit.after);
         yield* db.transaction((tx) => applyChartChanges(tx, inverse([edit])));
         expect(yield* readEditorChart(db)).toEqual(before);
         yield* db.transaction((tx) => applyChartChanges(tx, [edit]));
@@ -122,7 +122,7 @@ describe("applyChartChanges", () => {
         const line = before.singers[0]!.lines[0]!;
         const walk = line.notes[1]!;
         // "walk" moves after "on": the line's order follows.
-        const changes: ChartChange[] = [
+        const changes: Array<ChartChange> = [
           {
             table: "note",
             id: walk.id,
@@ -149,7 +149,7 @@ describe("applyChartChanges", () => {
         const [first, second] = before.singers[0]!.lines;
         const on = first!.notes[2]!;
         const newLine = 1000;
-        const changes: ChartChange[] = [
+        const changes: Array<ChartChange> = [
           {
             table: "line",
             id: newLine,
@@ -179,7 +179,7 @@ describe("applyChartChanges", () => {
       Effect.gen(function* () {
         const line = before.singers[0]!.lines[0]!;
         const [we, walk] = line.notes;
-        const changes: ChartChange[] = [
+        const changes: Array<ChartChange> = [
           { table: "note", id: we!.id, before: fields(we!, line.id), after: { ...fields(we!, line.id), pitch: 70 } },
           // Expects a pitch the note doesn't have: the whole edit fails, the first change included.
           {
@@ -219,7 +219,7 @@ describe("applyChartChanges", () => {
         const line = before.singers[0]!.lines[0]!;
         const walk = fields(line.notes[1]!, line.id);
         const added = { ...walk, start: 2.6, lyric: "far", edited: true };
-        const changes: ChartChange[] = [
+        const changes: Array<ChartChange> = [
           { table: "note", id: 500, before: null, after: added },
           { table: "note", id: 500, before: added, after: { ...added, pitch: 70 } },
           { table: "note", id: line.notes[1]!.id, before: walk, after: { ...walk, pitch: 61 } },
@@ -270,7 +270,7 @@ describe("applyChartChanges", () => {
     withProject((db, before) =>
       Effect.gen(function* () {
         const line = before.singers[0]!.lines[1]!;
-        const added: ChartChange[] = Array.from({ length: 1200 }, (_, index) => ({
+        const added: Array<ChartChange> = Array.from({ length: 1200 }, (_, index) => ({
           table: "note",
           id: 2000 + index,
           before: null,
@@ -289,7 +289,7 @@ describe("applyChartChanges", () => {
           ...change,
           before: change.after,
           after: { ...change.after!, pitch: 62, edited: true },
-        })) as ChartChange[];
+        })) as Array<ChartChange>;
         // The last one is stale: nothing of the edit is written.
         const last = moved.at(-1)!;
         const stale = [...moved.slice(0, -1), { ...last, before: { ...last.before!, pitch: 1 } } as ChartChange];
@@ -361,7 +361,7 @@ describe("applyChartChanges", () => {
   it.effect("adds a second singer with a line and a note, and undoes it in reverse", () =>
     withProject((db, before) =>
       Effect.gen(function* () {
-        const changes: ChartChange[] = [
+        const changes: Array<ChartChange> = [
           { table: "singer", id: 900, before: null, after: { index: 2, name: "Kai" } },
           { table: "line", id: 901, before: null, after: { singerId: 900, switchStart: null, switchEnd: null } },
           {
@@ -387,14 +387,14 @@ describe("applyChartChanges", () => {
   it.effect("removes P1 after its rows and makes P2 the first singer, undone exactly", () =>
     withProject((db) =>
       Effect.gen(function* () {
-        const added: ChartChange[] = [
+        const added: Array<ChartChange> = [
           { table: "singer", id: 900, before: null, after: { index: 2, name: "Kai" } },
           { table: "line", id: 901, before: null, after: { singerId: 900, switchStart: null, switchEnd: null } },
         ];
         yield* db.transaction((tx) => applyChartChanges(tx, added));
         const before = yield* readEditorChart(db);
         const first = before.singers[0]!;
-        const changes: ChartChange[] = [
+        const changes: Array<ChartChange> = [
           ...first.lines.flatMap((line) =>
             line.notes.map((n) => ({ table: "note", id: n.id, before: fields(n, line.id), after: null }) as const),
           ),

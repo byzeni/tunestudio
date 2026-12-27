@@ -11,12 +11,13 @@ import SquareIcon from "~icons/lucide/square";
 import WandSparklesIcon from "~icons/lucide/wand-sparkles";
 import WrapTextIcon from "~icons/lucide/wrap-text";
 
-import { Button } from "~/components/ui/button";
 import { Kbd } from "~/components/ui/kbd";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
+import { ToolbarButton } from "~/components/ui/toolbar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 import { keyOf, SHORTCUTS } from "~/lib/editor/shortcuts";
-import { type Tool, TOOLS } from "~/lib/editor/tools";
+import { TOOLS } from "~/lib/editor/tools";
+import type { Tool } from "~/lib/editor/tools";
 import { FINDING_THE_PITCH } from "~/lib/steps";
 
 import { IconButton, KeyHint } from "./icon-button";
@@ -49,19 +50,21 @@ const TOOL_ICONS: Record<Tool, (props: { class?: string }) => JSX.Element> = {
   split: ScissorsIcon,
 };
 
-/** The tools as icons; each tooltip names it and its key. */
+/** The tools as icons, one always pressed; each tooltip names it and its key. */
 export function ToolSwitch(props: { tool: Tool; onTool: (tool: Tool) => void; class?: string }) {
   return (
     <ToggleGroup
       class={props.class}
       variant="segment"
       size="segment-icon"
-      spacing={0.5}
       aria-label="Tool"
       value={[props.tool]}
-      onValueChange={(value: unknown[]) => {
-        const next = TOOLS.find((entry) => entry.tool === value[0]);
-        if (next) props.onTool(next.tool);
+      deselectable={false}
+      onValueChange={([value]) => {
+        const next = TOOLS.find((entry) => entry.tool === value);
+        if (next) {
+          props.onTool(next.tool);
+        }
       }}
       data-testid="tools"
     >
@@ -71,7 +74,7 @@ export function ToolSwitch(props: { tool: Tool; onTool: (tool: Tool) => void; cl
           return (
             <Tooltip>
               <TooltipTrigger
-                render={(triggerProps: JSX.HTMLAttributes<HTMLButtonElement>) => (
+                render={(triggerProps) => (
                   <ToggleGroupItem
                     {...triggerProps}
                     class="relative"
@@ -125,8 +128,8 @@ export function AutoPitchButton(props: {
     >
       <Tooltip>
         <TooltipTrigger
-          render={(triggerProps: JSX.HTMLAttributes<HTMLButtonElement>) => (
-            <Button
+          render={(triggerProps) => (
+            <ToolbarButton
               {...triggerProps}
               variant="ghost"
               size="sm"
@@ -142,7 +145,7 @@ export function AutoPitchButton(props: {
               <Show when={props.percent !== null}>
                 <span class="tabular-nums">{Math.round(props.percent!)}%</span>
               </Show>
-            </Button>
+            </ToolbarButton>
           )}
         />
         <TooltipContent>Stop auto pitch</TooltipContent>
@@ -198,12 +201,12 @@ export function LineBreakButton(props: { onAdd: () => void }) {
 }
 
 /**
- * Sung by, in a duet with notes selected: which singer sings them (neither pressed when they're both singers'), and a
- * click gives them all to the other one.
+ * Sung by, in a duet with notes selected: which singer sings them (neither pressed when they're both singers'), and
+ * pressing the other one gives them all to that singer.
  */
 export function SungBySwitch(props: {
-  singers: { index: number; label: string }[];
-  sungBy: number[];
+  singers: Array<{ index: number; label: string }>;
+  sungBy: Array<number>;
   onAssign: (index: number) => void;
 }) {
   return (
@@ -212,11 +215,13 @@ export function SungBySwitch(props: {
       <ToggleGroup
         variant="segment"
         size="segment"
-        spacing={0.5}
         aria-label="Sung by"
         value={props.sungBy.length === 1 ? [String(props.sungBy[0])] : []}
-        onValueChange={(value: unknown[]) => {
-          if (value.length > 0) props.onAssign(Number(value.at(-1)));
+        deselectable={false}
+        onValueChange={([value]) => {
+          if (value !== undefined) {
+            props.onAssign(Number(value));
+          }
         }}
       >
         {/* Keyed: the screen makes new label objects on every edit, and a focused button must stay. */}

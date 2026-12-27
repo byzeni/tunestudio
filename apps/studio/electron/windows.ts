@@ -50,7 +50,9 @@ export function createWindows(options: {
       const project = shown.get(window);
       shown.delete(window);
       // Another window may show it too (opened again from its own start screen before this one closed).
-      if (project && ![...shown.values()].some((other) => other.id === project.id)) options.onClosed(project);
+      if (project && ![...shown.values()].some((other) => other.id === project.id)) {
+        options.onClosed(project);
+      }
       options.onChange?.();
     });
     return window;
@@ -62,8 +64,11 @@ export function createWindows(options: {
     all: () => [...windows].filter((window) => !window.isDestroyed()),
     /** `window` shows `project` now (null: the start screen). */
     show: (window: BrowserWindow, project: ShownProject | null) => {
-      if (project) shown.set(window, project);
-      else shown.delete(window);
+      if (project) {
+        shown.set(window, project);
+      } else {
+        shown.delete(window);
+      }
       options.onChange?.();
     },
     /** Whether `window` shows a project. */
@@ -73,7 +78,9 @@ export function createWindows(options: {
     /** The window other than `except` that shows the project at `path`, if there is one. */
     showing: (path: string, except?: BrowserWindow | null): BrowserWindow | null => {
       for (const [window, project] of shown) {
-        if (window !== except && !window.isDestroyed() && samePath(project.path, path)) return window;
+        if (window !== except && !window.isDestroyed() && samePath(project.path, path)) {
+          return window;
+        }
       }
       return null;
     },
@@ -81,17 +88,23 @@ export function createWindows(options: {
     /** Opens a project file the OS handed over: in its window, a start screen's, or a new one. */
     open: async (path: string) => {
       const showing = [...shown].find(([window, project]) => !window.isDestroyed() && samePath(project.path, path));
-      if (showing) return focus(showing[0]);
+      if (showing) {
+        return focus(showing[0]);
+      }
       await options.grant(path);
       const free = [...windows].find((window) => !window.isDestroyed() && !shown.has(window) && !requests.has(window));
       const window = free ?? add();
       requests.set(window, path);
-      if (free) window.webContents.send(OPEN_REQUEST_CHANNEL);
+      if (free) {
+        window.webContents.send(OPEN_REQUEST_CHANNEL);
+      }
       focus(window);
     },
     /** What `window`'s start screen is to open, once. */
     takeOpenRequest: (window: BrowserWindow | null): string | null => {
-      if (!window) return null;
+      if (!window) {
+        return null;
+      }
       const path = requests.get(window) ?? null;
       requests.delete(window);
       return path;
@@ -103,12 +116,14 @@ export type Windows = ReturnType<typeof createWindows>;
 
 /** Brings `window` to the front. */
 function focus(window: BrowserWindow) {
-  if (window.isMinimized()) window.restore();
+  if (window.isMinimized()) {
+    window.restore();
+  }
   window.show();
   window.focus();
 }
 
 /** The project files among a launch's arguments (Windows and Linux hand opened files over as arguments). */
-export function projectFilesIn(argv: readonly string[]): string[] {
+export function projectFilesIn(argv: ReadonlyArray<string>): Array<string> {
   return argv.filter((arg) => arg.toLowerCase().endsWith(".tunestudio") && fs.existsSync(arg));
 }

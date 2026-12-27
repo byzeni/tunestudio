@@ -1,13 +1,14 @@
-import { clsx, type ClassValue } from "clsx";
+import { clsx } from "clsx";
+import type { ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
 /** shadcn's class helper: conditional classes (clsx) with Tailwind conflict resolution (tailwind-merge). */
-export function cn(...inputs: ClassValue[]) {
+export function cn(...inputs: Array<ClassValue>) {
   return twMerge(clsx(inputs));
 }
 
 /**
- * Resolves a Base UI `class` prop (a class value or a function of the component state) so the
+ * Resolves a ui-sdk `class` prop (a class value or a function of the component state) so the
  * shadcn-style wrappers can merge it with their own classes: `class={s => cn(base, stateClass(props.class, s))}`.
  */
 export function stateClass<S>(value: unknown, state: S): ClassValue {

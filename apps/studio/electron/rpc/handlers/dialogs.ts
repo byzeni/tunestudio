@@ -6,7 +6,8 @@ import type { ChosenImage } from "../../../src/lib/native/types";
 import { ImageUnreadable } from "../../errors";
 import { readImage } from "../../project/images";
 import { Desktop } from "../../services/desktop";
-import { grant, type GroupHandlers, windowOf } from "./shared";
+import { grant, windowOf } from "./shared";
+import type { GroupHandlers } from "./shared";
 
 /** The default folder for new projects, under the user's Music folder. */
 const PROJECTS_FOLDER = "Tune Studio";
@@ -26,10 +27,14 @@ export const dialogHandlers = {
     Effect.gen(function* () {
       const desktop = yield* Desktop;
       const path = yield* grant(yield* desktop.chooseImage(yield* windowOf(client)));
-      if (path === null) return null;
+      if (path === null) {
+        return null;
+      }
       const { bytes } = yield* readImage(path);
       const preview = yield* desktop.thumbnail(bytes);
-      if (!preview) return yield* new ImageUnreadable({ message: "This image couldn't be read." });
+      if (!preview) {
+        return yield* new ImageUnreadable({ message: "This image couldn't be read." });
+      }
       return { path, preview } satisfies ChosenImage;
     }),
   "dialogs.chooseProjectLocation": (input, { client }) =>

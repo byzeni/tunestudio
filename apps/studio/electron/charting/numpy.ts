@@ -8,8 +8,12 @@
 export function pyRound(x: number): number {
   const floor = Math.floor(x);
   const fraction = x - floor;
-  if (fraction < 0.5) return floor;
-  if (fraction > 0.5) return floor + 1;
+  if (fraction < 0.5) {
+    return floor;
+  }
+  if (fraction > 0.5) {
+    return floor + 1;
+  }
   return floor % 2 === 0 ? floor : floor + 1;
 }
 
@@ -17,7 +21,9 @@ export function pyRound(x: number): number {
 export function floorMod(a: number, b: number): number {
   let r = a % b;
   if (r !== 0) {
-    if (r < 0 !== b < 0) r += b;
+    if (r < 0 !== b < 0) {
+      r += b;
+    }
   } else {
     r = b < 0 ? -0 : 0;
   }
@@ -39,17 +45,23 @@ export function pairwiseSum(
   const add = (a: number, b: number) => round(a + b);
   if (count < 8) {
     let sum = -0;
-    for (let i = start; i < start + count; i++) sum = add(sum, values[i]!);
+    for (let i = start; i < start + count; i++) {
+      sum = add(sum, values[i]!);
+    }
     return sum;
   }
   if (count <= BLOCK) {
     const r = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => values[start + k]!);
     let i = 8;
     for (; i < count - (count % 8); i += 8) {
-      for (let k = 0; k < 8; k++) r[k] = add(r[k]!, values[start + i + k]!);
+      for (let k = 0; k < 8; k++) {
+        r[k] = add(r[k]!, values[start + i + k]!);
+      }
     }
     let sum = add(add(add(r[0]!, r[1]!), add(r[2]!, r[3]!)), add(add(r[4]!, r[5]!), add(r[6]!, r[7]!)));
-    for (; i < count; i++) sum = add(sum, values[start + i]!);
+    for (; i < count; i++) {
+      sum = add(sum, values[start + i]!);
+    }
     return sum;
   }
   let half = Math.floor(count / 2);
@@ -83,7 +95,9 @@ export function pairwiseSumComplex(
     const r = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => values[start + k]!);
     let i = 8;
     for (; i < count - (count % 8); i += 8) {
-      for (let k = 0; k < 8; k++) r[k] = add(r[k]!, values[start + i + k]!);
+      for (let k = 0; k < 8; k++) {
+        r[k] = add(r[k]!, values[start + i + k]!);
+      }
     }
     let re = add(add(r[0]!, r[2]!), add(r[4]!, r[6]!));
     let im = add(add(r[1]!, r[3]!), add(r[5]!, r[7]!));
@@ -133,7 +147,9 @@ export function std(values: ArrayLike<number>): number {
 export function median(values: ArrayLike<number>): number {
   const sorted = Float64Array.from(values).toSorted();
   const n = sorted.length;
-  if (n === 0) return Number.NaN;
+  if (n === 0) {
+    return Number.NaN;
+  }
   const mid = Math.floor(n / 2);
   return n % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 }
@@ -142,7 +158,9 @@ export function median(values: ArrayLike<number>): number {
 export function percentile(values: ArrayLike<number>, q: number): number {
   const sorted = Float64Array.from(values).toSorted();
   const n = sorted.length;
-  if (n === 0) return Number.NaN;
+  if (n === 0) {
+    return Number.NaN;
+  }
   const index = (n - 1) * (q / 100); // NumPy divides q by 100 first
   const lo = Math.floor(index);
   const hi = Math.min(lo + 1, n - 1);
@@ -158,8 +176,12 @@ export function argmax(values: ArrayLike<number>): number {
   let best = 0;
   for (let i = 0; i < values.length; i++) {
     const v = values[i]!;
-    if (Number.isNaN(v)) return i;
-    if (v > values[best]!) best = i;
+    if (Number.isNaN(v)) {
+      return i;
+    }
+    if (v > values[best]!) {
+      best = i;
+    }
   }
   return best;
 }
@@ -171,10 +193,16 @@ export function argmax(values: ArrayLike<number>): number {
 export function arange(start: number, stop: number, step: number): Float64Array {
   const length = Math.max(0, Math.ceil((stop - start) / step));
   const out = new Float64Array(length);
-  if (length > 0) out[0] = start;
-  if (length > 1) out[1] = start + step;
+  if (length > 0) {
+    out[0] = start;
+  }
+  if (length > 1) {
+    out[1] = start + step;
+  }
   const delta = out[1]! - start;
-  for (let i = 2; i < length; i++) out[i] = start + i * delta;
+  for (let i = 2; i < length; i++) {
+    out[i] = start + i * delta;
+  }
   return out;
 }
 
@@ -197,7 +225,9 @@ export function std32(values: ArrayLike<number>): number {
 export function median32(values: ArrayLike<number>): number {
   const sorted = Float64Array.from(values).toSorted();
   const n = sorted.length;
-  if (n === 0) return Number.NaN;
+  if (n === 0) {
+    return Number.NaN;
+  }
   const mid = Math.floor(n / 2);
   return n % 2 === 1 ? sorted[mid]! : Math.fround(Math.fround(sorted[mid - 1]! + sorted[mid]!) / 2);
 }
@@ -206,7 +236,9 @@ export function median32(values: ArrayLike<number>): number {
 export function percentile32(values: ArrayLike<number>, q: number): number {
   const sorted = Float64Array.from(values).toSorted();
   const n = sorted.length;
-  if (n === 0) return Number.NaN;
+  if (n === 0) {
+    return Number.NaN;
+  }
   const index = (n - 1) * (q / 100); // NumPy divides q by 100 first
   const lo = Math.floor(index);
   const hi = Math.min(lo + 1, n - 1);

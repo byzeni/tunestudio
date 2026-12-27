@@ -3,7 +3,7 @@ const shortDate = new Intl.DateTimeFormat("en", { month: "short", day: "numeric"
 const shortDateWithYear = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" });
 const fullDate = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
 
-const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+const UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
   ["minute", 60],
   ["hour", 60 * 60],
   ["day", 24 * 60 * 60],
@@ -15,14 +15,18 @@ export function formatRelativeTime(iso: string, now = Date.now()): string {
   const date = new Date(iso);
   const seconds = Math.round((date.getTime() - now) / 1000);
   const elapsed = Math.abs(seconds);
-  if (elapsed < 60) return "Just now";
+  if (elapsed < 60) {
+    return "Just now";
+  }
   if (elapsed >= 60 * 24 * 60 * 60) {
     return (date.getFullYear() === new Date(now).getFullYear() ? shortDate : shortDateWithYear).format(date);
   }
   let unit: Intl.RelativeTimeFormatUnit = "minute";
   let size = 60;
   for (const [candidate, candidateSize] of UNITS) {
-    if (elapsed >= candidateSize) [unit, size] = [candidate, candidateSize];
+    if (elapsed >= candidateSize) {
+      [unit, size] = [candidate, candidateSize];
+    }
   }
   const text = relative.format(Math.round(seconds / size), unit);
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -35,7 +39,9 @@ export function formatFullDate(iso: string): string {
 
 /** "4.2 MB" */
 export function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
   const units = ["KB", "MB", "GB"];
   let value = bytes / 1024;
   let unit = 0;

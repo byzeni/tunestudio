@@ -15,18 +15,18 @@ import type { DrawnNote } from "./chart";
 export type AskedNote = { start: number; duration: number; pitch: number };
 
 export function createAutoPitchJob(options: {
-  notes: () => readonly DrawnNote[];
+  notes: () => ReadonlyArray<DrawnNote>;
   /** The chart being edited (a new one when the chart is loaded again), with its saving. */
   doc: () => { saved: () => Promise<void> };
   /** The project's media (a new value when a file is replaced). */
   media: () => unknown;
   /** Asks main; null when stopped. */
   request: (
-    ids: number[],
+    ids: Array<number>,
     signal: AbortSignal,
     onProgress: (progress: Progress) => void,
-  ) => Promise<readonly { id: number; pitch: number }[] | null>;
-  apply: (pitches: readonly { id: number; pitch: number }[], asked: ReadonlyMap<number, AskedNote>) => void;
+  ) => Promise<ReadonlyArray<{ id: number; pitch: number }> | null>;
+  apply: (pitches: ReadonlyArray<{ id: number; pitch: number }>, asked: ReadonlyMap<number, AskedNote>) => void;
   /** Tells the user something (nothing sung there; it failed). */
   onMessage: (message: { title: string; description?: string; error?: boolean }) => void;
 }) {
@@ -36,8 +36,10 @@ export function createAutoPitchJob(options: {
   const [pending, setPending] = createSignal<ReadonlySet<number>>(new Set());
   let controller: AbortController | undefined;
 
-  const run = async (ids: number[]) => {
-    if (progress() !== undefined) return;
+  const run = async (ids: Array<number>) => {
+    if (progress() !== undefined) {
+      return;
+    }
     const chosen = new Set(ids);
     const asked = new Map(
       options
@@ -54,16 +56,22 @@ export function createAutoPitchJob(options: {
     try {
       await asking.saved();
       const pitches = await options.request(ids, mine.signal, setProgress);
-      if (!pitches || mine.signal.aborted || options.doc() !== asking || options.media() !== media) return;
-      if (pitches.length === 0) options.onMessage({ title: "Nothing is sung there to take the pitch from." });
-      else options.apply(pitches, asked);
+      if (!pitches || mine.signal.aborted || options.doc() !== asking || options.media() !== media) {
+        return;
+      }
+      if (pitches.length === 0) {
+        options.onMessage({ title: "Nothing is sung there to take the pitch from." });
+      } else {
+        options.apply(pitches, asked);
+      }
     } catch (error) {
-      if (!isAbort(error))
+      if (!isAbort(error)) {
         options.onMessage({
           title: "Couldn't find the pitch",
           description: errorMessage(error),
           error: true,
         });
+      }
     } finally {
       if (controller === mine) {
         setProgress(undefined);
@@ -77,7 +85,7 @@ export function createAutoPitchJob(options: {
     pending,
     /** Whether a run is under way. */
     busy: () => progress() !== undefined,
-    run: (ids: number[]) => void run(ids),
+    run: (ids: Array<number>) => void run(ids),
     stop: () => controller?.abort(),
   };
 }

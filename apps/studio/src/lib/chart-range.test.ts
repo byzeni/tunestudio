@@ -19,7 +19,7 @@ describe("chart range input", () => {
     { start: -1, end: 5 },
     { start: 5, end: 5 },
     { start: 5, end: 4 },
-    { start: NaN, end: 5 },
+    { start: Number.NaN, end: 5 },
     { start: 0, end: Infinity },
   ])("still rejects invalid time bounds: $start to $end", (range) => {
     expect(rangeProblem(range, ["Hello"])).toBe("Select a time range first.");

@@ -18,7 +18,9 @@ export const Route = createFileRoute("/project/$id")({
       ]);
       return { overview, chart };
     } catch (error) {
-      if (error instanceof ProjectNotOpen) throw redirect({ to: "/" });
+      if (error instanceof ProjectNotOpen) {
+        throw redirect({ to: "/" });
+      }
       throw error;
     }
   },

@@ -8,7 +8,8 @@ import { fitCanvas } from "~/lib/editor/canvas";
 import type { LineBreak, LineSpan } from "~/lib/editor/chart";
 import type { Loop } from "~/lib/editor/loop";
 import type { SongMarkers } from "~/lib/editor/song-markers";
-import { formatTime, rulerStep, rulerTicks, timeToX, type TimeView, xToTime } from "~/lib/editor/view";
+import { formatTime, rulerStep, rulerTicks, timeToX, xToTime } from "~/lib/editor/view";
+import type { TimeView } from "~/lib/editor/view";
 import { loudest, waveColumns } from "~/lib/editor/waveform";
 import type { Waveform } from "~/lib/native/types";
 
@@ -34,8 +35,9 @@ function Lane(props: {
       <div
         class="relative min-w-0 flex-1 overflow-hidden"
         onDblClick={(event) => {
-          if (props.onDoubleClick && event.target === event.currentTarget)
+          if (props.onDoubleClick && event.target === event.currentTarget) {
             props.onDoubleClick(event.clientX - event.currentTarget.getBoundingClientRect().left);
+          }
         }}
       >
         {props.children}
@@ -72,31 +74,43 @@ export function TimeRuler(props: {
         class="absolute inset-0 cursor-ew-resize touch-none"
         data-testid="ruler-area"
         onPointerDown={(event) => {
-          if (event.button !== 0) return;
+          if (event.button !== 0) {
+            return;
+          }
           const lane = event.currentTarget;
           lane.setPointerCapture(event.pointerId);
           const { edge, marker } = (event.target as HTMLElement).dataset;
           const x = laneX(event, lane);
-          if (marker === "start" || marker === "end" || marker === "preview")
+          if (marker === "start" || marker === "end" || marker === "preview") {
             props.markers.down(marker, xToTime(props.view, x), x);
-          else props.loop.down(xToTime(props.view, x), x, edge === "start" || edge === "end" ? edge : null);
+          } else {
+            props.loop.down(xToTime(props.view, x), x, edge === "start" || edge === "end" ? edge : null);
+          }
         }}
         onPointerMove={(event) => {
           const lane = event.currentTarget;
-          if (!lane.hasPointerCapture(event.pointerId)) return;
+          if (!lane.hasPointerCapture(event.pointerId)) {
+            return;
+          }
           // Past the lane's ends it goes to them (and the view scrolls on).
           const move = () => {
             const x = laneX(event, lane);
-            if (props.markers.busy()) props.markers.move(xToTime(props.view, x), x);
-            else props.loop.move(xToTime(props.view, x), x);
+            if (props.markers.busy()) {
+              props.markers.move(xToTime(props.view, x), x);
+            } else {
+              props.loop.move(xToTime(props.view, x), x);
+            }
           };
           move();
           props.autoScroll?.track(event.clientX, move);
         }}
         onPointerUp={() => {
           props.autoScroll?.end();
-          if (props.markers.busy()) props.markers.up();
-          else props.loop.up();
+          if (props.markers.busy()) {
+            props.markers.up();
+          } else {
+            props.loop.up();
+          }
         }}
         onLostPointerCapture={() => {
           props.autoScroll?.end();
@@ -201,7 +215,9 @@ function BreakMarker(props: {
       // Centred on the break's line in the roll.
       style={{ left: `${breakX(props.view, props.item.time) + 0.5}px` }}
       onPointerDown={(event) => {
-        if (event.button !== 0) return;
+        if (event.button !== 0) {
+          return;
+        }
         event.stopPropagation();
         props.onDown(event);
       }}
@@ -221,7 +237,7 @@ function BreakMarker(props: {
  * one; right-clicking one resets its timing or removes it. A dragged break is drawn where it would go, with its label.
  */
 export function BreakLane(props: {
-  breaks: LineBreak[];
+  breaks: Array<LineBreak>;
   view: TimeView;
   /** The selected breaks, by the line they end. */
   selected: ReadonlySet<number>;
@@ -245,8 +261,11 @@ export function BreakLane(props: {
       <ContextMenuTrigger
         class="contents"
         onContextMenu={(event) => {
-          if (pressed === null) event.preventBaseUIHandler();
-          else setMenuLine(pressed);
+          if (pressed === null) {
+            event.preventDefault();
+          } else {
+            setMenuLine(pressed);
+          }
           pressed = null;
         }}
       >
@@ -282,10 +301,21 @@ export function BreakLane(props: {
         </Lane>
       </ContextMenuTrigger>
       <ContextMenuContent class="min-w-[180px]" data-testid="break-menu">
-        <ContextMenuItem disabled={menuItem()?.auto ?? true} onClick={() => props.onResetTiming(menuItem()!)}>
+        <ContextMenuItem
+          disabled={menuItem()?.auto ?? true}
+          onSelect={() => {
+            props.onResetTiming(menuItem()!);
+          }}
+        >
           Reset timing
         </ContextMenuItem>
-        <ContextMenuItem variant="destructive" disabled={!menuItem()} onClick={() => props.onDoubleClick(menuItem()!)}>
+        <ContextMenuItem
+          destructive
+          disabled={!menuItem()}
+          onSelect={() => {
+            props.onDoubleClick(menuItem()!);
+          }}
+        >
           Remove line break
         </ContextMenuItem>
       </ContextMenuContent>
@@ -306,11 +336,15 @@ export function WaveformLane(props: { waveform: Waveform; view: TimeView; width:
     () => waveColumns(props.waveform, props.view, props.width, scale()),
     (columns) => {
       const context = canvas && fitCanvas(canvas, props.width, WAVEFORM_PX);
-      if (!context) return;
+      if (!context) {
+        return;
+      }
       context.fillStyle = colour ??= getComputedStyle(canvas!).color;
       const middle = WAVEFORM_PX / 2;
       columns.forEach((value, x) => {
-        if (value > 0) context.fillRect(x, middle - value * middle, 1, Math.max(1, 2 * value * middle));
+        if (value > 0) {
+          context.fillRect(x, middle - value * middle, 1, Math.max(1, 2 * value * middle));
+        }
       });
     },
   );
@@ -330,8 +364,8 @@ export function WaveformLane(props: { waveform: Waveform; view: TimeView; width:
  * on a line's text edits it as text (`line-text.ts`): Enter or leaving the field applies, Esc cancels.
  */
 export function LyricsLane(props: {
-  lines: LineSpan[];
-  all: LineSpan[];
+  lines: Array<LineSpan>;
+  all: Array<LineSpan>;
   view: TimeView;
   duet: boolean;
   /** In a duet, the singer edits go to: the other one's text is muted. */
@@ -350,7 +384,9 @@ export function LyricsLane(props: {
     const last = new Map<number, LineSpan>();
     for (const line of props.all.toSorted((a, b) => a.start - b.start)) {
       const before = last.get(line.singer);
-      if (before) next.set(before.id, line.start);
+      if (before) {
+        next.set(before.id, line.start);
+      }
       last.set(line.singer, line);
     }
     return next;
@@ -401,7 +437,9 @@ export function LyricsLane(props: {
             value={field().text}
             label="Line lyrics"
             onDone={(text, exit) => {
-              if (exit === "blur" && !props.editing) return;
+              if (exit === "blur" && !props.editing) {
+                return;
+              }
               props.onEditDone?.(text, exit !== "blur");
             }}
             testid="line-text-input"
@@ -417,7 +455,7 @@ export function LyricsLane(props: {
  * or dragging moves the window there.
  */
 export function OverviewBar(props: {
-  lines: LineSpan[];
+  lines: Array<LineSpan>;
   length: number;
   view: TimeView;
   /** The roll's width, to size the window. */
@@ -441,14 +479,17 @@ export function OverviewBar(props: {
   const edge = (marker: "medleyStart" | "medleyEnd") => ({
     "data-marker": marker,
     onPointerDown: (event: PointerEvent) => {
-      if (event.button !== 0) return;
+      if (event.button !== 0) {
+        return;
+      }
       event.stopPropagation();
       (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
       props.markers?.down(marker);
     },
     onPointerMove: (event: PointerEvent) => {
-      if ((event.currentTarget as HTMLElement).hasPointerCapture(event.pointerId))
+      if ((event.currentTarget as HTMLElement).hasPointerCapture(event.pointerId)) {
         props.markers?.move(at(event.clientX));
+      }
     },
     onPointerUp: () => props.markers?.up(),
     onLostPointerCapture: () => props.markers?.cancel(),
@@ -459,12 +500,16 @@ export function OverviewBar(props: {
         ref={(element) => (bar = element)}
         class="absolute inset-0 cursor-pointer"
         onPointerDown={(event) => {
-          if (event.button !== 0) return;
+          if (event.button !== 0) {
+            return;
+          }
           event.currentTarget.setPointerCapture(event.pointerId);
           props.onScrollTo(at(event.clientX));
         }}
         onPointerMove={(event) => {
-          if (event.currentTarget.hasPointerCapture(event.pointerId)) props.onScrollTo(at(event.clientX));
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+            props.onScrollTo(at(event.clientX));
+          }
         }}
       >
         <For each={props.lines} keyed={(line) => line.id}>

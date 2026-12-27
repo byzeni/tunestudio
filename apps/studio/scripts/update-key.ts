@@ -1,6 +1,6 @@
 /**
  * Makes the release key that signs the update feed (`electron/updates/manifest.ts`):
- *   bun scripts/update-key.ts <private key file>
+ *   node scripts/update-key.ts <private key file>
  * Writes the private key (PKCS #8 PEM, readable only by you) to the file, which must not exist yet, and prints the
  * public key for `electron/updates/key.ts`. The private key goes into the repository's `TUNESTUDIO_UPDATE_KEY`
  * Actions secret (`gh secret set TUNESTUDIO_UPDATE_KEY < <file>`) and a safe place; it is never printed. A new key
@@ -10,7 +10,9 @@ import { generateKeyPairSync } from "node:crypto";
 import fs from "node:fs";
 
 const file = process.argv[2];
-if (!file) throw new Error("Usage: bun scripts/update-key.ts <private key file>");
+if (!file) {
+  throw new Error("Usage: node scripts/update-key.ts <private key file>");
+}
 
 const { privateKey, publicKey } = generateKeyPairSync("ed25519");
 fs.writeFileSync(file, privateKey.export({ type: "pkcs8", format: "pem" }), { flag: "wx", mode: 0o600 });

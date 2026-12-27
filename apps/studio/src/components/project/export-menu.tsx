@@ -1,4 +1,3 @@
-import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
 import ChevronDownIcon from "~icons/lucide/chevron-down";
 import DownloadIcon from "~icons/lucide/download";
@@ -12,11 +11,13 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuItemIcon,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import { type Game, tryLabel } from "~/lib/games";
+import { tryLabel } from "~/lib/games";
+import type { Game } from "~/lib/games";
 
 /**
  * The title bar's Export menu: for games (a song folder: the chart with its audio, video and cover), for USDB (the
@@ -26,7 +27,7 @@ import { type Game, tryLabel } from "~/lib/games";
 export function ExportMenu(props: {
   busy: boolean;
   /** The games available, in `GAMES` order. */
-  games: readonly Game[];
+  games: ReadonlyArray<Game>;
   /** The game the try key starts, whose item shows the key. */
   shortcutGame: Game | null;
   /** The try key, as shown. */
@@ -41,12 +42,14 @@ export function ExportMenu(props: {
   return (
     <DropdownMenu
       onOpenChange={(open: boolean) => {
-        if (open) props.onOpen?.();
+        if (open) {
+          props.onOpen?.();
+        }
       }}
     >
       <DropdownMenuTrigger
         disabled={props.busy}
-        render={(triggerProps: JSX.HTMLAttributes<HTMLButtonElement>) => (
+        render={(triggerProps) => (
           <Button variant="ghost" size="sm" {...triggerProps} data-testid="export-song">
             <Show when={props.busy} fallback={<DownloadIcon />}>
               <LoaderCircleIcon class="animate-spin" />
@@ -57,28 +60,56 @@ export function ExportMenu(props: {
         )}
       />
       <DropdownMenuContent align="end" data-testid="export-menu">
-        <DropdownMenuItem onClick={() => props.onSongFolder()} data-testid="export-folder">
-          <FolderIcon />
+        <DropdownMenuItem
+          onSelect={() => {
+            props.onSongFolder();
+          }}
+          data-testid="export-folder"
+        >
+          <DropdownMenuItemIcon>
+            <FolderIcon />
+          </DropdownMenuItemIcon>
           Export for games
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => props.onUsdb()} data-testid="export-usdb">
-          <FileTextIcon />
+        <DropdownMenuItem
+          onSelect={() => {
+            props.onUsdb();
+          }}
+          data-testid="export-usdb"
+        >
+          <DropdownMenuItemIcon>
+            <FileTextIcon />
+          </DropdownMenuItemIcon>
           Export for USDB
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <For
           each={props.games}
           fallback={
-            <DropdownMenuItem onClick={() => props.onTryInGame()} data-testid="try-in-game">
-              <Gamepad2Icon />
+            <DropdownMenuItem
+              onSelect={() => {
+                props.onTryInGame();
+              }}
+              data-testid="try-in-game"
+            >
+              <DropdownMenuItemIcon>
+                <Gamepad2Icon />
+              </DropdownMenuItemIcon>
               Try in game
               <DropdownMenuShortcut>{props.tryShortcut}</DropdownMenuShortcut>
             </DropdownMenuItem>
           }
         >
           {(game) => (
-            <DropdownMenuItem onClick={() => props.onTryInGame(game)} data-testid={`try-in-${game}`}>
-              <Gamepad2Icon />
+            <DropdownMenuItem
+              onSelect={() => {
+                props.onTryInGame(game);
+              }}
+              data-testid={`try-in-${game}`}
+            >
+              <DropdownMenuItemIcon>
+                <Gamepad2Icon />
+              </DropdownMenuItemIcon>
               {tryLabel(game)}
               <Show when={game === props.shortcutGame}>
                 <DropdownMenuShortcut>{props.tryShortcut}</DropdownMenuShortcut>

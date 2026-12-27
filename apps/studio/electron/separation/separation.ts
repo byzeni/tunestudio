@@ -27,7 +27,7 @@ function rawArgs(sampleRate: number) {
  */
 export function audioBitrate(ffprobe: string, file: string) {
   return Effect.gen(function* () {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const result = yield* runTool(
       ffprobe,
       [
@@ -44,7 +44,9 @@ export function audioBitrate(ffprobe: string, file: string) {
       ],
       (line) => Effect.sync(() => void lines.push(line)),
     );
-    if (result.code !== 0) return null;
+    if (result.code !== 0) {
+      return null;
+    }
     const rate = lines.map((line) => Number.parseInt(line, 10)).find((value) => Number.isFinite(value) && value > 0);
     return rate === undefined ? null : Math.round(rate / 1000);
   }).pipe(Effect.orElseSucceed(() => null));
@@ -96,7 +98,9 @@ export function separateStems(
           `${bitrate}k`,
           output,
         ]).pipe(Effect.mapError(failed));
-        if (result.code !== 0) return yield* failed(lastLine(result.stderr));
+        if (result.code !== 0) {
+          return yield* failed(lastLine(result.stderr));
+        }
         return output;
       });
 

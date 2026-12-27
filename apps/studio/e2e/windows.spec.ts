@@ -1,9 +1,12 @@
 import path from "node:path";
 
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
-import { launchStudio, type Studio } from "./app.ts";
-import { answerDialogs, type SongFixture, songFixture, stubDesktop } from "./fixtures.ts";
+import { launchStudio } from "./app.ts";
+import type { Studio } from "./app.ts";
+import { answerDialogs, songFixture, stubDesktop } from "./fixtures.ts";
+import type { SongFixture } from "./fixtures.ts";
 
 let studio: Studio;
 let song: SongFixture;
@@ -34,7 +37,7 @@ async function importAs(page: Page, file: string) {
 /** Records which windows main brings to the front (`focused`), from now on. */
 function watchFocus() {
   return studio.app.evaluate(({ BrowserWindow }) => {
-    const state = Object.assign(globalThis, { focused: [] as number[] });
+    const state = Object.assign(globalThis, { focused: [] as Array<number> });
     const focus = BrowserWindow.prototype.focus;
     BrowserWindow.prototype.focus = function (this: Electron.BrowserWindow) {
       state.focused.push(this.id);
@@ -45,7 +48,7 @@ function watchFocus() {
 
 /** The ids of the windows brought to the front since the last call, in order. */
 function focused() {
-  return studio.app.evaluate(() => (globalThis as typeof globalThis & { focused: number[] }).focused.splice(0));
+  return studio.app.evaluate(() => (globalThis as typeof globalThis & { focused: Array<number> }).focused.splice(0));
 }
 
 /** What the OS does when a project file is double-clicked (macOS hands it over as an event). */
@@ -105,12 +108,15 @@ test("the mouse's back button doesn't leave the editor", async () => {
   await expect(page.getByTestId("project")).toBeVisible();
   // Chromium goes back on these unless the page prevents their default; the last listener sees whether it did.
   await page.evaluate(() => {
-    const seen = Object.assign(window, { backButton: [] as string[] }).backButton;
-    for (const type of ["mousedown", "mouseup"])
+    const seen = Object.assign(window, { backButton: [] as Array<string> }).backButton;
+    for (const type of ["mousedown", "mouseup"]) {
       window.addEventListener(type, (event) => {
         const { button, defaultPrevented } = event as MouseEvent;
-        if (button === 3) seen.push(`${type}${defaultPrevented ? " prevented" : ""}`);
+        if (button === 3) {
+          seen.push(`${type}${defaultPrevented ? " prevented" : ""}`);
+        }
       });
+    }
   });
   const url = page.url();
   const cdp = await page.context().newCDPSession(page);
@@ -118,7 +124,7 @@ test("the mouse's back button doesn't leave the editor", async () => {
     await cdp.send("Input.dispatchMouseEvent", { type, x: 400, y: 400, button: "back", buttons: 8, clickCount: 1 });
   }
   await expect
-    .poll(() => page.evaluate(() => (window as Window & { backButton?: string[] }).backButton))
+    .poll(() => page.evaluate(() => (window as Window & { backButton?: Array<string> }).backButton))
     .toEqual(["mousedown prevented", "mouseup prevented"]);
   expect(page.url()).toBe(url);
   await expect(page.getByTestId("project")).toBeVisible();
@@ -133,9 +139,7 @@ test("the File menu's project items act on the project in front (macOS)", async 
   const click = (id: string) =>
     app.evaluate(({ BrowserWindow, Menu }, item) => {
       const window = BrowserWindow.getAllWindows()[0];
-      Menu.getApplicationMenu()
-        ?.getMenuItemById(item)
-        ?.click(undefined, window, undefined as never);
+      Menu.getApplicationMenu()?.getMenuItemById(item)?.click(undefined, window, undefined);
     }, id);
   await click("song-details");
   await expect(page.getByTestId("song-details")).toBeVisible();

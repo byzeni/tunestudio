@@ -1,5 +1,6 @@
 import type { JSX } from "@solidjs/web";
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
 import { omit } from "solid-js";
 
 import { cn } from "~/lib/utils";
@@ -27,7 +28,5 @@ export type BadgeProps = JSX.HTMLAttributes<HTMLSpanElement> & VariantProps<type
 
 export function Badge(props: BadgeProps) {
   const rest = omit(props, "class", "variant");
-  return (
-    <span data-slot="badge" class={cn(badgeVariants({ variant: props.variant }), props.class as string)} {...rest} />
-  );
+  return <span data-slot="badge" class={cn(badgeVariants({ variant: props.variant }), props.class)} {...rest} />;
 }

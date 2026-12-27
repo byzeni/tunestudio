@@ -14,7 +14,8 @@ import { Effect, Schema } from "effect";
 
 import { EditorChart } from "../../src/lib/native/types";
 import { VersionUnavailable } from "../errors";
-import { orDiskFull, type Queryable } from "./database";
+import { orDiskFull } from "./database";
+import type { Queryable } from "./database";
 import { readEditorChart } from "./editor-chart";
 import { notes, versions } from "./schema";
 
@@ -69,7 +70,9 @@ export function keepVersion(db: Queryable, label: string, kind: "auto" | "named"
         .orderBy(desc(versions.createdAt), desc(versions.id))
         .limit(1)
         .pipe(Effect.orDie);
-      if (newest?.data.equals(data)) return null;
+      if (newest?.data.equals(data)) {
+        return null;
+      }
     }
     const lines = chart.singers.flatMap((singer) => singer.lines);
     const [row] = yield* db
@@ -84,7 +87,9 @@ export function keepVersion(db: Queryable, label: string, kind: "auto" | "named"
       })
       .returning(listed)
       .pipe(orDiskFull);
-    if (kind === "auto") yield* prune(db, at);
+    if (kind === "auto") {
+      yield* prune(db, at);
+    }
     return row!;
   });
 }
@@ -112,22 +117,29 @@ function prune(db: Queryable, now: Date) {
       .pipe(Effect.orDie);
     const buckets = new Set<string>();
     let recent = 0;
-    const gone: number[] = [];
+    const gone: Array<number> = [];
     // Newest first, so the first version met in a day or week is its newest.
     for (const version of auto) {
       const at = Date.parse(version.createdAt);
       const age = (now.getTime() - at) / DAY_MS;
       if (age < 1) {
-        if (recent++ >= AUTO_KEPT) gone.push(version.id);
+        if (recent++ >= AUTO_KEPT) {
+          gone.push(version.id);
+        }
         continue;
       }
       const day = localDay(at);
       const bucket =
         age < DAILY_DAYS ? `day ${day}` : age < AUTO_KEPT_DAYS ? `week ${Math.floor((day + 3) / 7)}` : null;
-      if (bucket === null || buckets.has(bucket)) gone.push(version.id);
-      else buckets.add(bucket);
+      if (bucket === null || buckets.has(bucket)) {
+        gone.push(version.id);
+      } else {
+        buckets.add(bucket);
+      }
     }
-    if (gone.length > 0) yield* db.delete(versions).where(inArray(versions.id, gone)).pipe(orDiskFull);
+    if (gone.length > 0) {
+      yield* db.delete(versions).where(inArray(versions.id, gone)).pipe(orDiskFull);
+    }
   });
 }
 
@@ -140,7 +152,9 @@ export function readVersion(db: Queryable, id: number) {
       .where(eq(versions.id, id))
       .limit(1)
       .pipe(Effect.orDie);
-    if (!row) return yield* gone();
+    if (!row) {
+      return yield* gone();
+    }
     const json = yield* Effect.try({
       try: () => gunzipSync(row.data).toString("utf8"),
       catch: () => new VersionUnavailable({ message: "That version is damaged and can't be restored." }),
@@ -160,7 +174,9 @@ export function renameVersion(db: Queryable, id: number, name: string) {
       .where(eq(versions.id, id))
       .returning({ id: versions.id })
       .pipe(orDiskFull);
-    if (renamed.length === 0) return yield* gone();
+    if (renamed.length === 0) {
+      return yield* gone();
+    }
   });
 }
 
@@ -216,7 +232,9 @@ export function versionBeforeEdit(
         : at - last.at >= AUTO_EVERY_MS
           ? "While editing"
           : null;
-    if (label !== null) yield* keepVersion(db, label, "auto", now);
+    if (label !== null) {
+      yield* keepVersion(db, label, "auto", now);
+    }
     const largeAt = isLarge ? at : (last?.largeAt ?? -Infinity);
     return () => {
       sessions.set(session, { at: label === null ? last!.at : at, largeAt, label: edit.label });

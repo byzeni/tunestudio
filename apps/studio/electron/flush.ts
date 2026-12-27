@@ -1,4 +1,5 @@
-import { ipcMain, type WebContents } from "electron";
+import { ipcMain } from "electron";
+import type { WebContents } from "electron";
 
 import { FLUSH_CHANNEL, FLUSH_DONE_CHANNEL } from "./flush-channel";
 
@@ -12,7 +13,9 @@ let nextRequest = 0;
  * after `timeoutMs`, or when the page goes away. Never rejects.
  */
 export function flushPage(contents: WebContents, timeoutMs = FLUSH_TIMEOUT_MS): Promise<void> {
-  if (contents.isDestroyed() || contents.isCrashed()) return Promise.resolve();
+  if (contents.isDestroyed() || contents.isCrashed()) {
+    return Promise.resolve();
+  }
   const request = ++nextRequest;
   return new Promise<void>((resolve) => {
     const done = () => {
@@ -23,7 +26,9 @@ export function flushPage(contents: WebContents, timeoutMs = FLUSH_TIMEOUT_MS): 
       resolve();
     };
     const answered = (event: Electron.IpcMainEvent, id: unknown) => {
-      if (event.sender === contents && id === request) done();
+      if (event.sender === contents && id === request) {
+        done();
+      }
     };
     const timer = setTimeout(done, timeoutMs);
     ipcMain.on(FLUSH_DONE_CHANNEL, answered);
@@ -36,8 +41,13 @@ export function flushPage(contents: WebContents, timeoutMs = FLUSH_TIMEOUT_MS): 
 /** Saves what the page is waiting to save, then reloads it. */
 export function flushThenReload(contents: WebContents, ignoringCache = false) {
   void flushPage(contents).then(() => {
-    if (contents.isDestroyed()) return;
-    if (ignoringCache) contents.reloadIgnoringCache();
-    else contents.reload();
+    if (contents.isDestroyed()) {
+      return;
+    }
+    if (ignoringCache) {
+      contents.reloadIgnoringCache();
+    } else {
+      contents.reload();
+    }
   });
 }

@@ -16,7 +16,7 @@ const projects = [
   project("b", "Queen", "Bohemian Rhapsody", "~/Charts/Queen - Bohemian Rhapsody"),
   project("c", "Queens of the Stone Age", "No One Knows", "/Volumes/Songs/QOTSA"),
 ];
-const ids = (list: RecentProject[]) => list.map((item) => item.id);
+const ids = (list: Array<RecentProject>) => list.map((item) => item.id);
 
 describe("searchRecentProjects", () => {
   it("returns every project for a blank query", () => {

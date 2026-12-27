@@ -4,7 +4,7 @@ import { createPlayback } from "./playback";
 
 /** An audio element as far as playback uses it, with events fired by hand. */
 class FakeAudio {
-  static made: FakeAudio[] = [];
+  static made: Array<FakeAudio> = [];
   currentTime = 0;
   duration = 200;
   playbackRate = 1;
@@ -33,11 +33,13 @@ class FakeAudio {
   }
 }
 
-let frames: FrameRequestCallback[] = [];
+let frames: Array<FrameRequestCallback> = [];
 const runFrame = () => {
   const due = frames;
   frames = [];
-  for (const callback of due) callback(0);
+  for (const callback of due) {
+    callback(0);
+  }
 };
 
 beforeEach(() => {
@@ -62,7 +64,7 @@ describe("playback", () => {
   });
 
   it("reads the time every frame while playing, and reports it", () => {
-    const seen: number[] = [];
+    const seen: Array<number> = [];
     const playback = createPlayback(urls, { onFrame: (time) => seen.push(time) });
     playback.play();
     const audio = FakeAudio.made[0]!;

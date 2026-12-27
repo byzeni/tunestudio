@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { createTones, type ToneNote } from "./tones";
+import { createTones } from "./tones";
+import type { ToneNote } from "./tones";
 import { midiToHz } from "./voice-pitch";
 
 /** An audio context as far as tones use it: oscillators record when they start and stop. */
@@ -10,7 +11,7 @@ class FakeContext {
   baseLatency = 0;
   state = "running";
   destination = {};
-  oscillators: { frequency: number; start: number; stop: number; stopped: boolean }[] = [];
+  oscillators: Array<{ frequency: number; start: number; stop: number; stopped: boolean }> = [];
   createGain() {
     const param = { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {} };
     return { gain: param, connect: (next: unknown) => next, disconnect() {} };
@@ -31,8 +32,11 @@ class FakeContext {
       connect: (next: unknown) => next,
       start: (at: number) => (record.start = at),
       stop: (at?: number) => {
-        if (at === undefined) record.stopped = true;
-        else record.stop = at;
+        if (at === undefined) {
+          record.stopped = true;
+        } else {
+          record.stop = at;
+        }
       },
       addEventListener() {},
     };
@@ -49,7 +53,7 @@ const note = (id: number, start: number, pitch: number, type: ToneNote["type"] =
   type,
 });
 
-function setup(notes: ToneNote[]) {
+function setup(notes: Array<ToneNote>) {
   const context = new FakeContext();
   const tones = createTones({ notes: () => notes, context: () => context as never });
   const started = () =>

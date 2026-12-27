@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onSettled, Show, untrack } from "solid-js";
+import { createMemo, createSignal, onSettled, Show, untrack } from "solid-js";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -10,11 +10,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
-import { Label } from "~/components/ui/label";
+import { Field, FieldLabel } from "~/components/ui/field";
 import { ProgressBar } from "~/components/ui/progress-bar";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/ui/select";
+import { Select, SelectContent, SelectTrigger, SelectValue } from "~/components/ui/select";
 import { Textarea } from "~/components/ui/textarea";
-import { lyricLines, rangeProblem, type TimeRange } from "~/lib/chart-range";
+import { lyricLines, rangeProblem } from "~/lib/chart-range";
+import type { TimeRange } from "~/lib/chart-range";
 import { rangeScope } from "~/lib/editor/chart-range";
 import type { ChartRangeJob } from "~/lib/editor/chart-range-job";
 import { formatTime } from "~/lib/editor/view";
@@ -36,7 +37,15 @@ export function ChartRangeDialog(props: {
   const [language, setLanguage] = createSignal<string>(
     untrack(() => codeOfLanguage(props.chart.song.language[0]) ?? "en"),
   );
-  const languages = () => (LANGUAGES.includes(language()) ? LANGUAGES : [language(), ...LANGUAGES]);
+  const languageItems = createMemo(() =>
+    (LANGUAGES.includes(language()) ? LANGUAGES : [language(), ...LANGUAGES]).map((code) => ({
+      value: code,
+      label: languageName(code),
+    })),
+  );
+  const singerItems = createMemo(() =>
+    props.chart.singers.map((item) => ({ value: item.id, label: item.name || `P${item.index}` })),
+  );
   const scope = createMemo(() => rangeScope(props.chart, singer(), props.range, props.duration));
   const [text, setText] = createSignal(untrack(() => scope()?.text ?? ""));
   let edited = false;
@@ -44,8 +53,12 @@ export function ChartRangeDialog(props: {
   const lines = () => lyricLines(text());
   const problem = () => {
     const range = scope();
-    if (!range) return "Select a time range first.";
-    if (props.duration <= 0 || range.end > props.duration + 1e-6) return "Choose a range inside the vocals.";
+    if (!range) {
+      return "Select a time range first.";
+    }
+    if (props.duration <= 0 || range.end > props.duration + 1e-6) {
+      return "Choose a range inside the vocals.";
+    }
     return rangeProblem(range, lines());
   };
   const close = () => {
@@ -55,7 +68,9 @@ export function ChartRangeDialog(props: {
   onSettled(() => () => props.job.stop());
   const run = () => {
     const range = scope();
-    if (!range || problem()) return;
+    if (!range || problem()) {
+      return;
+    }
     void props.job.run({
       id: props.project,
       singerId: singer(),
@@ -69,7 +84,9 @@ export function ChartRangeDialog(props: {
     <Dialog
       open
       onOpenChange={(open: boolean) => {
-        if (!open) close();
+        if (!open) {
+          close();
+        }
       }}
     >
       <DialogContent class="w-[min(540px,calc(100vw-32px))]" data-testid="chart-range-dialog">
@@ -83,67 +100,62 @@ export function ChartRangeDialog(props: {
           <div class="flex items-center gap-3">
             <Show when={props.chart.singers.length > 1}>
               <Select
+                items={singerItems()}
                 value={singer()}
                 disabled={props.job.busy()}
-                onValueChange={(value: unknown) => {
-                  if (typeof value !== "number") return;
+                onValueChange={(value: number | null) => {
+                  if (value === null) {
+                    return;
+                  }
                   setSinger(value);
                   props.job.clearError();
-                  if (!edited) setText(rangeScope(props.chart, value, props.range, props.duration)?.text ?? "");
+                  if (!edited) {
+                    setText(rangeScope(props.chart, value, props.range, props.duration)?.text ?? "");
+                  }
                 }}
               >
                 <SelectTrigger size="sm" aria-label="Singer">
-                  <SelectValue>
-                    {(value: () => unknown) => {
-                      const chosen = () => props.chart.singers.find((item) => item.id === value());
-                      return <>{chosen()?.name || `P${chosen()?.index ?? 1}`}</>;
-                    }}
-                  </SelectValue>
+                  <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
-                  <For each={props.chart.singers}>
-                    {(item) => <SelectItem value={item.id}>{item.name || `P${item.index}`}</SelectItem>}
-                  </For>
-                </SelectContent>
+                <SelectContent />
               </Select>
             </Show>
             <Select
+              items={languageItems()}
               value={language()}
               disabled={props.job.busy()}
-              onValueChange={(value: unknown) => {
-                if (typeof value === "string") {
-                  setLanguage(value);
-                  props.job.clearError();
+              onValueChange={(value: string | null) => {
+                if (value === null) {
+                  return;
                 }
+                setLanguage(value);
+                props.job.clearError();
               }}
             >
               <SelectTrigger size="sm" aria-label="Lyrics language">
-                <SelectValue>{(value: () => unknown) => <>{languageName(String(value()))}</>}</SelectValue>
+                <SelectValue />
               </SelectTrigger>
-              <SelectContent class="min-w-40">
-                <For each={languages()}>{(code) => <SelectItem value={code}>{languageName(code)}</SelectItem>}</For>
-              </SelectContent>
+              <SelectContent class="min-w-40" />
             </Select>
           </div>
           <p class="m-0 text-xs text-popover-muted" data-testid="chart-range-scope">
             {formatTime(scope()?.start ?? 0)} to {formatTime(scope()?.end ?? 0)} · {scope()?.count ?? 0}{" "}
             {scope()?.count === 1 ? "note" : "notes"} replaced
           </p>
-          <Label layout="stacked">
-            Lyrics
+          <Field>
+            <FieldLabel>Lyrics</FieldLabel>
             <Textarea
-              id="range-lyrics"
               class="max-h-72 min-h-40"
               value={text()}
               disabled={props.job.busy()}
-              onInput={(event) => {
+              onValueChange={(value) => {
                 edited = true;
                 setTyped(true);
                 props.job.clearError();
-                setText(event.currentTarget.value);
+                setText(value);
               }}
             />
-          </Label>
+          </Field>
           <Show when={props.job.busy()}>
             <output class="block space-y-2">
               <p class="m-0 text-xs text-popover-foreground">{props.job.progress()?.step ?? "Preparing the range…"}</p>

@@ -14,12 +14,15 @@ import { Native } from "../native/native";
 import { sungMidi } from "../project/pitch";
 import { AppLog } from "../services/app-log";
 import { Tools } from "../tools/tools";
-import { AlignFailed, type LyricLine } from "./align-stage";
+import { AlignFailed } from "./align-stage";
+import type { LyricLine } from "./align-stage";
 import { decodeMono } from "./audio";
 import { chartEngines } from "./engines";
-import { GAME_SAMPLE_RATE, makeChart, type ChartLanguage, type ChartStep } from "./pipeline";
+import { GAME_SAMPLE_RATE, makeChart } from "./pipeline";
+import type { ChartLanguage, ChartStep } from "./pipeline";
 import { PITCH_SAMPLE_RATE } from "./pitch-track";
-import { toProjectChart, type ChartSongDetails } from "./project-chart";
+import { toProjectChart } from "./project-chart";
+import type { ChartSongDetails } from "./project-chart";
 import { languageKey } from "./syllables";
 
 const STEPS: Record<ChartStep, string> = CHART_STEPS;
@@ -64,9 +67,11 @@ const ALIGNER_CODES: Record<string, string> = {
  * The chart language for a project's languages (its first one, by the name projects store, e.g. "Portuguese (Brazil)"),
  * or why there is none. Any language charts: those without rules of their own get the general ones.
  */
-export function chartLanguage(languages: readonly string[]): ChartLanguage | string {
+export function chartLanguage(languages: ReadonlyArray<string>): ChartLanguage | string {
   const first = languages[0]?.trim();
-  if (!first) return "Set the song's language first.";
+  if (!first) {
+    return "Set the song's language first.";
+  }
   const name = languageKey(first);
   return { name, code: Object.hasOwn(ALIGNER_CODES, name) ? ALIGNER_CODES[name]! : "eng" };
 }
@@ -81,7 +86,7 @@ export function chartLanguageOf(code: string): ChartLanguage {
 export interface ChartSource {
   vocalsFile: string;
   audioFile: string;
-  lines: readonly { start: number | null; text: string }[];
+  lines: ReadonlyArray<{ start: number | null; text: string }>;
   /** The user wrote the lyrics: their lines and bracketed words are charted as written. */
   ownLines?: boolean;
   language: ChartLanguage;
@@ -100,7 +105,9 @@ export function chartFromFiles(
     const fs = yield* FileSystem.FileSystem;
     const log = yield* AppLog;
     const { ffmpeg } = (yield* Tools.use((tools) => tools.ensure(["ffmpeg"]))).ffmpeg;
-    if (!ffmpeg) return yield* new ChartFailed({ message: "FFmpeg couldn't be installed. Try again." });
+    if (!ffmpeg) {
+      return yield* new ChartFailed({ message: "FFmpeg couldn't be installed. Try again." });
+    }
     const models = yield* (yield* Models).ensureAll(CHART_MODELS, (received, total) =>
       onProgress({ step: GETTING_CHART_MODELS, done: received, total }),
     );
@@ -114,10 +121,12 @@ export function chartFromFiles(
     const vocals44k = yield* decodeMono(ffmpeg, source.vocalsFile, GAME_SAMPLE_RATE, folder);
     const mix22k = yield* decodeMono(ffmpeg, source.audioFile, BEAT_SAMPLE_RATE, folder);
 
-    const lines: LyricLine[] = source.lines
+    const lines: Array<LyricLine> = source.lines
       .filter((line) => line.text.trim())
       .map((line) => ({ text: line.text, start: line.start, end: null }));
-    if (!lines.length) return yield* new ChartFailed({ message: "The song has no lyrics yet. Add them first." });
+    if (!lines.length) {
+      return yield* new ChartFailed({ message: "The song has no lyrics yet. Add them first." });
+    }
     const started = Date.now();
     const result = yield* abortable({
       try: (signal) => {

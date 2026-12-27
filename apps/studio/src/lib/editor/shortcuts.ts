@@ -11,7 +11,7 @@ import { TOOLS } from "./tools";
 
 export interface Shortcut {
   /** One way to press it, or several ("↑ / ↓"). */
-  keys: readonly string[];
+  keys: ReadonlyArray<string>;
   /** What it does. */
   does: string;
 }
@@ -46,22 +46,23 @@ export type ShortcutId = keyof typeof SHORTCUTS;
 
 /** A key as shown on this computer: "⌘K" on macOS, "Ctrl+K" elsewhere. */
 export function shown(key: string): string {
-  if (platform === "macos")
+  if (platform === "macos") {
     return key === "Delete" ? "⌫" : key.replace("Mod+Shift+", "⇧⌘").replace("Mod+", "⌘").replace("Shift+", "⇧");
+  }
   return key === "Delete" ? "Del" : key.replace("Mod+", "Ctrl+");
 }
 
 /** A shortcut's first key, as shown (for tooltips and menus). */
 export function keyOf(id: ShortcutId): string {
-  return shown(SHORTCUTS[id].keys[0]!);
+  return shown(SHORTCUTS[id].keys[0]);
 }
 
 /** The help's rows for these shortcuts: their keys as shown, and what they do. */
-const rows = (...ids: ShortcutId[]) =>
+const rows = (...ids: Array<ShortcutId>) =>
   ids.map((id) => ({ keys: SHORTCUTS[id].keys.map(shown), does: SHORTCUTS[id].does }));
 
 /** The help's list: groups of shortcuts, each a row of keys and what they do. */
-export function shortcutGroups(): { title: string; rows: { keys: string[]; does: string }[] }[] {
+export function shortcutGroups(): Array<{ title: string; rows: Array<{ keys: Array<string>; does: string }> }> {
   return [
     { title: "Listening", rows: rows("play", "lines", "fitLine", "loop") },
     {

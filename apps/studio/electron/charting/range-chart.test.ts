@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { chartRange, type RangeEngines } from "./range-chart";
+import { chartRange } from "./range-chart";
+import type { RangeEngines } from "./range-chart";
 
 const input = () => ({
-  vocals16k: new Float32Array(8 * 16000).fill(0.1),
-  vocals44k: new Float32Array(8 * 44100).fill(0.1),
+  vocals16k: new Float32Array(8 * 16_000).fill(0.1),
+  vocals44k: new Float32Array(8 * 44_100).fill(0.1),
   range: { start: 2.37, end: 6.5 },
   lines: ["(da) da", "oh & hey!"],
   language: { name: "english", code: "eng" },
@@ -25,7 +26,9 @@ function engines(): RangeEngines {
     forcedAlign: vi.fn<RangeEngines["forcedAlign"]>(async (_emissions, _classes, from, to, targets) => {
       const path = new Int32Array(to - from);
       const step = Math.floor(path.length / (targets.length + 1));
-      if (step < 2) throw new Error("The text is too long for this part of the song.");
+      if (step < 2) {
+        throw new Error("The text is too long for this part of the song.");
+      }
       targets.forEach((target, i) => {
         path[(i + 1) * step] = target;
       });
@@ -53,7 +56,7 @@ function engines(): RangeEngines {
     ),
     predictNoteEnds: vi.fn<RangeEngines["predictNoteEnds"]>(async (matrix) => new Float32Array(matrix.length / 27)),
     harmonicRatios: vi.fn<RangeEngines["harmonicRatios"]>(async (_samples, notes) =>
-      new Float64Array(notes.length * 2).fill(NaN),
+      new Float64Array(notes.length * 2).fill(Number.NaN),
     ),
   };
 }
@@ -84,9 +87,9 @@ describe("charting a passage", () => {
     }
     expect(run.forcedAlign).toHaveBeenCalledWith(expect.anything(), 31, 50, 258, expect.any(Int32Array));
     // 1.36 s origin, shared by both sample rates, leaves one second before the reviewed passage.
-    expect(run.trackPitch).toHaveBeenCalledWith(expect.objectContaining({ length: Math.floor(7.5 * 16000) - 21760 }));
+    expect(run.trackPitch).toHaveBeenCalledWith(expect.objectContaining({ length: Math.floor(7.5 * 16_000) - 21_760 }));
     expect(run.transcribeNotes).toHaveBeenCalledWith(
-      expect.objectContaining({ length: Math.floor(7.5 * 44100) - 59976 }),
+      expect.objectContaining({ length: Math.floor(7.5 * 44_100) - 59_976 }),
       expect.anything(),
       1,
       expect.any(Function),
@@ -95,16 +98,17 @@ describe("charting a passage", () => {
 
   it("charts a range ending a little past the decoded vocals up to their end", async () => {
     const result = await chartRange({ ...input(), range: { start: 2.37, end: 8.03 } }, engines());
-    for (const note of result.lines.flatMap((line) => line.notes))
+    for (const note of result.lines.flatMap((line) => line.notes)) {
       expect(note.start + note.duration).toBeLessThanOrEqual(8);
+    }
   });
 
   it("charts a full-song range longer than a minute", async () => {
     const duration = 180;
     const source = {
       ...input(),
-      vocals16k: new Float32Array(duration * 16000).fill(0.1),
-      vocals44k: new Float32Array(duration * 44100).fill(0.1),
+      vocals16k: new Float32Array(duration * 16_000).fill(0.1),
+      vocals44k: new Float32Array(duration * 44_100).fill(0.1),
       songMidi: new Float32Array(duration * 100).fill(69),
       range: { start: 0, end: duration },
     };
@@ -132,7 +136,7 @@ describe("charting a passage", () => {
 
   it("rejects silent vocals before alignment even if FCPE returns a pitch", async () => {
     const run = engines();
-    await expect(chartRange({ ...input(), vocals16k: new Float32Array(8 * 16000) }, run)).rejects.toThrow(
+    await expect(chartRange({ ...input(), vocals16k: new Float32Array(8 * 16_000) }, run)).rejects.toThrow(
       "Nothing is sung",
     );
     expect(run.alignerOutputs).not.toHaveBeenCalled();
@@ -231,8 +235,9 @@ describe("charting a passage", () => {
     expect(notes[0]!.start).toBeGreaterThanOrEqual(source.range.start);
     expect(notes.at(-1)!.start + notes.at(-1)!.duration).toBeLessThanOrEqual(source.range.end);
     expect(result.lines).toHaveLength(source.lines.length);
-    for (let i = 1; i < notes.length; i++)
+    for (let i = 1; i < notes.length; i++) {
       expect(notes[i]!.start).toBeGreaterThanOrEqual(notes[i - 1]!.start + notes[i - 1]!.duration - 1e-6);
+    }
   });
 
   it("reports lyrics that cannot fit rather than returning partial lines", async () => {

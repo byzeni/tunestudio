@@ -3,7 +3,8 @@ import { Effect } from "effect";
 
 import { Drafts } from "../../services/drafts";
 import { describeSong, importSong, inspectSong, separateSongFolder } from "../../ultrastar/song-import";
-import { allowedPath, discardUndelivered, type GroupHandlers, notShown, openedIn, progressStream } from "./shared";
+import { allowedPath, discardUndelivered, notShown, openedIn, progressStream } from "./shared";
+import type { GroupHandlers } from "./shared";
 
 export const songHandlers = {
   "song.inspect": (input) =>
@@ -29,7 +30,9 @@ export const songHandlers = {
         const stems =
           media?.vocals && media.instrumental ? { vocals: media.vocals, instrumental: media.instrumental } : undefined;
         const session = yield* importSong(source, { includeVideo: input.includeVideo, target, stems }, onProgress);
-        if (input.draftId) yield* Drafts.use((drafts) => drafts.discard(input.draftId!));
+        if (input.draftId) {
+          yield* Drafts.use((drafts) => drafts.discard(input.draftId!));
+        }
         return yield* openedIn(client, session);
       }),
     ),

@@ -15,9 +15,11 @@ import { soloChart, syntheticBytes, tempDir, testRuntime, writeSong } from "../t
 import { describeSong, importSong, inspectSong } from "./song-import";
 import { usdbText } from "./usdb";
 
-let cleanups: (() => void | Promise<void>)[] = [];
+let cleanups: Array<() => void | Promise<void>> = [];
 afterEach(async () => {
-  for (const cleanup of cleanups.toReversed()) await cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    await cleanup();
+  }
   cleanups = [];
 });
 
@@ -82,11 +84,11 @@ describe("inspecting a song folder", () => {
     const { dir, run } = setup();
     const latin1 = (text: string) => Buffer.from(text, "latin1");
     const declared = writeSong(dir, "Declared", {
-      "song.txt": latin1(soloChart("#ENCODING:CP1252").replace("Night Signals", "Gr\xfc\xdfe")),
+      "song.txt": latin1(soloChart("#ENCODING:CP1252").replace("Night Signals", "Gr\u00fc\u00dfe")),
       "Test Artist - Night Signals.mp3": audio,
     });
     const undeclared = writeSong(dir, "Undeclared", {
-      "song.txt": latin1(soloChart().replace("Night Signals", "Caf\xe9")),
+      "song.txt": latin1(soloChart().replace("Night Signals", "Caf\u00e9")),
       "Test Artist - Night Signals.mp3": audio,
     });
     expect(describeSong(await run(inspectSong(declared))).title).toBe("Grüße");
@@ -247,7 +249,7 @@ describe("importing a song", () => {
     });
     const target = path.join(dir, "Projects", "Night Signals.tunestudio");
     fs.mkdirSync(path.dirname(target));
-    const progress: Progress[] = [];
+    const progress: Array<Progress> = [];
 
     const result = await run(
       Effect.gen(function* () {
@@ -258,7 +260,7 @@ describe("importing a song", () => {
         const chart = yield* readChart(session.db);
         const media = yield* listMedia(session.db);
         const meta = yield* readMeta(session.db);
-        const copies: Buffer[] = [];
+        const copies: Array<Buffer> = [];
         for (const row of media) {
           const out = path.join(dir, `copy-${row.id}`);
           yield* writeMediaToFile(session.db, row, out);

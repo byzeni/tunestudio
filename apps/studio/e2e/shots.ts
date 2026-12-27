@@ -1,15 +1,18 @@
 /**
  * Screenshots of the start screen, the song import and the project screen, for design review:
- *   node e2e/shots.ts [prod|dev]   (prod: run `bun run build` first; dev: starts Vite itself)
- * Images land in `<repo>/.local/shots/<mode>/` (gitignored). Runs under Node, since
- * Playwright's Electron driver doesn't connect under Bun. Dialogs are stubbed; nothing shows.
+ *   node e2e/shots.ts [prod|dev]   (prod: run `pnpm build` first; dev: starts Vite itself)
+ * Images land in `<repo>/.local/shots/<mode>/` (gitignored).
+ * Dialogs are stubbed; nothing shows.
  */
-import { type ChildProcess, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 import { DEV_SERVER_PORT } from "../scripts/dev-port.ts";
-import { appDir, launchStudio, resize, type Studio } from "./app.ts";
+import { appDir, launchStudio, resize } from "./app.ts";
+import type { Studio } from "./app.ts";
 import { answerDialogs, songFixture, stubDesktop } from "./fixtures.ts";
 
 const mode = process.argv[2] === "dev" ? "dev" : "prod";
@@ -18,13 +21,17 @@ fs.mkdirSync(outDir, { recursive: true });
 
 async function startVite(): Promise<{ url: string; process: ChildProcess }> {
   const url = `http://localhost:${DEV_SERVER_PORT}`;
-  const vite = spawn("bunx", ["vite"], { cwd: appDir, stdio: "ignore" });
+  // Through Node rather than the `.bin` shim, which Windows only starts in a shell (and killing that leaves Vite).
+  const vite = spawn(process.execPath, [path.join(appDir, "node_modules/vite-plus/bin/vp"), "dev"], {
+    cwd: appDir,
+    stdio: "ignore",
+  });
   for (let attempt = 0; attempt < 100; attempt++) {
     try {
       await fetch(url);
       return { url, process: vite };
     } catch {
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await setTimeout(200);
     }
   }
   vite.kill();
@@ -45,7 +52,9 @@ async function closeDialog(studio: Studio) {
     () => true,
     () => false,
   );
-  if (asked) await discard.getByRole("button", { name: "Discard" }).click();
+  if (asked) {
+    await discard.getByRole("button", { name: "Discard" }).click();
+  }
   await studio.page.getByRole("dialog").first().waitFor({ state: "detached" });
 }
 
@@ -86,7 +95,9 @@ try {
       // Editing: one note lengthened into the next (an overlap).
       const notes = page.getByTestId("roll-note");
       await notes.nth(1).click();
-      for (let i = 0; i < 12; i++) await page.keyboard.press("Shift+ArrowRight");
+      for (let i = 0; i < 12; i++) {
+        await page.keyboard.press("Shift+ArrowRight");
+      }
       // A golden and a rap note, then a range selected.
       await notes.nth(3).click();
       await page.keyboard.press("g");
@@ -100,7 +111,9 @@ try {
       await shot(studio, "03b-project-editing");
       // Undo from the title bar puts the freestyle note back, Redo makes it freestyle again.
       await page.getByTestId("undo").click();
-      if ((await notes.nth(1).getAttribute("data-type")) === "freestyle") throw new Error("Undo didn't undo");
+      if ((await notes.nth(1).getAttribute("data-type")) === "freestyle") {
+        throw new Error("Undo didn't undo");
+      }
       await page.getByTestId("redo").click();
       // Halfway through dragging "good" right and up: the preview and its label.
       const box = (await notes.nth(3).boundingBox())!;
@@ -259,10 +272,14 @@ try {
   await resize(studio, 960, 640);
   await shot(studio, "12-project-min-960x640");
 
-  // Dev builds of Solid 2 print reactivity diagnostics as warnings (base-ui-solid triggers a
-  // few, see AGENTS.md); only errors fail the run.
-  for (const problem of studio.problems) console.log(problem.split("\n")[0]);
-  if (studio.problems.some((problem) => !problem.startsWith("warning:"))) process.exitCode = 1;
+  // Dev builds of Solid 2 print reactivity diagnostics as warnings (a dependency may trigger a
+  // few); only errors fail the run.
+  for (const problem of studio.problems) {
+    console.log(problem.split("\n")[0]);
+  }
+  if (studio.problems.some((problem) => !problem.startsWith("warning:"))) {
+    process.exitCode = 1;
+  }
 } finally {
   await studio.close();
   vite?.process.kill();

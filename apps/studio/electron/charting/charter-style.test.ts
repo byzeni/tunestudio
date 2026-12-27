@@ -4,7 +4,7 @@ import { codaOnHold, endLinesAtFade, keepNotesApart } from "./charter-style";
 import type { Note } from "./notes";
 
 const n = (start: number, length: number, text: string): Note => ({ type: "normal", start, length, pitch: 0, text });
-const texts = (lines: Note[][]) => lines.map((line) => line.map((note) => note.text));
+const texts = (lines: Array<Array<Note>>) => lines.map((line) => line.map((note) => note.text));
 
 describe("keepNotesApart", () => {
   it("leaves a beat between notes, as usdb_syncer would", () => {

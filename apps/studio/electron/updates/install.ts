@@ -32,8 +32,9 @@ export function installation(options: {
     const bundle = path.resolve(options.execPath, "../../..");
     // Opened from the disk image, or from Downloads without moving it first: macOS runs that copy from a read-only
     // random folder ("App Translocation"), so replacing it would change nothing.
-    if (!bundle.endsWith(".app") || bundle.startsWith("/Volumes/") || bundle.includes("/AppTranslocation/"))
+    if (!bundle.endsWith(".app") || bundle.startsWith("/Volumes/") || bundle.includes("/AppTranslocation/")) {
       return { kind: "manual" };
+    }
     return { kind: "macos", bundle };
   }
   if (options.platform === "win32") {
@@ -68,11 +69,15 @@ export async function prepare(
       await fs.promises.mkdir(extracted);
       await run("/usr/bin/tar", ["-xzf", file, "-C", extracted]);
       const bundles = (await fs.promises.readdir(extracted)).filter((name) => name.endsWith(".app"));
-      if (bundles.length !== 1) throw new Error("The update holds no app");
+      if (bundles.length !== 1) {
+        throw new Error("The update holds no app");
+      }
       const source = path.join(extracted, bundles[0]!);
       const plist = path.join(source, "Contents", "Info.plist");
       const { stdout } = await run("/usr/bin/plutil", ["-extract", "CFBundleIdentifier", "raw", "-o", "-", plist]);
-      if (stdout.trim() !== APP_ID) throw new Error("The update isn't Tune Studio");
+      if (stdout.trim() !== APP_ID) {
+        throw new Error("The update isn't Tune Studio");
+      }
       return { kind: "macos", bundle: target.bundle, source };
     }
     case "windows":
@@ -83,7 +88,7 @@ export async function prepare(
   }
 }
 
-const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
+const quote = (value: string) => `'${value.replaceAll("'", String.raw`'\''`)}'`;
 
 /**
  * Runs `script` (sh) once this process has exited, detached from it: what starts the app again, and what removes the
@@ -124,8 +129,9 @@ function swapBundle(bundle: string, source: string, later: (script: string) => v
     writable = false;
   }
   try {
-    if (writable) execFileSync("/bin/sh", ["-c", swap]);
-    else {
+    if (writable) {
+      execFileSync("/bin/sh", ["-c", swap]);
+    } else {
       // As the administrator, who can remove the old bundle too: a background job, its output closed so the
       // script returns.
       const script = `${swap} && { (${wait}; ${cleanUp}) >/dev/null 2>&1 & }`;
@@ -140,7 +146,7 @@ function swapBundle(bundle: string, source: string, later: (script: string) => v
 }
 
 /** Starts `file` (an AppImage) once this process has exited, with the descriptors it inherited closed first. */
-function relaunchAppImage(file: string, args: readonly string[]) {
+function relaunchAppImage(file: string, args: ReadonlyArray<string>) {
   // bash: `exec {n}>&-` closes descriptors above 9, which dash can't. Chromium leaves sockets and files of the old
   // AppImage's mount open across exec, which would keep that mount alive.
   const script = [
@@ -161,7 +167,7 @@ export function apply(
   onFailed: (error: Error) => void,
   options: {
     /** The arguments the new version starts with. */
-    args?: readonly string[];
+    args?: ReadonlyArray<string>;
     /** Runs a shell script once this process has exited (tests look at it instead). */
     afterExit?: (script: string) => void;
   } = {},

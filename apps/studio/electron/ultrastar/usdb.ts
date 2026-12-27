@@ -5,15 +5,13 @@
  * are, and what USDB would drop (preview, medley, duet singers, tags), go in usdb_syncer's meta tags in `#VIDEO`
  * (`v=<YouTube id>,co=<cover>,preview=…`). See usdb_syncer's `meta_tags.py` and `song_txt/headers.py`.
  */
-import {
-  type ChartDocument,
-  secondsToTicks,
-  serializeUltraStarWithDiagnostics,
-  ticksToSeconds,
-} from "@tunestudio/ultrastar";
+import { secondsToTicks, serializeUltraStarWithDiagnostics, ticksToSeconds } from "@tunestudio/ultrastar";
+import type { ChartDocument } from "@tunestudio/ultrastar";
 
-import { emptySingerWarnings, headerNumber, type ProjectChart, projectToChart, singingSingers } from "./chart-mapping";
-import { formatMetaTags, type MetaTags, parseMetaTags, sourceMetaTags, youtubeIdOf } from "./meta-tags";
+import { emptySingerWarnings, headerNumber, projectToChart, singingSingers } from "./chart-mapping";
+import type { ProjectChart } from "./chart-mapping";
+import { formatMetaTags, parseMetaTags, sourceMetaTags, youtubeIdOf } from "./meta-tags";
+import type { MetaTags } from "./meta-tags";
 
 /**
  * What a USDB chart keeps in its meta tags (USDB drops these headers) as the song's own: its YouTube video, preview,
@@ -24,16 +22,22 @@ export function readMetaTags(chart: ProjectChart, tags: MetaTags): void {
   const value = (key: string) => tags.find(([name]) => name === key)?.[1];
   song.youtubeId ??= youtubeIdOf(tags, "v");
   song.youtubeAudioId ??= youtubeIdOf(tags, "a");
-  if (song.youtubeAudioId === song.youtubeId) song.youtubeAudioId = null;
+  if (song.youtubeAudioId === song.youtubeId) {
+    song.youtubeAudioId = null;
+  }
   const preview = Number(value("preview"));
-  if (song.previewStart === null && value("preview") && Number.isFinite(preview)) song.previewStart = preview;
+  if (song.previewStart === null && value("preview") && Number.isFinite(preview)) {
+    song.previewStart = preview;
+  }
   const medley = /^(\d+)-(\d+)$/.exec(value("medley") ?? "");
   if (medley && song.medleyStart === null && song.medleyEnd === null) {
     const grid = { bpm: song.bpm, gap: song.gap * 1000 };
     song.medleyStart = ticksToSeconds(Number(medley[1]), grid);
     song.medleyEnd = ticksToSeconds(Number(medley[2]), grid);
   }
-  for (const singer of chart.singers) singer.name ??= value(`p${singer.index}`) ?? null;
+  for (const singer of chart.singers) {
+    singer.name ??= value(`p${singer.index}`) ?? null;
+  }
   const songTags = value("tags");
   if (songTags && !song.extraHeaders.some(([key]) => key === "TAGS")) {
     song.extraHeaders.push([
@@ -54,7 +58,9 @@ const META_LAST = ["bg-crop", "bg-resize", "p1", "p2", "preview", "medley", "tag
 /** Where a meta tag goes in usdb_syncer's order. */
 function rank(key: string): number {
   const first = META_ORDER.indexOf(key);
-  if (first >= 0) return first;
+  if (first >= 0) {
+    return first;
+  }
   const last = META_LAST.indexOf(key);
   return last >= 0 ? META_ORDER.length + 1 + last : META_ORDER.length;
 }
@@ -88,9 +94,9 @@ const IMAGE_TAGS = { cover: "co", background: "bg" } as const;
  * import) stay, with its YouTube video, preview, medley, duet singers and tags set from the song. `warnings` says what
  * USDB will miss.
  */
-export function usdbText(chart: ProjectChart, files: UsdbFiles): { text: string; warnings: string[] } {
+export function usdbText(chart: ProjectChart, files: UsdbFiles): { text: string; warnings: Array<string> } {
   const { song } = chart;
-  const warnings: string[] = [];
+  const warnings: Array<string> = [];
   const bpm = usdbBpm(song.bpm);
   const gap = Math.round(song.gap * 1000);
   const grid = { bpm, gap };
@@ -111,11 +117,21 @@ export function usdbText(chart: ProjectChart, files: UsdbFiles): { text: string;
   );
   for (const role of images) {
     const url = files.sources?.[role];
-    if (url) tags.push([IMAGE_TAGS[role], url]);
+    if (url) {
+      tags.push([IMAGE_TAGS[role], url]);
+    }
   }
-  if (!song.youtubeId && !song.youtubeAudioId) warnings.push("The song has no YouTube source.");
-  for (const singer of singing) if (duet && singer.name) tags.push([`p${singer.index}`, singer.name]);
-  if (song.previewStart !== null) tags.push(["preview", headerNumber(Math.round(song.previewStart * 1000) / 1000)]);
+  if (!song.youtubeId && !song.youtubeAudioId) {
+    warnings.push("The song has no YouTube source.");
+  }
+  for (const singer of singing) {
+    if (duet && singer.name) {
+      tags.push([`p${singer.index}`, singer.name]);
+    }
+  }
+  if (song.previewStart !== null) {
+    tags.push(["preview", headerNumber(Math.round(song.previewStart * 1000) / 1000)]);
+  }
   if (song.medleyStart !== null && song.medleyEnd !== null) {
     const beat = (seconds: number) => Math.round(secondsToTicks(seconds, grid));
     tags.push(["medley", `${beat(song.medleyStart)}-${beat(song.medleyEnd)}`]);
@@ -135,7 +151,9 @@ export function usdbText(chart: ProjectChart, files: UsdbFiles): { text: string;
   const title = duet && !/\[DUET\]/i.test(song.title) ? `${song.title} [DUET]` : song.title;
   const metadata: Record<string, string> = {};
   const set = (key: string, value: string | number | null) => {
-    if (value === null || value === "") return;
+    if (value === null || value === "") {
+      return;
+    }
     metadata[key] = typeof value === "number" ? headerNumber(value) : value;
   };
   set("ARTIST", song.artist);

@@ -28,7 +28,7 @@ export type Flow =
   /** A song folder or `.txt` chart the user picked or dropped (main has allowed its path). */
   | { kind: "song"; path: string };
 
-const STEPS: Record<Flow["kind"], string[]> = {
+const STEPS: Record<Flow["kind"], Array<string>> = {
   youtube: YOUTUBE_STAGES,
   audio: AUDIO_STAGES,
   song: SONG_STAGES,
@@ -88,9 +88,11 @@ export function FlowDialog(props: {
   return (
     <Dialog
       open={props.flow !== null}
-      disablePointerDismissal
+      closeOnOutsidePress={false}
       onOpenChange={(open: boolean, details: { cancel: () => void }) => {
-        if (open) return;
+        if (open) {
+          return;
+        }
         if (locked()) {
           details.cancel();
           return;
@@ -174,22 +176,19 @@ export function FlowDialog(props: {
             </For>
           </Match>
         </Switch>
-        <Dialog open={confirming()} onOpenChange={setConfirming} disablePointerDismissal>
+        <Dialog open={confirming()} onOpenChange={setConfirming} closeOnOutsidePress={false}>
           <DialogContent class="w-[min(400px,calc(100vw-32px))]" showCloseButton={false} data-testid="discard-dialog">
             <DialogHeader>
               <DialogTitle>Discard this new project?</DialogTitle>
               <DialogDescription>{DISCARD_TEXT[shown()?.kind ?? "youtube"]}</DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <DialogClose
-                render={(closeProps: JSX.HTMLAttributes<HTMLButtonElement>) => (
-                  <Button variant="outline" {...closeProps} />
-                )}
-              >
+              <DialogClose render={(closeProps) => <Button variant="outline" {...closeProps} />}>
                 Keep working
               </DialogClose>
               <Button
                 variant="destructive"
+                data-agent-confirm="Discards the new project and everything set up for it"
                 onClick={() => {
                   setConfirming(false);
                   setSongBusy(false);

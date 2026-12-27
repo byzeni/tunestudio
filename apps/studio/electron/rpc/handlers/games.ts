@@ -6,7 +6,8 @@ import { Games } from "../../games/games";
 import { Desktop } from "../../services/desktop";
 import { AppSettings } from "../../services/settings";
 import { syncSong } from "../../ultrastar/song-export";
-import { type GroupHandlers, windowOf, withProject } from "./shared";
+import { windowOf, withProject } from "./shared";
+import type { GroupHandlers } from "./shared";
 
 export const gameHandlers = {
   "games.status": () => Games.use((games) => games.status),
@@ -16,7 +17,9 @@ export const gameHandlers = {
       const games = yield* Games;
       const desktop = yield* Desktop;
       const app = yield* desktop.chooseGame(yield* windowOf(client), `Choose ${GAME_NAMES[input.game]}`);
-      if (app === null) return yield* games.status;
+      if (app === null) {
+        return yield* games.status;
+      }
       return yield* games.choose(input.game, app);
     }),
   "games.clear": (input) => Games.use((games) => games.clear(input.game)),
@@ -25,7 +28,7 @@ export const gameHandlers = {
 export const tryHandlers = {
   "project.tryInGame": (input) =>
     Effect.gen(function* () {
-      let warnings: readonly string[] = [];
+      let warnings: ReadonlyArray<string> = [];
       const { exportFormat } = (yield* AppSettings.use((settings) => settings.get)).chart;
       const tried = yield* Games.use((games) =>
         games.tryOut(input.game, (folder) =>

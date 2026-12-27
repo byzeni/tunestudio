@@ -5,12 +5,14 @@ import { createAutoPitchJob } from "./auto-pitch-job";
 import type { DrawnNote } from "./chart";
 import { testNote } from "./test-chart";
 
-const notes: DrawnNote[] = [
+const notes: Array<DrawnNote> = [
   { ...testNote(1, 1, "We "), singer: 1, lineId: 10 },
   { ...testNote(2, 2, "walk"), singer: 1, lineId: 10 },
 ];
 
-function setup(request: (ids: number[], signal: AbortSignal) => Promise<{ id: number; pitch: number }[] | null>) {
+function setup(
+  request: (ids: Array<number>, signal: AbortSignal) => Promise<Array<{ id: number; pitch: number }> | null>,
+) {
   return createRoot(() => {
     const first = { saved: vi.fn(async () => {}) };
     const [doc, setDoc] = createSignal(first);
@@ -24,8 +26,8 @@ function setup(request: (ids: number[], signal: AbortSignal) => Promise<{ id: nu
 
 describe("auto pitch job", () => {
   it("saves first, applies the pitches with the notes as they were asked about, and is busy meanwhile", async () => {
-    let answer!: (pitches: { id: number; pitch: number }[]) => void;
-    const request = vi.fn(() => new Promise<{ id: number; pitch: number }[]>((resolve) => (answer = resolve)));
+    let answer!: (pitches: Array<{ id: number; pitch: number }>) => void;
+    const request = vi.fn(() => new Promise<Array<{ id: number; pitch: number }>>((resolve) => (answer = resolve)));
     const { job, apply, first } = setup(request);
     job.run([2]);
     flush();
@@ -47,7 +49,9 @@ describe("auto pitch job", () => {
     await vi.waitFor(() =>
       expect(empty.onMessage).toHaveBeenCalledWith({ title: "Nothing is sung there to take the pitch from." }),
     );
-    const failing = setup(async () => Promise.reject(new Error("The song needs its vocals separated first.")));
+    const failing = setup(async () => {
+      throw new Error("The song needs its vocals separated first.");
+    });
     failing.job.run([1]);
     await vi.waitFor(() =>
       expect(failing.onMessage).toHaveBeenCalledWith(
@@ -57,12 +61,12 @@ describe("auto pitch job", () => {
   });
 
   it("drops a result for a chart made anew meanwhile, and stops when asked", async () => {
-    let answer!: (pitches: { id: number; pitch: number }[]) => void;
+    let answer!: (pitches: Array<{ id: number; pitch: number }>) => void;
     let seen!: AbortSignal;
     const { job, apply, setDoc } = setup(
       (_ids, signal) => (
         (seen = signal),
-        new Promise<{ id: number; pitch: number }[]>((resolve) => (answer = resolve))
+        new Promise<Array<{ id: number; pitch: number }>>((resolve) => (answer = resolve))
       ),
     );
     job.run([1]);
@@ -79,9 +83,9 @@ describe("auto pitch job", () => {
   });
 
   it("drops a result for vocals replaced meanwhile (separated again)", async () => {
-    let answer!: (pitches: { id: number; pitch: number }[]) => void;
+    let answer!: (pitches: Array<{ id: number; pitch: number }>) => void;
     const { job, apply, setMedia } = setup(
-      () => new Promise<{ id: number; pitch: number }[]>((resolve) => (answer = resolve)),
+      () => new Promise<Array<{ id: number; pitch: number }>>((resolve) => (answer = resolve)),
     );
     job.run([1]);
     await vi.waitFor(() => expect(answer).toBeDefined());

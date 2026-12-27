@@ -1,11 +1,13 @@
 import { cleanup, fireEvent, render, screen, within } from "@solidjs/testing-library";
+import { createAgent } from "@ui-sdk/solid/agent";
 import { createSignal } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Progress, ProjectMedia } from "~/lib/native/types";
 
 import type { ArtworkActions } from "./song-artwork";
-import { type MediaActions, SongFiles } from "./song-files";
+import { SongFiles } from "./song-files";
+import type { MediaActions } from "./song-files";
 
 const media = (id: number, role: ProjectMedia["role"], fileName: string, mime: string): ProjectMedia => ({
   id,
@@ -24,7 +26,7 @@ const FILES = [
   media(4, "cover", "front.jpg", "image/jpeg"),
 ];
 
-function setup(files: ProjectMedia[] = FILES) {
+function setup(files: Array<ProjectMedia> = FILES) {
   const actions: ArtworkActions = {
     set: vi.fn(async () => {}),
     findCovers: vi.fn(async () => []),
@@ -46,6 +48,9 @@ function setup(files: ProjectMedia[] = FILES) {
   return { actions, songMedia, onChangeCover };
 }
 
+let approve = false;
+const agent = createAgent({ allow: (step) => !step.confirm || approve });
+
 describe("song files", () => {
   it("lists every file, and the video, cover and background even without one", () => {
     setup();
@@ -58,21 +63,23 @@ describe("song files", () => {
       "file-cover",
       "file-background",
     ]);
-    expect(screen.getByTestId("file-audio")).toHaveTextContent("Songmix.mp33.8 MB · 4:01");
+    const audio = within(screen.getByTestId("file-audio"));
+    expect(audio.getByText("Song")).toBeInTheDocument();
+    // The name may be cut off: it's a control named by the tooltip that has it in full.
+    expect(audio.getByRole("button", { name: "mix.mp3" })).toBeInTheDocument();
+    expect(audio.getByText("3.8 MB · 4:01")).toBeInTheDocument();
     expect(screen.getByTestId("file-background")).toHaveTextContent("None");
     // The song, vocals and music are only replaced, never removed.
-    expect(
-      within(screen.getByTestId("file-vocals"))
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["Replace"]);
+    const vocals = within(screen.getByTestId("file-vocals"));
+    expect(vocals.getByRole("button", { name: "Replace vocals" })).toHaveTextContent("Replace");
+    expect(vocals.queryByRole("button", { name: /Remove/ })).toBeNull();
   });
 
   it("changes the cover in its dialog, and the background from a file", async () => {
     const { actions, onChangeCover } = setup();
-    fireEvent.click(within(screen.getByTestId("file-cover")).getByRole("button", { name: "Change" }));
+    fireEvent.click(within(screen.getByTestId("file-cover")).getByRole("button", { name: "Change cover" }));
     expect(onChangeCover).toHaveBeenCalled();
-    fireEvent.click(within(screen.getByTestId("file-background")).getByRole("button", { name: "Add" }));
+    fireEvent.click(within(screen.getByTestId("file-background")).getByRole("button", { name: "Add background" }));
     await vi.waitFor(() =>
       expect(actions.set).toHaveBeenCalledWith("background", { kind: "file", path: "/picked/back.jpg" }),
     );
@@ -104,5 +111,36 @@ describe("song files", () => {
     expect(screen.getByTestId("replace-video")).toHaveTextContent("Replace");
     fireEvent.click(screen.getByTestId("remove-video"));
     await vi.waitFor(() => expect(withVideo.songMedia.removeVideo).toHaveBeenCalledOnce());
+  });
+
+  it("names every file action for its row, so an agent can press one", async () => {
+    const { actions } = setup();
+    const components = agent.snapshot().filter((entry) => !entry.offPage);
+    for (const entry of components) {
+      expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    }
+    const labels = components.map((entry) => entry.label);
+    for (const label of [
+      "Replace song",
+      "Replace vocals",
+      "Replace music",
+      "Add video",
+      "Change cover",
+      "Remove cover",
+      "Add background",
+      "Separate again",
+      "mix.mp3",
+    ]) {
+      expect(labels, `${label} is missing from the snapshot`).toContain(label);
+    }
+    // Removing needs a person: refused until they allow it.
+    approve = false;
+    const refused = await agent.act({ steps: [{ ref: "Remove cover", action: "press" }] });
+    expect(refused.ok).toBe(false);
+    expect(actions.set).not.toHaveBeenCalled();
+    approve = true;
+    const result = await agent.act({ steps: [{ ref: "Remove cover", action: "press" }] });
+    expect(result.ok, result.error?.message).toBe(true);
+    await vi.waitFor(() => expect(actions.set).toHaveBeenCalledWith("cover", { kind: "none" }));
   });
 });

@@ -39,7 +39,7 @@ const BRIGHTNESS_HZ = 2200;
 
 export function createTones(options: {
   /** The notes, sorted by start. A new array restarts scheduling (for example, after hiding a singer). */
-  notes: () => readonly ToneNote[];
+  notes: () => ReadonlyArray<ToneNote>;
   /** Makes the audio context (on first use: browsers want it made after a user gesture). */
   context?: () => AudioContext;
 }) {
@@ -57,7 +57,9 @@ export function createTones(options: {
       filter.frequency.value = BRIGHTNESS_HZ;
       output.connect(filter).connect(context.destination);
     }
-    if (context.state === "suspended") void context.resume();
+    if (context.state === "suspended") {
+      void context.resume();
+    }
     return { context, output: output! };
   };
 
@@ -85,12 +87,14 @@ export function createTones(options: {
   };
 
   /** Where playback tones are: the song time scheduled up to, and the time and context time of the last frame. */
-  let scheduled: { until: number; time: number; at: number; notes: readonly ToneNote[] } | null = null;
+  let scheduled: { until: number; time: number; at: number; notes: ReadonlyArray<ToneNote> } | null = null;
   /** The last frame's time while waiting for the song's time to move. */
   let waiting: number | null = null;
 
   const stop = () => {
-    for (const oscillator of sounding) oscillator.stop();
+    for (const oscillator of sounding) {
+      oscillator.stop();
+    }
     sounding.clear();
     scheduled = null;
     waiting = null;
@@ -108,7 +112,9 @@ export function createTones(options: {
       const now = ctx.currentTime;
       const expected = scheduled ? scheduled.time + (now - scheduled.at) * rate : time;
       const notes = options.notes();
-      if (scheduled && (Math.abs(time - expected) > JUMP || scheduled.notes !== notes)) stop();
+      if (scheduled && (Math.abs(time - expected) > JUMP || scheduled.notes !== notes)) {
+        stop();
+      }
       const latency = (ctx.outputLatency || 0) + (ctx.baseLatency || 0);
       /** When to start a sound for it to be heard as the song reaches `songTime`. */
       const startFor = (songTime: number) => now + (songTime - time) / rate - latency;
@@ -116,7 +122,9 @@ export function createTones(options: {
       const play = (note: ToneNote) => {
         const at = Math.max(now, startFor(note.start));
         const until = startFor(Math.min(note.start + note.duration, end));
-        if (voiced(note.type) && until - at > 0.05) tone(note.pitch, at, until - at);
+        if (voiced(note.type) && until - at > 0.05) {
+          tone(note.pitch, at, until - at);
+        }
       };
       let from: number;
       if (!scheduled) {
@@ -128,20 +136,28 @@ export function createTones(options: {
         waiting = null;
         // Starting (or after a jump): notes already sounding play their rest.
         for (const note of notes) {
-          if (note.start >= time) break;
+          if (note.start >= time) {
+            break;
+          }
           play(note);
         }
         from = time;
-      } else from = scheduled.until;
+      } else {
+        from = scheduled.until;
+      }
       const until = Math.min(time + (LOOKAHEAD + latency) * rate, end);
-      for (let i = firstFrom(notes, from); i < notes.length && notes[i]!.start < until; i++) play(notes[i]!);
+      for (let i = firstFrom(notes, from); i < notes.length && notes[i]!.start < until; i++) {
+        play(notes[i]!);
+      }
       scheduled = { until: Math.max(until, from), time, at: now, notes };
     },
 
     /** How loud the tones are, 0-1. */
     setVolume(next: number) {
       volume = Math.min(1, Math.max(0, next));
-      if (output) output.gain.value = VOLUME * volume;
+      if (output) {
+        output.gain.value = VOLUME * volume;
+      }
     },
 
     /** Playback stopped, jumped or changed speed: the tones stop (the next frame starts again). */
@@ -154,5 +170,3 @@ export function createTones(options: {
     },
   };
 }
-
-export type Tones = ReturnType<typeof createTones>;

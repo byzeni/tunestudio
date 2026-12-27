@@ -16,7 +16,7 @@ import { createHistory, invert } from "./history";
 /** The chart as rows, the way the project stores it. */
 export interface ChartRows {
   song: { bpm: number; gap: number } & EditorSong;
-  singers: (SingerFields & { id: number })[];
+  singers: Array<SingerFields & { id: number }>;
   lines: Record<number, LineFields & { id: number }>;
   notes: Record<number, NoteFields & { id: number }>;
 }
@@ -36,7 +36,9 @@ export function rowsFromChart(chart: EditorChart): ChartRows {
         switchStart: line.switchStart,
         switchEnd: line.switchEnd,
       };
-      for (const note of line.notes) rows.notes[note.id] = { ...note, lineId: line.id };
+      for (const note of line.notes) {
+        rows.notes[note.id] = { ...note, lineId: line.id };
+      }
     }
   }
   return rows;
@@ -44,12 +46,15 @@ export function rowsFromChart(chart: EditorChart): ChartRows {
 
 /** The rows as the tree the editor draws: lines by their first note, notes by start (as the project orders them). */
 export function chartFromRows(rows: ChartRows): EditorChart {
-  const byLine = new Map<number, EditorLine["notes"][number][]>();
+  const byLine = new Map<number, Array<EditorLine["notes"][number]>>();
   for (const note of Object.values(rows.notes)) {
     const { lineId, ...rest } = note;
     const notes = byLine.get(lineId);
-    if (notes) notes.push(rest);
-    else byLine.set(lineId, [rest]);
+    if (notes) {
+      notes.push(rest);
+    } else {
+      byLine.set(lineId, [rest]);
+    }
   }
   const lines = Object.values(rows.lines).map((line) => ({
     line,
@@ -77,20 +82,32 @@ export function chartFromRows(rows: ChartRows): EditorChart {
 }
 
 /** Applies changes (forwards) to rows in place. */
-export function applyToRows(rows: ChartRows, changes: readonly ChartChange[]) {
+export function applyToRows(rows: ChartRows, changes: ReadonlyArray<ChartChange>) {
   for (const change of changes) {
-    if (change.table === "song") Object.assign(rows.song, change.after);
-    else if (change.table === "singer") {
+    if (change.table === "song") {
+      Object.assign(rows.song, change.after);
+    } else if (change.table === "singer") {
       const at = rows.singers.findIndex((item) => item.id === change.id);
       if (!change.after) {
-        if (at >= 0) rows.singers.splice(at, 1);
-      } else if (at >= 0) Object.assign(rows.singers[at]!, change.after);
-      else rows.singers.push({ ...change.after, id: change.id });
+        if (at >= 0) {
+          rows.singers.splice(at, 1);
+        }
+      } else if (at >= 0) {
+        Object.assign(rows.singers[at]!, change.after);
+      } else {
+        rows.singers.push({ ...change.after, id: change.id });
+      }
     } else if (change.table === "note") {
-      if (change.after) rows.notes[change.id] = { ...change.after, id: change.id };
-      else delete rows.notes[change.id];
-    } else if (change.after) rows.lines[change.id] = { ...change.after, id: change.id };
-    else delete rows.lines[change.id];
+      if (change.after) {
+        rows.notes[change.id] = { ...change.after, id: change.id };
+      } else {
+        delete rows.notes[change.id];
+      }
+    } else if (change.after) {
+      rows.lines[change.id] = { ...change.after, id: change.id };
+    } else {
+      delete rows.lines[change.id];
+    }
   }
 }
 
@@ -135,7 +152,7 @@ export function createChartDocument<Selection>(options: {
    * Saves one edit's changes (or their undo), named `label`; `keepVersion` asks the project to keep a version of the
    * chart from before them. Rejects when the project couldn't take them.
    */
-  save: (changes: ChartChange[], edit: { label: string; keepVersion?: boolean }) => Promise<void>;
+  save: (changes: Array<ChartChange>, edit: { label: string; keepVersion?: boolean }) => Promise<void>;
   /** Saving failed: say why and reload the chart from the project. */
   onFailed: (error: unknown) => void;
   selection: () => Selection;
@@ -164,13 +181,15 @@ export function createChartDocument<Selection>(options: {
   let saving = Promise.resolve();
   let failed = false;
 
-  const commit = (changes: ChartChange[], saved: { label: string; keepVersion?: boolean }) => {
+  const commit = (changes: Array<ChartChange>, saved: { label: string; keepVersion?: boolean }) => {
     applyToRows(rows, changes);
     setRowsChanged((count) => count + 1);
     // Written now, not at the next microtask: an edit right after this one (undo, then an edit) reads these rows.
     flush();
     saving = saving.then(async () => {
-      if (failed) return;
+      if (failed) {
+        return;
+      }
       try {
         await options.save(changes, saved);
       } catch (error) {
@@ -192,11 +211,13 @@ export function createChartDocument<Selection>(options: {
     build: (tx: EditRecorder) => void,
     edit: { merge?: string; selection?: Selection; selectionAfter?: () => Selection; keepVersion?: boolean } = {},
   ): boolean => {
-    if (failed) return false;
+    if (failed) {
+      return false;
+    }
     const notes = new Map<number, (NoteFields & { id: number }) | null>();
     const lines = new Map<number, (LineFields & { id: number }) | null>();
     const singers = new Map<number, (SingerFields & { id: number }) | null>();
-    const changes: ChartChange[] = [];
+    const changes: Array<ChartChange> = [];
     let songBefore: SongFields | null = null;
     let songAfter: SongFields = {};
     const currentNote = (id: number) => (notes.has(id) ? (notes.get(id) ?? undefined) : rows.notes[id]);
@@ -214,17 +235,25 @@ export function createChartDocument<Selection>(options: {
       },
       updateNote: (id, patch) => {
         const row = currentNote(id);
-        if (!row) throw new Error(`No note ${id}`);
+        if (!row) {
+          throw new Error(`No note ${id}`);
+        }
         const next: NoteFields & { id: number } = { ...noteFields(row), edited: true, ...patch, id };
-        if (same(next, row)) return;
+        if (same(next, row)) {
+          return;
+        }
         changes.push({ table: "note", id, before: noteFields(row), after: noteFields(next) });
         notes.set(id, next);
       },
       updateLine: (id, patch) => {
         const row = currentLine(id);
-        if (!row) throw new Error(`No line ${id}`);
+        if (!row) {
+          throw new Error(`No line ${id}`);
+        }
         const next: LineFields & { id: number } = { ...lineFields(row), ...patch, id };
-        if (same(next, row)) return;
+        if (same(next, row)) {
+          return;
+        }
         changes.push({ table: "line", id, before: lineFields(row), after: lineFields(next) });
         lines.set(id, next);
       },
@@ -243,13 +272,17 @@ export function createChartDocument<Selection>(options: {
       },
       deleteNote: (id) => {
         const row = currentNote(id);
-        if (!row) return;
+        if (!row) {
+          return;
+        }
         changes.push({ table: "note", id, before: noteFields(row), after: null });
         notes.set(id, null);
       },
       deleteLine: (id) => {
         const row = currentLine(id);
-        if (!row) return;
+        if (!row) {
+          return;
+        }
         changes.push({ table: "line", id, before: lineFields(row), after: null });
         lines.set(id, null);
       },
@@ -257,7 +290,9 @@ export function createChartDocument<Selection>(options: {
         const current = { ...rows.song, ...songAfter } as Record<string, unknown>;
         songBefore ??= {};
         for (const key of Object.keys(patch)) {
-          if (!(key in songBefore)) (songBefore as Record<string, unknown>)[key] = current[key] ?? null;
+          if (!(key in songBefore)) {
+            (songBefore as Record<string, unknown>)[key] = current[key] ?? null;
+          }
         }
         songAfter = { ...songAfter, ...patch };
       },
@@ -273,28 +308,39 @@ export function createChartDocument<Selection>(options: {
       },
       updateSinger: (id, patch) => {
         const row = currentSinger(id);
-        if (!row) throw new Error(`No singer ${id}`);
+        if (!row) {
+          throw new Error(`No singer ${id}`);
+        }
         const next = { ...singerFields(row), ...patch, id };
-        if (same(next, row)) return;
+        if (same(next, row)) {
+          return;
+        }
         changes.push({ table: "singer", id, before: singerFields(row), after: singerFields(next) });
         singers.set(id, next);
       },
       deleteSinger: (id) => {
         const row = currentSinger(id);
-        if (!row) return;
+        if (!row) {
+          return;
+        }
         changes.push({ table: "singer", id, before: singerFields(row), after: null });
         singers.set(id, null);
       },
     };
     const before = options.selection();
     build(recorder);
-    if (songBefore && !same(songBefore, songAfter))
+    if (songBefore && !same(songBefore, songAfter)) {
       changes.push({ table: "song", before: songBefore, after: songAfter });
-    if (changes.length === 0) return false;
+    }
+    if (changes.length === 0) {
+      return false;
+    }
     commit(changes, { label, keepVersion: edit.keepVersion });
     const chosen = edit.selectionAfter ? edit.selectionAfter() : edit.selection;
     const after = chosen ?? before;
-    if (chosen !== undefined) options.setSelection(chosen);
+    if (chosen !== undefined) {
+      options.setSelection(chosen);
+    }
     history.push({ label, changes, selection: { before, after }, merge: edit.merge, at: Date.now() });
     advance();
     return true;
@@ -323,14 +369,18 @@ export function createChartDocument<Selection>(options: {
     tryEdit,
     undo: () => {
       const step = failed ? undefined : history.undo();
-      if (!step) return;
+      if (!step) {
+        return;
+      }
       commit(invert(step.changes), { label: `Undo ${step.label}` });
       options.setSelection(step.selection.before);
       advance();
     },
     redo: () => {
       const step = failed ? undefined : history.redo();
-      if (!step) return;
+      if (!step) {
+        return;
+      }
       commit(step.changes, { label: `Redo ${step.label}` });
       options.setSelection(step.selection.after);
       advance();

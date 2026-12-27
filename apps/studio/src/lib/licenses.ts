@@ -41,7 +41,9 @@ let loading: Promise<Notices> | undefined;
 export function loadNotices(): Promise<Notices> {
   loading ??= fetch(NOTICES_PATH)
     .then((response) => {
-      if (!response.ok) throw new Error(`The list of licenses is missing (${response.status}).`);
+      if (!response.ok) {
+        throw new Error(`The list of licenses is missing (${response.status}).`);
+      }
       return response.json() as Promise<unknown>;
     })
     .then(decodeNotices);
@@ -60,7 +62,7 @@ export interface DownloadedTool {
 }
 
 /** The download tools (`electron/tools/sources.ts`), with the license of the builds the app fetches. */
-export const DOWNLOADED_TOOLS: readonly DownloadedTool[] = [
+export const DOWNLOADED_TOOLS: ReadonlyArray<DownloadedTool> = [
   {
     name: "yt-dlp",
     license: "Unlicense",
@@ -90,6 +92,8 @@ export const DOWNLOADED_TOOLS: readonly DownloadedTool[] = [
 /** Whether a name or license contains `query`, ignoring case. */
 export function matchesQuery(entry: { name: string; license: string }, query: string): boolean {
   const wanted = query.trim().toLowerCase();
-  if (!wanted) return true;
+  if (!wanted) {
+    return true;
+  }
   return entry.name.toLowerCase().includes(wanted) || entry.license.toLowerCase().includes(wanted);
 }

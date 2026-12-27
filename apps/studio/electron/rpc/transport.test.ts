@@ -13,9 +13,11 @@ import { tempDir, testRuntime } from "../testing";
 import { nativeHandlers, progressStream } from "./procedures";
 import { connectClient } from "./test-client";
 
-let cleanups: (() => void | Promise<void>)[] = [];
+let cleanups: Array<() => void | Promise<void>> = [];
 afterEach(async () => {
-  for (const cleanup of cleanups.toReversed()) await cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    await cleanup();
+  }
   cleanups = [];
 });
 
@@ -34,21 +36,29 @@ async function connect() {
   const started = new Promise<void>((resolve) => (slowStarted = resolve));
   const standIns = Layer.mergeAll(
     NativeRpcs.toLayerHandler("project.open", ({ path }) => {
-      if (path === "damaged") return Effect.fail(new ProjectDamaged({ message: "This project file is damaged." }));
-      if (path === "bug") return Effect.die(new Error("boom"));
+      if (path === "damaged") {
+        return Effect.fail(new ProjectDamaged({ message: "This project file is damaged." }));
+      }
+      if (path === "bug") {
+        return Effect.die(new Error("boom"));
+      }
       if (path === "slow") {
         return Effect.andThen(Effect.sync(slowStarted), Effect.never).pipe(
           Effect.onInterrupt(() => interrupted("project.open")),
         );
       }
       // An answer main shouldn't give: no id.
-      if (path === "misshapen") return Effect.succeed({ path } as { id: string; path: string });
+      if (path === "misshapen") {
+        return Effect.succeed({ path } as { id: string; path: string });
+      }
       return Effect.succeed({ id: "p1", path });
     }),
     NativeRpcs.toLayerHandler("tools.prepare", ({ tools }) =>
       progressStream((onProgress) =>
         Effect.gen(function* () {
-          for (const tool of tools) yield* onProgress({ tool, phase: "downloading", received: 5, total: 10 });
+          for (const tool of tools) {
+            yield* onProgress({ tool, phase: "downloading", received: 5, total: 10 });
+          }
           if (tools.includes("ffmpeg")) {
             return yield* Effect.never.pipe(Effect.onInterrupt(() => interrupted("tools.prepare")));
           }
@@ -78,7 +88,7 @@ describe("calls over a MessagePort", () => {
 
   it("rejects with the user-facing error class and its message", async () => {
     const { native } = await connect();
-    const error = await native.project.open({ path: "damaged" }).catch((caught: unknown) => caught);
+    const error = await native.project.open({ path: "damaged" }).catch((error_: unknown) => error_);
     expect(error).toBeInstanceOf(ProjectDamaged);
     expect(errorMessage(error)).toBe("This project file is damaged.");
     expect(isAbort(error)).toBe(false);
@@ -86,7 +96,7 @@ describe("calls over a MessagePort", () => {
 
   it("describes a bug generically, and logs it", async () => {
     const { native, lines } = await connect();
-    const error = await native.project.open({ path: "bug" }).catch((caught: unknown) => caught);
+    const error = await native.project.open({ path: "bug" }).catch((error_: unknown) => error_);
     expect(errorMessage(error)).toBe("Something went wrong. The details are in the log file.");
     // …and the details are.
     expect(lines).toEqual([expect.stringMatching(/^ERROR rpc Error: boom\n\s+at /)]);
@@ -94,7 +104,7 @@ describe("calls over a MessagePort", () => {
 
   it("logs an answer that doesn't fit its schema", async () => {
     const { native, lines } = await connect();
-    const error = await native.project.open({ path: "misshapen" }).catch((caught: unknown) => caught);
+    const error = await native.project.open({ path: "misshapen" }).catch((error_: unknown) => error_);
     expect(errorMessage(error)).toBe("Something went wrong. The details are in the log file.");
     expect(lines).toEqual([expect.stringContaining("ERROR rpc")]);
   });
@@ -102,7 +112,7 @@ describe("calls over a MessagePort", () => {
   it("yields progress, then returns the result", async () => {
     const { native } = await connect();
     const iterator = await native.tools.prepare({ tools: ["yt-dlp", "quickjs"] });
-    const seen: unknown[] = [];
+    const seen: Array<unknown> = [];
     for (;;) {
       const next = await iterator.next();
       if (next.done) {
@@ -125,7 +135,7 @@ describe("calls over a MessagePort", () => {
     const controller = new AbortController();
     const iterator = await native.tools.prepare({ tools: ["ffmpeg"] }, { signal: controller.signal });
     expect((await iterator.next()).done).toBe(false);
-    const pending = iterator.next().catch((caught: unknown) => caught);
+    const pending = iterator.next().catch((error: unknown) => error);
     controller.abort();
     expect(isAbort(await pending)).toBe(true);
     await stopped("tools.prepare");
@@ -134,7 +144,9 @@ describe("calls over a MessagePort", () => {
   it("aborting a call stops it in main", async () => {
     const { native, stopped, started } = await connect();
     const controller = new AbortController();
-    const pending = native.project.open({ path: "slow" }, { signal: controller.signal }).catch((caught) => caught);
+    const pending = native.project
+      .open({ path: "slow" }, { signal: controller.signal })
+      .catch((error: unknown) => error);
     await started;
     controller.abort();
     expect(isAbort(await pending)).toBe(true);
@@ -143,7 +155,7 @@ describe("calls over a MessagePort", () => {
 
   it("fails calls in flight when main's end of the port closes", async () => {
     const { native, closeServerEnd, started } = await connect();
-    const pending = native.project.open({ path: "slow" }).catch((caught: unknown) => caught);
+    const pending = native.project.open({ path: "slow" }).catch((error_: unknown) => error_);
     await started;
     closeServerEnd();
     const error = await pending;

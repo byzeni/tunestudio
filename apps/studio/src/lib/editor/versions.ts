@@ -10,26 +10,36 @@ import type { EditRecorder } from "./document";
 export function restoreVersion(tx: EditRecorder, current: EditorChart, version: EditorChart) {
   for (const singer of current.singers) {
     for (const line of singer.lines) {
-      for (const note of line.notes) tx.deleteNote(note.id);
+      for (const note of line.notes) {
+        tx.deleteNote(note.id);
+      }
       tx.deleteLine(line.id);
     }
   }
   // A singer the version doesn't have goes once its lines have; the version's are matched by index, which is unique.
   const singerIds = new Map<number, number>();
   for (const singer of current.singers) {
-    if (version.singers.some((kept) => kept.index === singer.index)) singerIds.set(singer.index, singer.id);
-    else tx.deleteSinger(singer.id);
+    if (version.singers.some((kept) => kept.index === singer.index)) {
+      singerIds.set(singer.index, singer.id);
+    } else {
+      tx.deleteSinger(singer.id);
+    }
   }
   for (const singer of version.singers) {
     const id = singerIds.get(singer.index);
-    if (id === undefined) singerIds.set(singer.index, tx.createSinger({ index: singer.index, name: singer.name }));
-    else tx.updateSinger(id, { name: singer.name });
+    if (id === undefined) {
+      singerIds.set(singer.index, tx.createSinger({ index: singer.index, name: singer.name }));
+    } else {
+      tx.updateSinger(id, { name: singer.name });
+    }
   }
   for (const singer of version.singers) {
     const singerId = singerIds.get(singer.index)!;
     for (const line of singer.lines) {
       const lineId = tx.createLine({ singerId, switchStart: line.switchStart, switchEnd: line.switchEnd });
-      for (const { id: _id, ...note } of line.notes) tx.createNote({ ...note, lineId });
+      for (const { id: _id, ...note } of line.notes) {
+        tx.createNote({ ...note, lineId });
+      }
     }
   }
   // The headers it came with (`otherHeaders`) aren't edited, so they are the same in every version.
@@ -37,14 +47,15 @@ export function restoreVersion(tx: EditRecorder, current: EditorChart, version: 
   tx.updateSong({ ...song, bpm: version.bpm, gap: version.gap });
 }
 
+/** For `JSON.stringify`: the editor's rows and a decoded version needn't list their keys in the same order. */
+const sortedKeys = (_key: string, value: unknown) =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : 1)))
+    : value;
+
 /** The chart's content, without row ids (a restore gives new ones) or the headers a version doesn't set. */
 function content(chart: EditorChart) {
   const { otherHeaders: _otherHeaders, ...song } = chart.song;
-  // Keys sorted: the editor's rows and a decoded version needn't list them in the same order.
-  const sorted = (_key: string, value: unknown) =>
-    value && typeof value === "object" && !Array.isArray(value)
-      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
-      : value;
   return JSON.stringify(
     {
       bpm: chart.bpm,
@@ -59,7 +70,7 @@ function content(chart: EditorChart) {
         })),
       })),
     },
-    sorted,
+    sortedKeys,
   );
 }
 

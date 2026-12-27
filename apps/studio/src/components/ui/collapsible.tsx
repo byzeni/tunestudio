@@ -1,12 +1,24 @@
-import { Collapsible as CollapsiblePrimitive } from "base-ui-solid/collapsible";
+import { CollapsiblePanel } from "@ui-sdk/solid/collapsible";
+import { omit } from "solid-js";
+import type { ComponentProps } from "solid-js";
 
-/** shadcn/ui Collapsible (Base UI variant) on base-ui-solid. */
-export function Collapsible(props: CollapsiblePrimitive.Root.Props) {
-  return <CollapsiblePrimitive.Root data-slot="collapsible" {...props} />;
-}
-export function CollapsibleTrigger(props: CollapsiblePrimitive.Trigger.Props) {
-  return <CollapsiblePrimitive.Trigger data-slot="collapsible-trigger" {...props} />;
-}
-export function CollapsibleContent(props: CollapsiblePrimitive.Panel.Props) {
-  return <CollapsiblePrimitive.Panel data-slot="collapsible-content" {...props} />;
+import { cn, stateClass } from "~/lib/utils";
+
+/** ui-sdk's Collapsible and its trigger, as they are. Style open state with `data-open` / `data-closed`. */
+export { Collapsible, CollapsibleTrigger } from "@ui-sdk/solid/collapsible";
+
+/** The content that shows while open (ui-sdk's CollapsiblePanel), sliding its height open and closed. */
+export function CollapsibleContent(props: ComponentProps<typeof CollapsiblePanel>) {
+  const rest = omit(props, "class");
+  return (
+    <CollapsiblePanel
+      class={(state) =>
+        cn(
+          "h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none",
+          stateClass(props.class, state),
+        )
+      }
+      {...rest}
+    />
+  );
 }

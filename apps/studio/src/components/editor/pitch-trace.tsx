@@ -1,7 +1,8 @@
 import { createEffect } from "solid-js";
 
 import { fitCanvas } from "~/lib/editor/canvas";
-import { type PitchRange, rowCount, type TimeView } from "~/lib/editor/view";
+import { rowCount } from "~/lib/editor/view";
+import type { PitchRange, TimeView } from "~/lib/editor/view";
 import type { SungPitch } from "~/lib/native/types";
 
 /** A jump bigger than this (semitones) between two frames isn't drawn as a line: it's a new phrase or an octave flip. */
@@ -33,7 +34,9 @@ export function PitchTrace(props: {
     }),
     ({ pitch, view, width, height, range }) => {
       const context = canvas && fitCanvas(canvas, width, height);
-      if (!context) return;
+      if (!context) {
+        return;
+      }
       const rowHeight = height / rowCount(range);
       const first = Math.max(0, Math.floor(view.start / pitch.hop) - 1);
       const last = Math.min(pitch.midi.length - 1, Math.ceil((view.start + width / view.pxPerSecond) / pitch.hop) + 1);
@@ -51,8 +54,11 @@ export function PitchTrace(props: {
         }
         const x = (i * pitch.hop - view.start) * view.pxPerSecond;
         const y = (range.high - midi) * rowHeight + rowHeight / 2;
-        if (previous === null || Math.abs(midi - previous) > JUMP) context.moveTo(x, y);
-        else context.lineTo(x, y);
+        if (previous === null || Math.abs(midi - previous) > JUMP) {
+          context.moveTo(x, y);
+        } else {
+          context.lineTo(x, y);
+        }
         previous = midi;
       }
       context.stroke();

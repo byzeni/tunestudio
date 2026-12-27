@@ -3,9 +3,12 @@ import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import FolderOpenIcon from "~icons/lucide/folder-open";
 
 import { AudioOption } from "~/components/home/audio-option";
-import { createWindowDrop, type Drop, DropOverlay } from "~/components/home/drop-overlay";
-import { type Flow, FlowDialog } from "~/components/home/flow-dialogs";
-import { NavRail, type RailItem } from "~/components/home/nav-rail";
+import { createWindowDrop, DropOverlay } from "~/components/home/drop-overlay";
+import type { Drop } from "~/components/home/drop-overlay";
+import { FlowDialog } from "~/components/home/flow-dialogs";
+import type { Flow } from "~/components/home/flow-dialogs";
+import { NavRail } from "~/components/home/nav-rail";
+import type { RailItem } from "~/components/home/nav-rail";
 import { RecentProjects } from "~/components/home/recent-projects";
 import { SongOption } from "~/components/home/song-option";
 import { YoutubeOption } from "~/components/home/youtube-option";
@@ -16,13 +19,14 @@ import { onOpenRequest, pathForFile } from "~/lib/desktop";
 import { AUDIO_ACCEPT, dropKind, isAudioFile, summarizeAudioFile } from "~/lib/import-files";
 import { native } from "~/lib/native/client";
 import type { OpenedProject } from "~/lib/native/types";
-import { type RecentProject, toEntry } from "~/lib/recent-projects";
+import { toEntry } from "~/lib/recent-projects";
+import type { RecentProject } from "~/lib/recent-projects";
 import { sectionReached } from "~/lib/scroll-spy";
 
 const route = getRouteApi("/");
 
 function unsupported(name: string, hint: string) {
-  toast.add({ type: "error", title: `Can't start a project from “${name}”`, description: hint });
+  toast.error(`Can't start a project from “${name}”`, { description: hint });
 }
 
 /** The start screen: start a new project, import a song, or reopen a project. */
@@ -46,7 +50,9 @@ export default function HomeScreen() {
   const showProject = (project: OpenedProject) => {
     setFlow(null);
     // Open in another window, which came to the front instead.
-    if (project.elsewhere) return;
+    if (project.elsewhere) {
+      return;
+    }
     void navigate({ to: "/project/$id", params: { id: project.id } });
   };
 
@@ -63,7 +69,9 @@ export default function HomeScreen() {
   const chooseProject = async () => {
     try {
       const path = await native.dialogs.chooseProject();
-      if (path) await openProject(path);
+      if (path) {
+        await openProject(path);
+      }
     } catch (error) {
       toastError("Couldn't open the project", error);
     }
@@ -72,7 +80,9 @@ export default function HomeScreen() {
   const chooseSong = async () => {
     try {
       const path = await native.dialogs.chooseSong();
-      if (path) setFlow({ kind: "song", path });
+      if (path) {
+        setFlow({ kind: "song", path });
+      }
     } catch (error) {
       toastError("Couldn't import the song", error);
     }
@@ -92,9 +102,13 @@ export default function HomeScreen() {
   };
 
   const handleDrop = async (drop: Drop) => {
-    if (flow()) return;
+    if (flow()) {
+      return;
+    }
     const kind = dropKind(drop.file.name, drop.isDirectory);
-    if (kind === "audio") return startFromAudio(drop.file);
+    if (kind === "audio") {
+      return startFromAudio(drop.file);
+    }
     if (kind === "unknown") {
       return unsupported(
         drop.file.name,
@@ -105,8 +119,11 @@ export default function HomeScreen() {
     if (!dropped) {
       return unsupported(drop.file.name, "Tune Studio can't tell where this file is. Choose it with a button instead.");
     }
-    if (kind === "project") await openProject(dropped.path);
-    else setFlow({ kind: "song", path: dropped.path });
+    if (kind === "project") {
+      await openProject(dropped.path);
+    } else {
+      setFlow({ kind: "song", path: dropped.path });
+    }
   };
   const dragging = createWindowDrop((drop) => void handleDrop(drop));
 
@@ -121,20 +138,21 @@ export default function HomeScreen() {
       const show = (shown: boolean) =>
         setRemoved((current) => {
           const next = new Set(current);
-          if (shown) next.delete(project.id);
-          else next.add(project.id);
+          if (shown) {
+            next.delete(project.id);
+          } else {
+            next.add(project.id);
+          }
           return next;
         });
       show(false);
       native.recents.remove({ path: project.path }).then(
         () =>
-          toast.add({
-            type: "success",
-            title: "Removed from recents",
+          toast.success("Removed from recents", {
             description: `${project.artist}, “${project.title}”. The project file stays where it is.`,
-            actionProps: {
-              children: "Undo",
-              onClick: () => {
+            action: {
+              label: "Undo",
+              onAction: () => {
                 show(true);
                 native.recents.restore(toEntry(project)).catch((error: unknown) => {
                   show(false);
@@ -154,7 +172,9 @@ export default function HomeScreen() {
   /** Highlights Recent once its section is in view, Home otherwise. */
   const updateRail = () => {
     const recent = document.getElementById("recent");
-    if (pinned || !scroller || !recent) return;
+    if (pinned || !scroller || !recent) {
+      return;
+    }
     const reached = sectionReached({
       sectionTop: recent.getBoundingClientRect().top - scroller.getBoundingClientRect().top,
       scrollTop: scroller.scrollTop,
@@ -178,13 +198,17 @@ export default function HomeScreen() {
   let waiting = false;
   const takeOpenRequest = async () => {
     if (flow()) {
-      if (!waiting) toast.add({ title: "The project opens when you're done here." });
+      if (!waiting) {
+        toast("The project opens when you're done here.");
+      }
       waiting = true;
       return;
     }
     waiting = false;
     const path = await native.windows.takeOpenRequest().catch(() => null);
-    if (path) await openProject(path);
+    if (path) {
+      await openProject(path);
+    }
   };
   onSettled(() => {
     // One that came after the loader looked.
@@ -192,22 +216,30 @@ export default function HomeScreen() {
     return onOpenRequest(() => void takeOpenRequest());
   });
   createEffect(flow, (open) => {
-    if (!open && waiting) void takeOpenRequest();
+    if (!open && waiting) {
+      void takeOpenRequest();
+    }
   });
 
   // Recent in the rail of another screen comes here with #recent.
   onSettled(() => {
-    if (router.state.location.hash !== "recent") return;
+    if (router.state.location.hash !== "recent") {
+      return;
+    }
     document.getElementById("recent")?.scrollIntoView({ block: "start" });
     setActiveRail("recent");
   });
 
   onSettled(() => {
     const element = scroller;
-    if (!element) return;
+    if (!element) {
+      return;
+    }
     let frame = 0;
     const onScroll = () => {
-      if (frame) return;
+      if (frame) {
+        return;
+      }
       frame = requestAnimationFrame(() => {
         frame = 0;
         updateRail();
@@ -302,7 +334,9 @@ export default function HomeScreen() {
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";
-          if (file) void startFromAudio(file);
+          if (file) {
+            void startFromAudio(file);
+          }
         }}
       />
 

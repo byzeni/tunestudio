@@ -12,20 +12,29 @@ export function watchUrl(videoId: string): string {
  */
 export function parseYoutubeVideoId(text: string): string | null {
   const trimmed = text.trim();
-  if (!trimmed) return null;
-  if (VIDEO_ID.test(trimmed)) return trimmed;
+  if (!trimmed) {
+    return null;
+  }
+  if (VIDEO_ID.test(trimmed)) {
+    return trimmed;
+  }
   const url = URL.parse(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
-  if (!url) return null;
+  if (!url) {
+    return null;
+  }
 
   const host = url.hostname.toLowerCase();
   let id: string | null = null;
   if (host === "youtu.be") {
     id = url.pathname.split("/")[1] ?? null;
   } else if (YOUTUBE_HOSTS.has(host)) {
-    if (url.pathname === "/watch") id = url.searchParams.get("v");
-    else {
+    if (url.pathname === "/watch") {
+      id = url.searchParams.get("v");
+    } else {
       const [, kind, value] = url.pathname.split("/");
-      if (kind === "shorts" || kind === "embed" || kind === "live") id = value ?? null;
+      if (kind === "shorts" || kind === "embed" || kind === "live") {
+        id = value ?? null;
+      }
     }
   }
   return id && VIDEO_ID.test(id) ? id : null;
@@ -48,9 +57,9 @@ const UPLOAD_WORDS =
 function cleanTitle(title: string): string {
   return title
     .replace(/\s*[|｜].*$/, "")
-    .replace(/\s*[([【][^)\]】]*[)\]】]/g, (part) => (UPLOAD_WORDS.test(part) ? "" : part))
+    .replaceAll(/\s*[([【][^)\]】]*[)\]】]/g, (part) => (UPLOAD_WORDS.test(part) ? "" : part))
     .replace(/\s+(official\s+)?(music\s+)?(video|audio)$/i, "")
-    .replace(/\s+/g, " ")
+    .replaceAll(/\s+/g, " ")
     .trim();
 }
 
@@ -74,6 +83,8 @@ export function suggestSongDetails(facts: VideoFacts): { artist: string; title: 
   const title = cleanTitle(facts.title);
   // A hyphen, en dash or em dash between artist and title.
   const split = /^(.+?)\s+[-\u2013\u2014]\s+(.+)$/.exec(title);
-  if (split) return { artist: split[1]!.trim(), title: cleanTitle(split[2]!).replace(/^["“'](.*)["”']$/, "$1") };
+  if (split) {
+    return { artist: split[1]!.trim(), title: cleanTitle(split[2]!).replace(/^["“'](.*)["”']$/, "$1") };
+  }
   return { artist: cleanChannel(facts.channel), title: title || facts.title.trim() };
 }

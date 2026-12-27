@@ -1,11 +1,13 @@
 import { parseYoutubeVideoId } from "../../src/lib/youtube";
 
 /** usdb_syncer's meta tags, as `[key, value]` pairs in order. */
-export type MetaTags = [string, string][];
+export type MetaTags = Array<[string, string]>;
 
 /** The meta tags in a `#VIDEO` value, or null when it is a file name (it has no `=`). */
 export function parseMetaTags(value: string): MetaTags | null {
-  if (!value.includes("=")) return null;
+  if (!value.includes("=")) {
+    return null;
+  }
   return value
     .split(",")
     .filter((part) => part.includes("="))
@@ -38,7 +40,11 @@ export function sourceMetaTags(
   song: { youtubeId: string | null; youtubeAudioId: string | null },
 ): MetaTags {
   const sources: MetaTags = [];
-  if (song.youtubeAudioId && song.youtubeAudioId !== song.youtubeId) sources.push(["a", song.youtubeAudioId]);
-  if (song.youtubeId) sources.push(["v", song.youtubeId]);
+  if (song.youtubeAudioId && song.youtubeAudioId !== song.youtubeId) {
+    sources.push(["a", song.youtubeAudioId]);
+  }
+  if (song.youtubeId) {
+    sources.push(["v", song.youtubeId]);
+  }
   return [...sources, ...tags.filter(([key]) => key !== "a" && key !== "v")];
 }

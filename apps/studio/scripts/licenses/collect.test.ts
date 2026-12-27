@@ -2,15 +2,15 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-import { build, type Rolldown } from "vite";
+import { build } from "vite";
+import type { Rolldown } from "vite";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { Notices } from "../../src/lib/licenses.ts";
 import { javascriptEntries, normalizeLicense, packageDirOf, projectUrl, recognisedLicense } from "./collect.ts";
 
-const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const appDir = path.resolve(import.meta.dirname, "../..");
 
 const hasCargo = (() => {
   try {
@@ -55,7 +55,9 @@ describe("packages", () => {
     // A folder-level package.json that only sets the module type isn't the package.
     fs.writeFileSync(path.join(root, "dist/package.json"), JSON.stringify({ type: "module" }));
     fs.writeFileSync(path.join(root, "dist/index.js"), "");
-    for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(root, file), text);
+    for (const [file, text] of Object.entries(files)) {
+      fs.writeFileSync(path.join(root, file), text);
+    }
     return path.join(root, "dist/index.js");
   };
 
@@ -101,10 +103,12 @@ describe("packages", () => {
           build: { write: false, outDir },
         })) as Rolldown.RolldownOutput;
         const asset = output.output.find((item) => item.fileName === "licenses.json");
-        if (asset?.type !== "asset") throw new Error("The build wrote no licenses.json");
+        if (asset?.type !== "asset") {
+          throw new Error("The build wrote no licenses.json");
+        }
         const notices = JSON.parse(String(asset.source)) as Notices;
 
-        const names = (list: readonly { name: string }[]) => list.map((entry) => entry.name);
+        const names = (list: ReadonlyArray<{ name: string }>) => list.map((entry) => entry.name);
         expect(names(notices.javascript)).toEqual(
           expect.arrayContaining(["solid-js", "effect", "drizzle-orm", "tailwindcss", "@iconify-json/lucide"]),
         );

@@ -5,18 +5,13 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import type { ToolProgress, ToolStatus } from "../../src/lib/native/types";
 import { abortable } from "../abortable";
-import {
-  type FileError,
-  fileError,
-  mapFileError,
-  ToolChecksumMismatch,
-  ToolDownloadFailed,
-  ToolUnsupported,
-} from "../errors";
+import { fileError, mapFileError, ToolChecksumMismatch, ToolDownloadFailed } from "../errors";
+import type { ToolUnsupported, FileError } from "../errors";
 import { AppLog } from "../services/app-log";
 import { Downloads, TOOL_HOSTS } from "./downloads";
 import { runningIn } from "./ffmpeg";
-import { latestRelease, type Platform, TOOL_LABELS, TOOL_NAMES, type ToolName, type ToolRelease } from "./sources";
+import { latestRelease, TOOL_LABELS, TOOL_NAMES } from "./sources";
+import type { Platform, ToolName, ToolRelease } from "./sources";
 import { isZip, unzip } from "./unzip";
 
 /** How long an installed version is used before checking for a newer one. yt-dlp has to keep up with YouTube. */
@@ -49,7 +44,7 @@ export type ToolPaths = Record<string, string>;
 interface ToolsShape {
   /** Where the tools are installed; tools may keep caches here too. */
   readonly folder: string;
-  readonly status: Effect.Effect<ToolStatus[]>;
+  readonly status: Effect.Effect<Array<ToolStatus>>;
   /**
    * Makes sure `tools` are installed and recent enough, downloading or updating them as needed,
    * and returns their executables. With `force`, checks for a newer version even if the last
@@ -57,7 +52,7 @@ interface ToolsShape {
    * the installed version.
    */
   readonly ensure: (
-    tools: readonly ToolName[],
+    tools: ReadonlyArray<ToolName>,
     options?: { force?: boolean; onProgress?: (progress: ToolProgress) => Effect.Effect<void> },
   ) => Effect.Effect<Record<ToolName, ToolPaths>, ToolError>;
   /**
@@ -118,7 +113,9 @@ export function toolsLayer(options: { folder: string; platform: Platform }) {
           const resolved: ToolPaths = {};
           for (const [name, relative] of Object.entries(manifest.executables)) {
             const absolute = paths.join(toolFolder(tool), relative);
-            if (!(yield* fs.exists(absolute).pipe(Effect.orElseSucceed(() => false)))) return undefined;
+            if (!(yield* fs.exists(absolute).pipe(Effect.orElseSucceed(() => false)))) {
+              return undefined;
+            }
             resolved[name] = absolute;
           }
           return resolved;
@@ -204,7 +201,9 @@ export function toolsLayer(options: { folder: string; platform: Platform }) {
                 if (download.bundle) {
                   // The executable's whole folder, which holds the files it needs.
                   const bundle = paths.join(staging, download.bundle);
-                  if (!(yield* fs.exists(bundle))) yield* fs.rename(paths.dirname(source), bundle);
+                  if (!(yield* fs.exists(bundle))) {
+                    yield* fs.rename(paths.dirname(source), bundle);
+                  }
                   yield* fs.chmod(paths.join(bundle, executable.from), 0o755);
                   continue;
                 }
@@ -284,7 +283,9 @@ export function toolsLayer(options: { folder: string; platform: Platform }) {
             const installed = yield* readManifest(tool);
             const current = installed._tag === "Some" ? yield* installedPaths(tool, installed.value) : undefined;
             const fresh = installed._tag === "Some" && now - installed.value.checkedAt < CHECK_INTERVAL[tool] && !force;
-            if (current && fresh) return current;
+            if (current && fresh) {
+              return current;
+            }
 
             yield* onProgress({ tool, phase: "checking" });
             const release = yield* latestRelease(tool, options.platform).pipe(

@@ -10,12 +10,15 @@ import { crc32, deflateRawSync } from "node:zlib";
 
 import { Effect, Layer, ManagedRuntime } from "effect";
 
-import { GameLauncher, type LaunchOutcome } from "./games/launcher";
+import { GameLauncher } from "./games/launcher";
+import type { LaunchOutcome } from "./games/launcher";
 import { MODELS, Models } from "./models/models";
-import { Native, type NativeAddon } from "./native/native";
+import { Native } from "./native/native";
+import type { NativeAddon } from "./native/native";
 import { AppLog } from "./services/app-log";
 import { Desktop } from "./services/desktop";
-import { studioServices, type StudioServicesOptions } from "./services/layer";
+import { studioServices } from "./services/layer";
+import type { StudioServicesOptions } from "./services/layer";
 import { downloadsLayer } from "./tools/downloads";
 
 /**
@@ -38,9 +41,11 @@ export const fakeAddon: NativeAddon = {
   },
   forcedAlignPath: async (_emissions, _classes, from, to, targets) => {
     // Each target on its own frame from the start (a blank between repeated ones, as CTC needs), then blanks.
-    const labels: number[] = [];
+    const labels: Array<number> = [];
     for (const target of targets) {
-      if (labels.at(-1) === target) labels.push(0);
+      if (labels.at(-1) === target) {
+        labels.push(0);
+      }
       labels.push(target);
     }
     const path = Int32Array.from({ length: to - from }, (_, t) => labels[t] ?? 0);
@@ -119,7 +124,7 @@ export function syntheticBytes(size: number, seed = 1): Buffer {
   const bytes = Buffer.alloc(size);
   let state = seed >>> 0 || 1;
   for (let index = 0; index < size; index++) {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
     bytes[index] = state >>> 24;
   }
   return bytes;
@@ -134,7 +139,9 @@ export interface SongFiles {
 export function writeSong(parent: string, name: string, files: SongFiles): string {
   const folder = path.join(parent, name);
   fs.mkdirSync(folder, { recursive: true });
-  for (const [file, contents] of Object.entries(files)) fs.writeFileSync(path.join(folder, file), contents);
+  for (const [file, contents] of Object.entries(files)) {
+    fs.writeFileSync(path.join(folder, file), contents);
+  }
   return folder;
 }
 
@@ -171,9 +178,9 @@ export function soloChart(headers = ""): string {
 }
 
 export interface Recorded {
-  revealed: string[];
+  revealed: Array<string>;
   /** Answers for the next dialogs, in order; `null` is a cancel. */
-  answers: (string | null)[];
+  answers: Array<string | null>;
 }
 
 /** A desktop whose dialogs return queued answers and whose thumbnails are the image itself. */
@@ -201,7 +208,7 @@ export function recordingDesktop(musicFolder: string) {
 /** A runtime like the app's, in `dir`: real projects, recents and files, recorded desktop and log, no internet. */
 /** What a game was started with, and how the next start goes (`started` unless a test says otherwise). */
 export interface Launched {
-  starts: { program: string; args: readonly string[]; env: Record<string, string> }[];
+  starts: Array<{ program: string; args: ReadonlyArray<string>; env: Record<string, string> }>;
   outcome: LaunchOutcome;
 }
 
@@ -224,7 +231,7 @@ export function testRuntime(
 ) {
   const { recorded, layer } = recordingDesktop(path.join(dir, "Music"));
   const games = recordingLauncher();
-  const lines: string[] = [];
+  const lines: Array<string> = [];
   const log = Layer.succeed(AppLog, {
     write: (level, target, message) => Effect.sync(() => void lines.push(`${level} ${target} ${message}`)),
   });
@@ -266,9 +273,9 @@ export type ZipEntry = {
 };
 
 /** A zip file as Info-ZIP on Unix writes it (deflated files, Unix modes, symlinks). */
-export function zipOf(entries: ZipEntry[]): Buffer {
-  const locals: Buffer[] = [];
-  const directory: Buffer[] = [];
+export function zipOf(entries: Array<ZipEntry>): Buffer {
+  const locals: Array<Buffer> = [];
+  const directory: Array<Buffer> = [];
   let offset = 0;
   for (const entry of entries) {
     const name = Buffer.from(entry.name);
@@ -276,14 +283,14 @@ export function zipOf(entries: ZipEntry[]): Buffer {
     const folder = entry.name.endsWith("/");
     const compressed = entry.link || folder ? content : deflateRawSync(content);
     const method = entry.link || folder ? 0 : 8;
-    const type = entry.link ? 0o120000 : folder ? 0o040000 : 0o100000;
+    const type = entry.link ? 0o12_0000 : folder ? 0o04_0000 : 0o10_0000;
     const mode = type | (entry.mode ?? (folder ? 0o755 : 0o644));
     const crc = entry.crc ?? crc32(content);
     const size = entry.size ?? content.length;
     const flags = entry.encrypted ? 1 : 0;
 
     const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt32LE(0x04_03_4b_50, 0);
     local.writeUInt16LE(20, 4);
     local.writeUInt16LE(flags, 6);
     local.writeUInt16LE(method, 8);
@@ -294,7 +301,7 @@ export function zipOf(entries: ZipEntry[]): Buffer {
     locals.push(local, name, compressed);
 
     const header = Buffer.alloc(46);
-    header.writeUInt32LE(0x02014b50, 0);
+    header.writeUInt32LE(0x02_01_4b_50, 0);
     header.writeUInt16LE((3 << 8) | 30, 4);
     header.writeUInt16LE(20, 6);
     header.writeUInt16LE(flags, 8);
@@ -310,7 +317,7 @@ export function zipOf(entries: ZipEntry[]): Buffer {
   }
   const directoryBytes = Buffer.concat(directory);
   const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt32LE(0x06_05_4b_50, 0);
   end.writeUInt16LE(entries.length, 8);
   end.writeUInt16LE(entries.length, 10);
   end.writeUInt32LE(directoryBytes.length, 12);

@@ -59,13 +59,19 @@ export function createPlayback(
       audio.playbackRate = rate;
       audio.volume = volume;
       audio.addEventListener("loadedmetadata", () => {
-        if (Number.isFinite(audio!.duration)) setDuration(Math.max(duration(), audio!.duration));
+        if (Number.isFinite(audio!.duration)) {
+          setDuration(Math.max(duration(), audio!.duration));
+        }
       });
       audio.addEventListener("ended", () => {
-        if (which !== current) return;
+        if (which !== current) {
+          return;
+        }
         const again = onEnd();
         // Nothing to go on with before the end (a loop starting past it): stops.
-        if (again === null || again >= audio!.duration) return stopTicking(audio!.duration);
+        if (again === null || again >= audio!.duration) {
+          return stopTicking(audio!.duration);
+        }
         audio!.currentTime = again;
         setTime(again);
         audio!.play().catch(() => stopTicking(audio!.currentTime));
@@ -91,7 +97,9 @@ export function createPlayback(
   }
 
   const play = () => {
-    if (!current) return;
+    if (!current) {
+      return;
+    }
     const audio = element(current);
     const from = startAt(audio.currentTime);
     if (from !== audio.currentTime) {
@@ -105,7 +113,9 @@ export function createPlayback(
   };
 
   const pause = () => {
-    if (!current) return;
+    if (!current) {
+      return;
+    }
     const audio = element(current);
     // While playing, the position is what is heard; pausing moves it on to the end of the audio already handed to the
     // speakers (up to a few hundred ms on Bluetooth), so resuming would skip that. Pausing keeps what was heard.
@@ -129,22 +139,30 @@ export function createPlayback(
     /** How loud the song plays (0-1), whichever source. */
     setVolume: (next: number) => {
       volume = Math.min(1, Math.max(0, next));
-      for (const audio of elements.values()) audio.volume = volume;
+      for (const audio of elements.values()) {
+        audio.volume = volume;
+      }
     },
     speed,
     setSpeed: (next: Speed) => {
       rate = next;
       setSpeed(next);
-      for (const audio of elements.values()) audio.playbackRate = next;
+      for (const audio of elements.values()) {
+        audio.playbackRate = next;
+      }
     },
     seek: (seconds: number) => {
       const at = Math.max(0, seconds);
-      if (current) element(current).currentTime = at;
+      if (current) {
+        element(current).currentTime = at;
+      }
       setTime(at);
     },
     /** Plays another source from the same position, playing if this one was. */
     setSource: (next: PlaybackSource) => {
-      if (!urls[next] || next === current) return;
+      if (!urls[next] || next === current) {
+        return;
+      }
       const was = current ? element(current) : null;
       const at = was?.currentTime ?? time();
       const resume = playing();
@@ -152,7 +170,9 @@ export function createPlayback(
       current = next;
       setSource(next);
       element(next).currentTime = at;
-      if (resume) play();
+      if (resume) {
+        play();
+      }
     },
     /**
      * New files for the sources (a replaced song, new vocals): those that changed load again, the one playing from
@@ -163,29 +183,42 @@ export function createPlayback(
       const resume = playing();
       let reloaded = false;
       for (const source of available) {
-        if (!next[source] || next[source] === urls[source]) continue;
+        if (!next[source] || next[source] === urls[source]) {
+          continue;
+        }
         urls[source] = next[source];
         const old = elements.get(source);
-        if (!old) continue;
+        if (!old) {
+          continue;
+        }
         old.pause();
         old.removeAttribute("src");
         old.load();
         elements.delete(source);
-        if (source === current) reloaded = true;
+        if (source === current) {
+          reloaded = true;
+        }
       }
       // The length is the longest of the files still loaded; a replaced one adds its own when it loads.
       const known = [...elements.values()].map((audio) => audio.duration).filter(Number.isFinite);
       setDuration(Math.max(0, ...known));
-      if (!reloaded || !current) return;
+      if (!reloaded || !current) {
+        return;
+      }
       cancelAnimationFrame(frame);
       element(current).currentTime = at;
       setTime(at);
-      if (resume) play();
-      else setPlaying(false);
+      if (resume) {
+        play();
+      } else {
+        setPlaying(false);
+      }
     },
     /** Loads the first source so its length is known. */
     load: () => {
-      if (current) element(current);
+      if (current) {
+        element(current);
+      }
     },
     dispose: () => {
       cancelAnimationFrame(frame);

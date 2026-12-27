@@ -2,7 +2,8 @@ import fs from "node:fs";
 
 import { expect, test } from "@playwright/test";
 
-import { launchStudio, type Studio } from "./app.ts";
+import { launchStudio } from "./app.ts";
+import type { Studio } from "./app.ts";
 
 let studio: Studio;
 
@@ -78,7 +79,7 @@ test("About lists the app's license and the open source licenses from the build"
   const { app, page } = studio;
   // Opening Chromium's licenses would start the browser: record the file instead.
   await app.evaluate(({ shell }) => {
-    const opened: string[] = [];
+    const opened: Array<string> = [];
     Object.assign(globalThis, { opened });
     shell.openPath = async (file: string) => {
       opened.push(file);
@@ -111,9 +112,9 @@ test("About lists the app's license and the open source licenses from the build"
 
   await dialog.getByRole("button", { name: "Open in browser" }).click();
   await expect
-    .poll(() => app.evaluate(() => (globalThis as typeof globalThis & { opened: string[] }).opened))
+    .poll(() => app.evaluate(() => (globalThis as typeof globalThis & { opened: Array<string> }).opened))
     .toEqual([expect.stringMatching(/LICENSES\.chromium\.html$/)]);
-  const [file] = await app.evaluate(() => (globalThis as typeof globalThis & { opened: string[] }).opened);
+  const [file] = await app.evaluate(() => (globalThis as typeof globalThis & { opened: Array<string> }).opened);
   expect(fs.existsSync(file!)).toBe(true);
 
   await dialog.getByRole("button", { name: "Show models" }).click();

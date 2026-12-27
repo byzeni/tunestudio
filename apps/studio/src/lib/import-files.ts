@@ -45,9 +45,15 @@ export function summarizeAudioFile(file: { name: string; size: number }): AudioF
 
 /** What a dropped file starts: opening a project, importing a song chart, or an audio project. */
 export function dropKind(name: string, isDirectory: boolean): "project" | "song" | "audio" | "unknown" {
-  if (isDirectory) return "song";
+  if (isDirectory) {
+    return "song";
+  }
   const extension = extensionOf(name);
-  if (extension === "tunestudio") return "project";
-  if (extension === "txt") return "song";
+  if (extension === "tunestudio") {
+    return "project";
+  }
+  if (extension === "txt") {
+    return "song";
+  }
   return AUDIO_EXTENSIONS.has(extension) ? "audio" : "unknown";
 }

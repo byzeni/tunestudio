@@ -23,12 +23,16 @@ export function downloadCover(url: string, folder: string) {
     const path = yield* Path.Path;
     const downloads = yield* Downloads;
     // The URL comes from the renderer: only the cover catalogs, not every host downloads may use.
-    if (!URL.canParse(url) || !hostAllowed(new URL(url).hostname, COVER_HOSTS)) return null;
+    if (!URL.canParse(url) || !hostAllowed(new URL(url).hostname, COVER_HOSTS)) {
+      return null;
+    }
     const file = path.join(folder, "chosen-cover");
     yield* downloads.file(url, file, () => Effect.void, { hosts: COVER_HOSTS, maxBytes: MOST_IMAGE_BYTES });
     const bytes = yield* fs.readFile(file);
     const extension = imageExtension(bytes);
-    if (!extension) return null;
+    if (!extension) {
+      return null;
+    }
     yield* fs.rename(file, `${file}${extension}`);
     return `${file}${extension}`;
   }).pipe(
@@ -50,7 +54,9 @@ export function setArtwork(session: ProjectSession, role: ArtworkRole, choice: A
     if (choice.kind === "found") {
       file = yield* downloadCover(choice.url, folder);
       url = coverTagUrl(choice.url);
-      if (!file) return yield* new ImageUnreadable({ message: "The cover couldn't be downloaded. Try another one." });
+      if (!file) {
+        return yield* new ImageUnreadable({ message: "The cover couldn't be downloaded. Try another one." });
+      }
     } else if (choice.kind === "file") {
       const image = yield* readImage(choice.path);
       file = paths.join(folder, `chosen${image.extension}`);

@@ -5,8 +5,8 @@ import YoutubeIcon from "~icons/lucide/youtube";
 
 import { ToolsStep } from "~/components/home/tools-step";
 import { Button } from "~/components/ui/button";
+import { Field, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
 import { Note } from "~/components/ui/note";
 import { formatDuration } from "~/lib/format";
 import { native } from "~/lib/native/client";
@@ -14,7 +14,8 @@ import { LONGEST_SONG_SECONDS } from "~/lib/native/contract";
 import { errorMessage } from "~/lib/native/errors";
 import { follow } from "~/lib/native/progress";
 import type { Progress, ModelStatus, OpenedProject, YoutubeVideo } from "~/lib/native/types";
-import { AUDIO_FORMAT_LABELS, encodesAudio, type Settings, VIDEO_FORMAT_LABELS } from "~/lib/settings";
+import { AUDIO_FORMAT_LABELS, encodesAudio, VIDEO_FORMAT_LABELS } from "~/lib/settings";
+import type { Settings } from "~/lib/settings";
 import {
   ADJUSTING_THE_VOLUME,
   DOWNLOADING_THE_AUDIO,
@@ -25,9 +26,11 @@ import {
 
 import { Checklist } from "./checklist";
 import { CoverPicker } from "./cover-picker";
-import { createFlow, FlowView, type Stage } from "./flow-runner";
+import { createFlow, FlowView } from "./flow-runner";
+import type { Stage } from "./flow-runner";
 import { LanguageSelect } from "./language-select";
-import { createNewProject, type NewProject } from "./new-project";
+import { createNewProject } from "./new-project";
+import type { NewProject } from "./new-project";
 import { chartStage, finishStage, lyricsStage } from "./stages";
 
 /** The stages a YouTube project goes through, as the dialog's header lists them. */
@@ -38,7 +41,9 @@ export function describeDownload(settings: Settings): string {
   const audio = encodesAudio(settings.audio)
     ? `${AUDIO_FORMAT_LABELS[settings.audio.format]} ${settings.audio.bitrate} kbps`
     : AUDIO_FORMAT_LABELS[settings.audio.format];
-  if (!settings.video.download) return `Audio as ${audio}, without the video`;
+  if (!settings.video.download) {
+    return `Audio as ${audio}, without the video`;
+  }
   return `Audio as ${audio}, video as ${VIDEO_FORMAT_LABELS[settings.video.format]} up to ${settings.video.maxResolution}p`;
 }
 
@@ -46,7 +51,7 @@ export function describeDownload(settings: Settings): string {
  * The download step's checklist, in the order main reports it. The voice separation model is
  * downloaded the first time only.
  */
-export function downloadTasks(settings: Settings | null, models: ModelStatus | null): string[] {
+export function downloadTasks(settings: Settings | null, models: ModelStatus | null): Array<string> {
   return [
     DOWNLOADING_THE_AUDIO,
     ...(settings?.video.download === false ? [] : [DOWNLOADING_THE_VIDEO]),
@@ -91,7 +96,9 @@ function youtubeSongStage(
       video() !== undefined && project.artist().trim() !== "" && project.title().trim() !== "" && !tooLong(),
     run: async (signal) => {
       setError(null);
-      if (project.draft()) return true;
+      if (project.draft()) {
+        return true;
+      }
       setDownloading(null);
       try {
         await project.checkModels();
@@ -102,11 +109,13 @@ function youtubeSongStage(
           // Finished as it was stopped: kept, or thrown away if the dialog closed.
           project.setDraft,
         );
-        if (!downloaded) return false;
+        if (!downloaded) {
+          return false;
+        }
         project.setDraft(downloaded);
         return true;
-      } catch (failure) {
-        setError(errorMessage(failure));
+      } catch (error_) {
+        setError(errorMessage(error_));
         return false;
       } finally {
         setDownloading(undefined);
@@ -147,22 +156,14 @@ function youtubeSongStage(
         </Match>
         <Match when={video()}>
           <div class="grid grid-cols-2 gap-3">
-            <Label layout="stacked">
-              Artist
-              <Input
-                value={project.artist()}
-                onInput={(event) => project.setArtist(event.currentTarget.value)}
-                data-testid="youtube-artist"
-              />
-            </Label>
-            <Label layout="stacked">
-              Title
-              <Input
-                value={project.title()}
-                onInput={(event) => project.setTitle(event.currentTarget.value)}
-                data-testid="youtube-title"
-              />
-            </Label>
+            <Field>
+              <FieldLabel>Artist</FieldLabel>
+              <Input value={project.artist()} onValueChange={project.setArtist} data-testid="youtube-artist" />
+            </Field>
+            <Field>
+              <FieldLabel>Title</FieldLabel>
+              <Input value={project.title()} onValueChange={project.setTitle} data-testid="youtube-title" />
+            </Field>
           </div>
           <div class="flex items-center gap-3">
             <span class="text-[11.5px] text-popover-foreground">Sung in</span>
@@ -244,8 +245,8 @@ export function YoutubeFlow(props: {
         picture: true,
       });
       setLookup({ status: "found", video: found });
-    } catch (failure) {
-      setLookup({ status: "failed", message: errorMessage(failure) });
+    } catch (error) {
+      setLookup({ status: "failed", message: errorMessage(error) });
     }
   };
 

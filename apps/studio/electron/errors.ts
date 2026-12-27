@@ -12,8 +12,12 @@ export type FileError = FileNotFound | PermissionDenied | DiskFull | FileSystemF
 const DISK_FULL = /ENOSPC|EDQUOT|SQLITE_FULL|disk is full|no space left/i;
 
 function describeCause(error: unknown): string {
-  if (error instanceof Error) return `${error.message} ${describeCause((error as { cause?: unknown }).cause ?? "")}`;
-  if (error && typeof error === "object" && "code" in error) return String(error.code);
+  if (error instanceof Error) {
+    return `${error.message} ${describeCause((error as { cause?: unknown }).cause ?? "")}`;
+  }
+  if (error && typeof error === "object" && "code" in error) {
+    return String(error.code);
+  }
   return String(error ?? "");
 }
 
@@ -32,8 +36,9 @@ export function fileError(what: string, doing: string) {
     if (isDiskFull(error)) {
       return new DiskFull({ message: `There isn't enough free disk space to ${doing} ${what}.` });
     }
-    if (Predicate.isTagged(reason, "NotFound"))
+    if (Predicate.isTagged(reason, "NotFound")) {
       return new FileNotFound({ message: `${capitalize(what)} doesn't exist anymore.` });
+    }
     if (Predicate.isTagged(reason, "PermissionDenied")) {
       return new PermissionDenied({
         message: `Tune Studio isn't allowed to ${doing} ${what}. Check the file's permissions, or choose another location.`,

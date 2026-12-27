@@ -35,8 +35,10 @@ const inspection = (overrides: Partial<SongInspection> = {}): SongInspection => 
   ...overrides,
 });
 
-async function* progress<R>(steps: Progress[], result: R) {
-  for (const step of steps) yield step;
+async function* progress<R>(steps: Array<Progress>, result: R) {
+  for (const step of steps) {
+    yield step;
+  }
   return result;
 }
 

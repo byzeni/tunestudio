@@ -1,7 +1,7 @@
 import { UltraStarError } from "./types";
 import { isVersion1 } from "./validation";
 
-function headers(text: string): [key: string, value: string][] {
+function headers(text: string): Array<[key: string, value: string]> {
   return text
     .replace(/^﻿/, "")
     .split(/\r\n|\n|\r/)
@@ -28,22 +28,32 @@ function declaredstring(text: string, bom?: string): string | undefined {
   let encoding: string | undefined;
   for (const [key, value] of headers(text)) {
     // An empty value counts as no header.
-    if (key !== "ENCODING" || !value.trim()) continue;
+    if (key !== "ENCODING" || !value.trim()) {
+      continue;
+    }
     let label = value
       .trim()
       .toLowerCase()
       .replace(/^cp[-_]?(125[0-8])$/, "windows-$1")
       .replace(/^utf[-_]?(8|16)(le|be)?$/, "utf-$1$2");
-    if (label === "utf-16" && bom?.startsWith("utf-16")) label = bom;
+    if (label === "utf-16" && bom?.startsWith("utf-16")) {
+      label = bom;
+    }
     let candidate: string;
     try {
       candidate = new TextDecoder(label, { fatal: true }).encoding;
     } catch {
       throw encodingError(`The chart's encoding “${value.trim()}” isn't supported.`);
     }
-    if (encoding && encoding !== candidate) throw encodingError("The chart declares two different encodings.");
-    if (bom && candidate !== bom) throw encodingError("The chart's encoding header doesn't match its byte order mark.");
-    if (!bom && candidate.startsWith("utf-16")) throw encodingError("A UTF-16 chart needs a byte order mark.");
+    if (encoding && encoding !== candidate) {
+      throw encodingError("The chart declares two different encodings.");
+    }
+    if (bom && candidate !== bom) {
+      throw encodingError("The chart's encoding header doesn't match its byte order mark.");
+    }
+    if (!bom && candidate.startsWith("utf-16")) {
+      throw encodingError("A UTF-16 chart needs a byte order mark.");
+    }
     encoding = candidate;
   }
   return encoding;
@@ -75,7 +85,9 @@ export function decodeChart(bytes: Uint8Array): string {
           : undefined;
   if (bom) {
     const text = decodeStrict(bytes, bom);
-    if (!isVersion1(version(text))) declaredstring(text, bom);
+    if (!isVersion1(version(text))) {
+      declaredstring(text, bom);
+    }
     return text;
   }
   let utf8: string | undefined;
@@ -86,9 +98,13 @@ export function decodeChart(bytes: Uint8Array): string {
   }
   // Header names are ASCII, so any single-byte reading finds the declaration.
   const ascii = utf8 ?? new TextDecoder("windows-1252").decode(bytes);
-  if (isVersion1(version(ascii))) return utf8 ?? new TextDecoder("utf-8").decode(bytes);
+  if (isVersion1(version(ascii))) {
+    return utf8 ?? new TextDecoder("utf-8").decode(bytes);
+  }
   const encoding = declaredstring(ascii);
-  if (!encoding) return utf8 ?? new TextDecoder("windows-1252").decode(bytes);
+  if (!encoding) {
+    return utf8 ?? new TextDecoder("windows-1252").decode(bytes);
+  }
   const text = decodeStrict(bytes, encoding);
   if (declaredstring(text) !== encoding) {
     throw encodingError("The chart's encoding header doesn't match the text it decodes to.");

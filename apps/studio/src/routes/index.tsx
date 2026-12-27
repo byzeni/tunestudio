@@ -20,7 +20,9 @@ export const Route = createFileRoute("/")({
         return null;
       });
       // Open in another window, which came to the front instead: this one shows the start screen.
-      if (opened && !opened.elsewhere) throw redirect({ to: "/project/$id", params: { id: opened.id } });
+      if (opened && !opened.elsewhere) {
+        throw redirect({ to: "/project/$id", params: { id: opened.id } });
+      }
     }
     return loadRecentProjects();
   },

@@ -9,7 +9,7 @@ those models, measures how good the charts get, and exports the files the app do
 You only need it to improve the models. The app downloads the finished ones from Hugging Face and never runs anything
 from here.
 
-It is a [uv](https://docs.astral.sh/uv/) project of its own (Python), outside the Bun workspaces. Its command is
+It is a [uv](https://docs.astral.sh/uv/) project of its own (Python), outside the pnpm workspace. Its command is
 `tst`. It also records the goldens and fixtures the app's charting tests compare against.
 
 ## How a chart is made
@@ -475,8 +475,8 @@ review.
 ### Testing
 
 ```bash
-bun run test:training     # from the repository root: uv run pytest, the fast suite (seconds, no data needed)
-bun run lint:training     # ruff check and ruff format --check
+pnpm test:training     # from the repository root: uv run pytest, the fast suite (seconds, no data needed)
+pnpm lint:training     # ruff check and ruff format --check
 uv run pytest -m slow     # needs the real library, models and stems: each test skips with a reason otherwise
 ```
 
@@ -502,7 +502,7 @@ uv run tst eval dev onnx --onnx .local/runs/export     # caches: stems, pitch, b
 uv run tst goldens "Glasperlenspiel - Echt" --cached .local/runs/eval/dev/onnx --onnx .local/runs/export
 cd ../apps/studio && TUNESTUDIO_CHART_GOLDENS=../../training/.local/runs/goldens \
   TUNESTUDIO_CHART_MODELS=../../training/.local/runs/export TUNESTUDIO_CHART_GAME=<GAME ONNX dir> \
-  bunx vitest run electron/charting
+  pnpm exec vp test run electron/charting
 ```
 
 The goldens the app was ported against used GAME re-exported from the pretrained checkpoint (`--game`), which gives

@@ -68,20 +68,24 @@ export const ffmpegTools = Effect.gen(function* () {
  */
 export function probe(ffprobe: string, file: string, name: string, kind: keyof typeof KINDS = "audio") {
   return Effect.gen(function* () {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const result = yield* runTool(
       ffprobe,
       ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", ...PROBE_LOCAL_ONLY, "--", file],
       (line) => Effect.sync(() => void lines.push(line)),
     ).pipe(Effect.mapError(() => unreadable(name, kind)));
-    if (result.code !== 0) return yield* unreadable(name, kind);
+    if (result.code !== 0) {
+      return yield* unreadable(name, kind);
+    }
     const info = yield* decodeProbe(lines.join("\n")).pipe(Effect.mapError(() => unreadable(name, kind)));
     const fits = (info.streams ?? []).some((stream) =>
       kind === "audio"
         ? stream.codec_type === "audio"
         : stream.codec_type === "video" && stream.disposition?.attached_pic !== 1,
     );
-    if (!fits) return yield* unreadable(name, kind);
+    if (!fits) {
+      return yield* unreadable(name, kind);
+    }
     return info;
   });
 }
@@ -107,7 +111,9 @@ function extractArtwork(ffmpeg: string, file: string, info: Probe, folder: strin
     const path = yield* Path.Path;
     const index = (info.streams ?? []).findIndex((stream) => stream.disposition?.attached_pic === 1);
     const extension = ARTWORK_EXTENSIONS[info.streams?.[index]?.codec_name ?? ""];
-    if (index < 0 || !extension) return null;
+    if (index < 0 || !extension) {
+      return null;
+    }
     const artwork = path.join(folder, `artwork${extension}`);
     const result = yield* runTool(ffmpeg, [
       "-v",
@@ -124,7 +130,9 @@ function extractArtwork(ffmpeg: string, file: string, info: Probe, folder: strin
       "image2",
       artwork,
     ]);
-    if (result.code !== 0 || !(yield* fs.exists(artwork))) return null;
+    if (result.code !== 0 || !(yield* fs.exists(artwork))) {
+      return null;
+    }
     return artwork;
   }).pipe(Effect.orElseSucceed(() => null));
 }

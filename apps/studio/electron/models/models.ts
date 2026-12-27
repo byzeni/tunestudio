@@ -5,7 +5,8 @@ import { Clock, Context, Effect, FileSystem, Layer, Option, Path, Schema, Semaph
 
 import type { ModelFeature } from "../../src/lib/models";
 import { abortable } from "../abortable";
-import { type FileError, mapFileError, ModelDownloadFailed } from "../errors";
+import { mapFileError, ModelDownloadFailed } from "../errors";
+import type { FileError } from "../errors";
 import { AppLog } from "../services/app-log";
 import { Downloads, MODEL_HOSTS } from "../tools/downloads";
 import { unzip } from "../tools/unzip";
@@ -26,7 +27,7 @@ export const MODEL_NAMES = ["separation", "whisper", ...CHART_MODELS] as const;
 export type ModelName = (typeof MODEL_NAMES)[number];
 
 /** The models behind each feature the settings screen lists. */
-export const FEATURE_MODELS: Record<ModelFeature, readonly ModelName[]> = {
+export const FEATURE_MODELS: Record<ModelFeature, ReadonlyArray<ModelName>> = {
   separation: ["separation"],
   listening: ["whisper"],
   chart: CHART_MODELS,
@@ -54,9 +55,9 @@ export interface ModelSource {
   readonly credit: string;
   readonly license: string;
   /** Hosts the download may come from (and redirect through); Hugging Face's by default. */
-  readonly hosts?: readonly string[];
+  readonly hosts?: ReadonlyArray<string>;
   /** A zip: the folder inside it that holds the model, and the files kept from it. */
-  readonly unpack?: { readonly folder: string; readonly files: readonly PackedFile[] };
+  readonly unpack?: { readonly folder: string; readonly files: ReadonlyArray<PackedFile> };
 }
 
 /** What was downloaded of each model and when (`installed.json` in the models folder). */
@@ -226,12 +227,12 @@ export const MODELS: Record<ModelName, ModelSource> = {
         },
         {
           name: "dur2bd.onnx",
-          size: 2_632,
+          size: 2632,
           sha256: "49d10d1ea186e43c51fd2c51cedb01a3852d363f1c7056ae77df50f7e8dd0996",
         },
         {
           name: "bd2dur.onnx",
-          size: 4_569,
+          size: 4569,
           sha256: "6672d56b00f27a20e9bfaa92801c15e394bb520e49031d3ed2515b0a6cf27402",
         },
       ],
@@ -259,7 +260,7 @@ interface ModelsShape {
    * the bytes received and the total over all of them.
    */
   readonly ensureAll: <M extends ModelName>(
-    models: readonly M[],
+    models: ReadonlyArray<M>,
     onBytes?: (received: number, total: number) => Effect.Effect<void>,
   ) => Effect.Effect<Record<M, string>, ModelError>;
   /** Where `model` comes from: its size, version, credit and license. */
@@ -317,7 +318,9 @@ export function modelsLayer(options: { folder: string; sources?: Partial<Record<
       // download that was cut off, without reading half a gigabyte at every start.
       const sizesMatch = (model: ModelName) => {
         const { unpack, size } = sources[model];
-        if (!unpack) return hasSize(fileOf(model), size);
+        if (!unpack) {
+          return hasSize(fileOf(model), size);
+        }
         return Effect.map(
           Effect.forEach(unpack.files, (packed) => hasSize(paths.join(fileOf(model), packed.name), packed.size)),
           (found) => found.every(Boolean),
@@ -357,7 +360,9 @@ export function modelsLayer(options: { folder: string; sources?: Partial<Record<
             : [[fileOf(model), sha256] as const];
           for (const [file, expected] of checks) {
             const actual = yield* Effect.tryPromise(() => fileSha256(file)).pipe(Effect.orElseSucceed(() => ""));
-            if (actual !== expected) return false;
+            if (actual !== expected) {
+              return false;
+            }
           }
           const modified = yield* fs.stat(checks[0]![0]).pipe(
             Effect.map((info) => Option.getOrUndefined(info.mtime)?.getTime()),
@@ -369,9 +374,13 @@ export function modelsLayer(options: { folder: string; sources?: Partial<Record<
 
       const installed = (model: ModelName) =>
         Effect.gen(function* () {
-          if (!(yield* sizesMatch(model))) return false;
+          if (!(yield* sizesMatch(model))) {
+            return false;
+          }
           const entry = (yield* readInstalled).models[model];
-          if (entry) return entry.sha256 === sources[model].sha256;
+          if (entry) {
+            return entry.sha256 === sources[model].sha256;
+          }
           return yield* adopt(model);
         });
 
@@ -394,7 +403,9 @@ export function modelsLayer(options: { folder: string; sources?: Partial<Record<
             for (const packed of files) {
               const file = paths.join(scratch, folder, packed.name);
               const sha256 = yield* Effect.tryPromise({ try: () => fileSha256(file), catch: damaged });
-              if (sha256 !== packed.sha256 || !(yield* hasSize(file, packed.size))) return yield* damaged();
+              if (sha256 !== packed.sha256 || !(yield* hasSize(file, packed.size))) {
+                return yield* damaged();
+              }
             }
             yield* fs.remove(fileOf(model), { recursive: true, force: true }).pipe(Effect.ignore);
             yield* fs.rename(paths.join(scratch, folder), fileOf(model)).pipe(mapFileError(source.label, "save"));
@@ -430,8 +441,11 @@ export function modelsLayer(options: { folder: string; sources?: Partial<Record<
                 message: `The download of ${source.label} came out damaged, so it wasn't kept. Try again.`,
               });
             }
-            if (source.unpack) yield* unpackInto(model, partial);
-            else yield* fs.rename(partial, fileOf(model)).pipe(mapFileError(source.label, "save"));
+            if (source.unpack) {
+              yield* unpackInto(model, partial);
+            } else {
+              yield* fs.rename(partial, fileOf(model)).pipe(mapFileError(source.label, "save"));
+            }
             yield* record(model, yield* Clock.currentTimeMillis);
             yield* log.write("INFO", "models", `Downloaded ${source.file} (${source.version})`);
           }).pipe(Effect.ensuring(fs.remove(partial, { force: true }).pipe(Effect.ignore)));
@@ -443,7 +457,9 @@ export function modelsLayer(options: { folder: string; sources?: Partial<Record<
       ) =>
         locks[model].withPermits(1)(
           Effect.gen(function* () {
-            if (!(yield* installed(model))) yield* download(model, onBytes);
+            if (!(yield* installed(model))) {
+              yield* download(model, onBytes);
+            }
             return fileOf(model);
           }),
         );
@@ -452,7 +468,9 @@ export function modelsLayer(options: { folder: string; sources?: Partial<Record<
         installed,
         downloadedAt: (model) =>
           Effect.gen(function* () {
-            if (!(yield* installed(model))) return null;
+            if (!(yield* installed(model))) {
+              return null;
+            }
             return (yield* readInstalled).models[model]?.downloadedAt ?? null;
           }),
         ensure,
@@ -474,7 +492,9 @@ export function modelsLayer(options: { folder: string; sources?: Partial<Record<
             const out = {} as Record<(typeof models)[number], string>;
             for (const model of models) {
               out[model] = yield* ensure(model, (received) => onBytes(done + received, total));
-              if (missing.includes(model)) done += sources[model].size;
+              if (missing.includes(model)) {
+                done += sources[model].size;
+              }
             }
             return out;
           }),

@@ -9,7 +9,8 @@ import { Effect } from "effect";
 import { FileNotFound } from "../errors";
 import { syntheticBytes, tempDir } from "../testing";
 import { readF32Analysis, writeF32Analysis } from "./analysis-store";
-import { createDatabase, type ProjectDb } from "./database";
+import { createDatabase } from "./database";
+import type { ProjectDb } from "./database";
 import {
   CHUNK_SIZE,
   inTransaction,
@@ -48,7 +49,7 @@ describe("media chunks", () => {
           const bytes = syntheticBytes(size, seed + 1);
           const source = path.join(dir, `in-${size}.mp3`);
           fs.writeFileSync(source, bytes);
-          const progress: number[] = [];
+          const progress: Array<number> = [];
           const row = yield* writeMedia(
             db,
             { path: source, role: "audio", fileName: `Song ${size}.mp3`, source: "imported" },
@@ -84,7 +85,7 @@ describe("media chunks", () => {
         const source = path.join(dir, "video.mp4");
         fs.writeFileSync(source, bytes);
         const row = yield* writeMedia(db, { path: source, role: "video", fileName: "v.mp4", source: "imported" });
-        const ranges: [number, number][] = [
+        const ranges: Array<[number, number]> = [
           [0, 0],
           [0, bytes.length - 1],
           [CHUNK_SIZE - 3, CHUNK_SIZE + 2],
@@ -93,7 +94,7 @@ describe("media chunks", () => {
           [bytes.length - 1, bytes.length - 1],
         ];
         for (const [start, end] of ranges) {
-          const pieces: Uint8Array[] = [];
+          const pieces: Array<Uint8Array> = [];
           yield* readRange(db, row.id, start, end, (piece) => Effect.sync(() => void pieces.push(piece)));
           expect(Buffer.concat(pieces).equals(bytes.subarray(start, end + 1))).toBe(true);
           expect(pieces).toHaveLength(Math.floor(end / CHUNK_SIZE) - Math.floor(start / CHUNK_SIZE) + 1);
@@ -134,8 +135,7 @@ describe("media chunks", () => {
         fs.writeFileSync(vocals, syntheticBytes(10, 1));
         const old = yield* putRole(db, "vocals", { path: vocals, fileName: "Old [VOC].m4a", source: "imported" });
         const error = yield* Effect.flip(
-          inTransaction(
-            db,
+          inTransaction(db, () =>
             Effect.andThen(
               putRole(db, "vocals", { path: vocals, fileName: "New [VOC].m4a", source: "generated" }),
               putRole(db, "instrumental", { path: path.join(dir, "gone.m4a"), fileName: "x.m4a", source: "generated" }),

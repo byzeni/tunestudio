@@ -118,7 +118,7 @@ describe("findLyrics", () => {
   );
 
   it.effect("searches the base title when the live lookup is empty and marks the fallback", () => {
-    const titles: string[] = [];
+    const titles: Array<string> = [];
     const downloads = Layer.succeed(Downloads, {
       text: (url) => Effect.fail(new DownloadFailed({ url, message: "No." })),
       redirect: (url) => Effect.fail(new DownloadFailed({ url, message: "No." })),

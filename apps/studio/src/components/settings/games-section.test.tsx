@@ -31,15 +31,18 @@ function withGame(status: GamesStatus, game: string, change: object): GamesStatu
 }
 
 beforeEach(() => {
-  for (const call of Object.values(native.games)) call.mockReset();
+  for (const call of Object.values(native.games)) {
+    call.mockReset();
+  }
   native.games.status.mockResolvedValue(FOUND);
 });
 
 function setup() {
   render(() => (
-    <Toaster>
+    <>
       <GamesSection />
-    </Toaster>
+      <Toaster />
+    </>
   ));
   return userEvent.setup();
 }

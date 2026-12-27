@@ -24,12 +24,14 @@ const TOGETHER = 3;
 const TOO_SHORT = 1;
 
 /** Loudness per frame in dBFS. */
-function frameLoudness(samples: Float32Array, sampleRate: number): number[] {
+function frameLoudness(samples: Float32Array, sampleRate: number): Array<number> {
   const size = Math.max(1, Math.round(FRAME * sampleRate));
-  const frames: number[] = [];
+  const frames: Array<number> = [];
   for (let start = 0; start + size <= samples.length; start += size) {
     let sum = 0;
-    for (let i = start; i < start + size; i++) sum += samples[i]! * samples[i]!;
+    for (let i = start; i < start + size; i++) {
+      sum += samples[i]! * samples[i]!;
+    }
     frames.push(10 * Math.log10(sum / size + 1e-12));
   }
   return frames;
@@ -40,29 +42,36 @@ function frameLoudness(samples: Float32Array, sampleRate: number): number[] {
  * Whisper: nearby lines together, long passages split at their quietest moment. Transcribing
  * only these keeps Whisper from making up words in the instrumental parts.
  */
-export function voicedRanges(samples: Float32Array, sampleRate: number): TimeRange[] {
+export function voicedRanges(samples: Float32Array, sampleRate: number): Array<TimeRange> {
   const loudness = frameLoudness(samples, sampleRate);
-  if (loudness.length === 0) return [];
+  if (loudness.length === 0) {
+    return [];
+  }
   const sorted = loudness.toSorted((a, b) => a - b);
   const loud = sorted[Math.floor(sorted.length * 0.95)]!;
   const threshold = Math.max(FLOOR, loud - BELOW_LOUD);
   const duration = samples.length / sampleRate;
 
   // Sung stretches: loud frames, joined across breaths, without clicks.
-  const runs: TimeRange[] = [];
+  const runs: Array<TimeRange> = [];
   loudness.forEach((level, index) => {
-    if (level < threshold) return;
+    if (level < threshold) {
+      return;
+    }
     const start = index * FRAME;
     const last = runs.at(-1);
-    if (last && start - last.end < BREATH) last.end = start + FRAME;
-    else runs.push({ start, end: start + FRAME });
+    if (last && start - last.end < BREATH) {
+      last.end = start + FRAME;
+    } else {
+      runs.push({ start, end: start + FRAME });
+    }
   });
   const sung = runs
     .filter((run) => run.end - run.start >= SHORTEST)
     .map((run) => ({ start: Math.max(0, run.start - PADDING), end: Math.min(duration, run.end + PADDING) }));
 
   // Split passages that are too long at their quietest frame in the last few seconds.
-  const pieces: TimeRange[] = [];
+  const pieces: Array<TimeRange> = [];
   for (const run of sung) {
     let start = run.start;
     while (run.end - start > LONGEST) {
@@ -70,7 +79,9 @@ export function voicedRanges(samples: Float32Array, sampleRate: number): TimeRan
       const to = Math.floor((start + LONGEST) / FRAME);
       let quietest = to;
       for (let index = from; index < to; index++) {
-        if (loudness[index]! < loudness[quietest]!) quietest = index;
+        if (loudness[index]! < loudness[quietest]!) {
+          quietest = index;
+        }
       }
       pieces.push({ start, end: quietest * FRAME });
       start = quietest * FRAME;
@@ -79,12 +90,16 @@ export function voicedRanges(samples: Float32Array, sampleRate: number): TimeRan
   }
 
   // Nearby pieces heard together, up to Whisper's window.
-  const ranges: TimeRange[] = [];
+  const ranges: Array<TimeRange> = [];
   for (const piece of pieces) {
     const last = ranges.at(-1);
-    if (last && piece.start - last.end < TOGETHER && piece.end - last.start <= LONGEST) last.end = piece.end;
+    if (last && piece.start - last.end < TOGETHER && piece.end - last.start <= LONGEST) {
+      last.end = piece.end;
+    }
     // The padding can reach into the previous range; no word should be heard twice.
-    else ranges.push({ start: Math.max(piece.start, last?.end ?? 0), end: piece.end });
+    else {
+      ranges.push({ start: Math.max(piece.start, last?.end ?? 0), end: piece.end });
+    }
   }
   return ranges
     .filter((range) => range.end - range.start >= TOO_SHORT)

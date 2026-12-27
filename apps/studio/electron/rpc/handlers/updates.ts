@@ -1,6 +1,7 @@
 /** Updating Tune Studio: the start's announcement, the settings' check, downloading and restarting into it. */
 import { Updates } from "../../updates/updates";
-import { type GroupHandlers, progressStream } from "./shared";
+import { progressStream } from "./shared";
+import type { GroupHandlers } from "./shared";
 
 export const updateHandlers = {
   "updates.announce": () => Updates.use((updates) => updates.announce),

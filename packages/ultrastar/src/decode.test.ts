@@ -4,7 +4,7 @@ import { decodeChart } from "./decode";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const latin1 = (text: string) => Uint8Array.from(text, (char) => char.charCodeAt(0));
-const concat = (...parts: Uint8Array[]) => {
+const concat = (...parts: Array<Uint8Array>) => {
   const result = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
   let offset = 0;
   for (const part of parts) {
@@ -29,7 +29,7 @@ describe("decodeChart", () => {
     expect(decodeChart(Uint8Array.of(0xff, 0xfe, 65, 0, 66, 0))).toBe("AB");
     expect(decodeChart(Uint8Array.of(0xfe, 0xff, 0, 65, 0, 66))).toBe("AB");
     expect(decodeChart(Uint8Array.of(0xfc))).toBe("ü");
-    expect(decodeChart(latin1("#TITLE:Caf\xe9 \x80"))).toBe("#TITLE:Café €");
+    expect(decodeChart(latin1("#TITLE:Caf\u00e9 \u0080"))).toBe("#TITLE:Café €");
   });
 
   it.each(["CP1251", "windows-1251", "cp-1251"])("decodes a chart declared as %s", (label) => {
@@ -46,7 +46,7 @@ describe("decodeChart", () => {
   });
 
   it("decodes declared CP1252 and UTF8 charts", () => {
-    expect(decodeChart(latin1("#ENCODING:CP1252\n#TITLE:Gr\xfc\xdfe"))).toBe("#ENCODING:CP1252\n#TITLE:Grüße");
+    expect(decodeChart(latin1("#ENCODING:CP1252\n#TITLE:Gr\u00fc\u00dfe"))).toBe("#ENCODING:CP1252\n#TITLE:Grüße");
     expect(decodeChart(bytes("#ENCODING:UTF8\n#TITLE:Привет"))).toBe("#ENCODING:UTF8\n#TITLE:Привет");
     expect(decodeChart(bytes(" #ENCODING:UTF8\n#TITLE:Grüße"))).toBe(" #ENCODING:UTF8\n#TITLE:Grüße");
   });
@@ -79,7 +79,7 @@ describe("decodeChart", () => {
     expect(() => decodeChart(bytes("#ENCODING:unknown-encoding\nE"))).toThrow(
       expect.objectContaining({ code: "UNSUPPORTED_ENCODING" }),
     );
-    expect(decodeChart(latin1("#ENCODING: \n#TITLE:Caf\xe9"))).toBe("#ENCODING: \n#TITLE:Café");
+    expect(decodeChart(latin1("#ENCODING: \n#TITLE:Caf\u00e9"))).toBe("#ENCODING: \n#TITLE:Café");
   });
 
   it("reads a #VERSION:1.x file as UTF-8 whatever its #ENCODING says", () => {
@@ -87,14 +87,14 @@ describe("decodeChart", () => {
     expect(decodeChart(bytes(text))).toBe(text);
     expect(decodeChart(concat(Uint8Array.of(0xef, 0xbb, 0xbf), bytes(text)))).toBe(text);
     // Bytes that aren't UTF-8 are damaged characters, not a Windows-1252 reading.
-    expect(decodeChart(latin1("#VERSION:1.0.0\n#TITLE:Caf\xe9"))).toBe("#VERSION:1.0.0\n#TITLE:Caf\ufffd");
+    expect(decodeChart(latin1("#VERSION:1.0.0\n#TITLE:Caf\u00e9"))).toBe("#VERSION:1.0.0\n#TITLE:Caf\ufffd");
     // Before 1.0 the declaration still counts.
-    expect(decodeChart(latin1("#VERSION:0.3.0\n#ENCODING:CP1252\n#TITLE:Caf\xe9"))).toContain("Café");
+    expect(decodeChart(latin1("#VERSION:0.3.0\n#ENCODING:CP1252\n#TITLE:Caf\u00e9"))).toContain("Café");
   });
 
   it("rejects conflicting declarations, invalid declared UTF-8 and UTF-16 without a BOM", () => {
     expect(() => decodeChart(bytes("#ENCODING:CP1251\n#encoding:UTF8\nE"))).toThrow(/two different encodings/);
-    expect(() => decodeChart(latin1("#ENCODING:UTF8\n#TITLE:\xff"))).toThrow(/valid UTF-8/);
+    expect(() => decodeChart(latin1("#ENCODING:UTF8\n#TITLE:\u00ff"))).toThrow(/valid UTF-8/);
     expect(() => decodeChart(bytes("#ENCODING:UTF16\nE"))).toThrow(/byte order mark/);
   });
 });

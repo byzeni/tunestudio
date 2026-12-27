@@ -5,16 +5,8 @@
  * re-aligned inside their window. A port of the auto-tuner PoC's `pipeline._align_stage`, `_windowed` and
  * `align.align`.
  */
-import {
-  isWord,
-  joinParts,
-  pullInEdges,
-  snapToVoice,
-  timingsFromPath,
-  wordParts,
-  alignerTargets,
-  type WordTiming,
-} from "./align";
+import { isWord, joinParts, pullInEdges, snapToVoice, timingsFromPath, wordParts, alignerTargets } from "./align";
+import type { WordTiming } from "./align";
 import { splitWords } from "./aligner-text";
 import { mean, median } from "./numpy";
 
@@ -30,12 +22,12 @@ export interface LyricLine {
   start: number | null;
   end: number | null;
   /** The line's start in other timings of the same lyrics; the stage uses whichever fits the recording best. */
-  altStarts?: number[];
+  altStarts?: Array<number>;
 }
 
 /** Words to align inside a window of the song (null: from the start / to the end). */
 export interface AlignRequest {
-  words: string[];
+  words: Array<string>;
   start: number | null;
   end: number | null;
 }
@@ -55,12 +47,12 @@ export type ForcedAlign = (
 
 /** Align each request inside its window, one timing per singable word (`align.align` with no padding). */
 export async function alignRequests(
-  requests: readonly AlignRequest[],
+  requests: ReadonlyArray<AlignRequest>,
   language: string,
   frames: number,
   forcedAlign: ForcedAlign,
-): Promise<WordTiming[][]> {
-  const out: WordTiming[][] = [];
+): Promise<Array<Array<WordTiming>>> {
+  const out: Array<Array<WordTiming>> = [];
   for (const request of requests) {
     const words = request.words.filter((w) => isWord(w));
     if (!words.length) {
@@ -85,11 +77,11 @@ export interface LineTimingFit {
   ignored?: boolean;
   linesUsed?: number;
   timing?: number;
-  realigned?: number[];
+  realigned?: Array<number>;
 }
 
 export interface AlignStageInput {
-  lines: readonly LyricLine[];
+  lines: ReadonlyArray<LyricLine>;
   language: string;
   /** Number of emission frames (the song's length in 20 ms). */
   frames: number;
@@ -108,8 +100,8 @@ export interface AlignStageInput {
 
 /** One request's alignment, computed once per distinct request (the PoC caches them the same way). */
 function cached(input: AlignStageInput) {
-  const memo = new Map<string, WordTiming[]>();
-  return async (request: AlignRequest): Promise<WordTiming[]> => {
+  const memo = new Map<string, Array<WordTiming>>();
+  return async (request: AlignRequest): Promise<Array<WordTiming>> => {
     const key = JSON.stringify(request);
     let found = memo.get(key);
     if (!found) {
@@ -121,7 +113,7 @@ function cached(input: AlignStageInput) {
   };
 }
 
-function split<T>(flat: T[], sizes: number[]): T[][] {
+function split<T>(flat: Array<T>, sizes: Array<number>): Array<Array<T>> {
   let at = 0;
   return sizes.map((size) => flat.slice(at, (at += size)));
 }
@@ -129,19 +121,21 @@ function split<T>(flat: T[], sizes: number[]): T[][] {
 /** Word timings for each lyric line ([] for a line without singable words), and how line times were used. */
 export async function alignStage(
   input: AlignStageInput,
-): Promise<{ aligned: WordTiming[][]; fit: LineTimingFit | null }> {
+): Promise<{ aligned: Array<Array<WordTiming>>; fit: LineTimingFit | null }> {
   const { maxOff = 1.0, minScore = -3.0, pad = 1.0 } = input;
   let lines = input.lines.map((line) => ({ ...line }));
   const align = cached(input);
   const words = lines.map((line) => splitWords(line.text));
   const sizes = words.map((ws) => ws.filter((w) => isWord(w)).length);
-  let timed = lines.every((line) => line.start !== null);
-  let aligned: WordTiming[][];
+  const timed = lines.every((line) => line.start !== null);
+  let aligned: Array<Array<WordTiming>>;
   try {
     aligned = split(await align({ words: words.flat(), start: null, end: null, ...input.window }), sizes);
   } catch (error) {
     // With line times, align line by line in their windows instead.
-    if (!(error instanceof AlignFailed) || !timed) throw error;
+    if (!(error instanceof AlignFailed) || !timed) {
+      throw error;
+    }
     return { aligned: await windowed(input, lines, words, align, pad), fit: null };
   }
   let fit: LineTimingFit | null = null;
@@ -154,14 +148,16 @@ export async function alignStage(
       lines.map((line) => line.start!),
       ...Array.from({ length: alternatives }, (_, k) => lines.map((line) => line.altStarts![k]!)),
     ];
-    let best: { spread: number; offset: number; starts: number[]; used: number; index: number } | null = null;
+    let best: { spread: number; offset: number; starts: Array<number>; used: number; index: number } | null = null;
     timings.forEach((starts, index) => {
       const diffs = confident.filter((i) => Number.isFinite(starts[i]!)).map((i) => aligned[i]![0]!.start - starts[i]!);
       const off = diffs.length ? median(diffs) : 0;
       // Too few matched lines can't vouch for a timing.
       const ok = diffs.length >= Math.max(5, 0.3 * confident.length);
       const spread = ok ? median(diffs.map((d) => Math.abs(d - off))) : Infinity;
-      if (!best || spread < best.spread) best = { spread, offset: off, starts, used: diffs.length, index };
+      if (!best || spread < best.spread) {
+        best = { spread, offset: off, starts, used: diffs.length, index };
+      }
     });
     const chosen = best!;
     offset = chosen.offset;
@@ -171,20 +167,27 @@ export async function alignStage(
     // times are for another version of the song and would only mislead.
     if (chosen.spread > 1.0 || Math.abs(offset) > 120) {
       fit.ignored = true;
-      timed = false;
     } else {
       const starts = lines.map((line) => line.start! + offset);
-      const realigned: number[] = [];
+      const realigned: Array<number> = [];
       for (const [i, ws] of aligned.entries()) {
-        if (!ws.length || !Number.isFinite(starts[i]!)) continue; // NaN: line not in the chosen timing's version
-        if (Math.abs(ws[0]!.start - starts[i]!) <= maxOff && mean(ws.map((w) => w.score)) >= minScore) continue;
+        if (!ws.length || !Number.isFinite(starts[i]!)) {
+          continue;
+        } // NaN: line not in the chosen timing's version
+        if (Math.abs(ws[0]!.start - starts[i]!) <= maxOff && mean(ws.map((w) => w.score)) >= minScore) {
+          continue;
+        }
         const end = starts.slice(i + 1).find((s) => Number.isFinite(s)) ?? input.songEnd;
-        if (end <= starts[i]!) continue; // line times out of order
+        if (end <= starts[i]!) {
+          continue;
+        } // line times out of order
         try {
           aligned[i] = await align({ words: words[i]!, start: Math.max(0, starts[i]! - pad), end: end + pad });
           realigned.push(i);
         } catch (error) {
-          if (!(error instanceof AlignFailed)) throw error;
+          if (!(error instanceof AlignFailed)) {
+            throw error;
+          }
           // Window too short for the text: keep the whole-song result.
         }
       }
@@ -200,18 +203,20 @@ export async function alignStage(
 
 async function windowed(
   input: AlignStageInput,
-  lines: readonly LyricLine[],
-  words: string[][],
-  align: (r: AlignRequest) => Promise<WordTiming[]>,
+  lines: ReadonlyArray<LyricLine>,
+  words: Array<Array<string>>,
+  align: (r: AlignRequest) => Promise<Array<WordTiming>>,
   pad: number,
-): Promise<WordTiming[][]> {
-  const out: WordTiming[][] = [];
+): Promise<Array<Array<WordTiming>>> {
+  const out: Array<Array<WordTiming>> = [];
   for (const [i, line] of lines.entries()) {
     const end = i + 1 < lines.length ? lines[i + 1]!.start! : input.songEnd;
     try {
       out.push(await align({ words: words[i]!, start: Math.max(0, line.start! - pad), end: end + pad }));
     } catch (error) {
-      if (!(error instanceof AlignFailed)) throw error;
+      if (!(error instanceof AlignFailed)) {
+        throw error;
+      }
       out.push([]);
     }
   }

@@ -6,7 +6,8 @@
  * The pitch track is float32 in the PoC and NumPy computes its statistics in float32; the features are the
  * same numbers the PoC computes, and become float32 when they go to the models.
  */
-import { toBeat, type Grid } from "./grid";
+import { toBeat } from "./grid";
+import type { Grid } from "./grid";
 import type { Note, TraceEntry } from "./notes";
 import { floorMod, mean32, median32, pyRound, std32 } from "./numpy";
 
@@ -35,8 +36,11 @@ function searchsorted(sorted: Float64Array, value: number): number {
   let hi = sorted.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (sorted[mid]! < value) lo = mid + 1;
-    else hi = mid;
+    if (sorted[mid]! < value) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
   }
   return lo;
 }
@@ -45,7 +49,7 @@ function searchsorted(sorted: Float64Array, value: number): number {
  * `np.percentile(x, [..])` of a float32 array with a list of quantiles: unlike a single Python number, the weights
  * are a float64 array, so NumPy interpolates in float64 (with b − a still float32).
  */
-function percentiles32(values: Float32Array, qs: readonly number[]): number[] {
+function percentiles32(values: Float32Array, qs: ReadonlyArray<number>): Array<number> {
   const sorted = Float64Array.from(values).toSorted();
   const n = sorted.length;
   return qs.map((q) => {
@@ -62,12 +66,12 @@ function percentiles32(values: Float32Array, qs: readonly number[]): number[] {
 
 /** The 24 notefix features of each note (notefix.FEATURES order). */
 export function noteFeatures(
-  notes: readonly Note[],
-  trace: readonly TraceEntry[],
+  notes: ReadonlyArray<Note>,
+  trace: ReadonlyArray<TraceEntry>,
   track: PitchTrack,
   tuning: number,
-  scale: readonly number[] | null,
-): number[][] {
+  scale: ReadonlyArray<number> | null,
+): Array<Array<number>> {
   const shift = Math.fround(tuning);
   return notes.map((note, i) => {
     const tr = trace[i]!;
@@ -77,7 +81,7 @@ export function noteFeatures(
       Array.from(frames).filter((m) => !Number.isNaN(m)),
       (m) => Math.fround(m - shift),
     );
-    let stats: number[];
+    let stats: Array<number>;
     if (v.length) {
       const rel = v.map((x) => fold32(Math.fround(x - p)));
       const third = Math.max(1, Math.floor(v.length / 3));
@@ -113,23 +117,31 @@ export function noteFeatures(
 }
 
 /** Rows of features as the float32 matrix the models take. */
-export function featureMatrix(rows: readonly number[][]): Float32Array {
+export function featureMatrix(rows: ReadonlyArray<Array<number>>): Float32Array {
   return Float32Array.from(rows.flat());
 }
 
 /** Shift each note by the corrector's most likely shift when that isn't 0 and is likely enough (in place). */
-export function applyPitchShifts(notes: Note[], probabilities: Float32Array, threshold = SHIFT_THRESHOLD): void {
+export function applyPitchShifts(notes: Array<Note>, probabilities: Float32Array, threshold = SHIFT_THRESHOLD): void {
   const classes = PITCH_SHIFTS.length;
   notes.forEach((note, i) => {
     let best = 0;
-    for (let k = 1; k < classes; k++)
-      if (probabilities[i * classes + k]! > probabilities[i * classes + best]!) best = k;
-    if (PITCH_SHIFTS[best] !== 0 && probabilities[i * classes + best]! >= threshold) note.pitch += PITCH_SHIFTS[best]!;
+    for (let k = 1; k < classes; k++) {
+      if (probabilities[i * classes + k]! > probabilities[i * classes + best]!) {
+        best = k;
+      }
+    }
+    if (PITCH_SHIFTS[best] !== 0 && probabilities[i * classes + best]! >= threshold) {
+      note.pitch += PITCH_SHIFTS[best]!;
+    }
   });
 }
 
 /** The 27 note-end features: notefix's (recomputed after the pitch shifts) plus the gaps to the neighbours. */
-export function endFeatures(base: readonly number[][], trace: readonly TraceEntry[]): number[][] {
+export function endFeatures(
+  base: ReadonlyArray<Array<number>>,
+  trace: ReadonlyArray<TraceEntry>,
+): Array<Array<number>> {
   return base.map((features, i) => {
     const gapPrevious = i ? trace[i]!.start - trace[i - 1]!.end : 1.0;
     const previousLength = i ? trace[i - 1]!.end - trace[i - 1]!.start : 0.0;
@@ -143,8 +155,8 @@ export function endFeatures(base: readonly number[][], trace: readonly TraceEntr
  * `gapUnits` before a new syllable.
  */
 export function applyEnds(
-  notes: Note[],
-  trace: readonly TraceEntry[],
+  notes: Array<Note>,
+  trace: ReadonlyArray<TraceEntry>,
   deltas: Float32Array,
   grid: Grid,
   gapUnits = 1,
@@ -152,7 +164,9 @@ export function applyEnds(
   notes.forEach((note, i) => {
     let end = toBeat(grid, trace[i]!.end + deltas[i]!);
     const next = notes[i + 1];
-    if (next) end = Math.min(end, next.start - (["~", ""].includes(next.text.trim()) ? 0 : gapUnits));
+    if (next) {
+      end = Math.min(end, next.start - (["~", ""].includes(next.text.trim()) ? 0 : gapUnits));
+    }
     note.length = Math.max(1, end - note.start);
   });
 }

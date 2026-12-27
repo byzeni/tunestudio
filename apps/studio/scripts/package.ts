@@ -1,6 +1,6 @@
 /**
  * Builds and packages the app with electron-builder for the current platform:
- *   bun scripts/package.ts [--arch arm64|x64] [--dir]
+ *   node scripts/package.ts [--arch arm64|x64] [--dir]
  * `--dir` only produces the unpacked app. The version comes from `TUNESTUDIO_VERSION` or
  * package.json. Installers are unsigned for now (ad-hoc signature on macOS). On macOS the app also goes into a
  * `.app.tar.gz` next to the dmg: what the app's updater installs (`electron/updates/`).
@@ -8,16 +8,17 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-import { type FuseV1Config, FuseV1Options, FuseVersion } from "@electron/fuses";
-import { Arch, build, type Configuration, Platform } from "electron-builder";
+import { FuseV1Options, FuseVersion } from "@electron/fuses";
+import type { FuseV1Config } from "@electron/fuses";
+import { Arch, build, Platform } from "electron-builder";
+import type { Configuration } from "electron-builder";
 
-import { APP_ID, COPYRIGHT, PRODUCT_NAME } from "../electron/identity";
-import packageJson from "../package.json";
+import { APP_ID, COPYRIGHT, PRODUCT_NAME } from "../electron/identity.ts";
+import packageJson from "../package.json" with { type: "json" };
 import { checkPackage } from "./check-package.ts";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(import.meta.dirname, "..");
 const stageDir = path.join(root, ".electron-app");
 const outputDir = path.join(root, "release");
 // macOS's icon leaves the margin Apple's grid asks for; Windows and Linux draw icons edge to edge, so theirs fills it.
@@ -30,7 +31,9 @@ const projectType = `${APP_ID}.project`;
 
 const args = process.argv.slice(2);
 const archName = args.includes("--arch") ? args[args.indexOf("--arch") + 1] : process.arch;
-if (archName !== "arm64" && archName !== "x64") throw new Error(`Unsupported arch: ${archName}`);
+if (archName !== "arm64" && archName !== "x64") {
+  throw new Error(`Unsupported arch: ${archName}`);
+}
 // The native addon is built for this machine's processor; another one's app couldn't load it.
 if (archName !== process.arch) {
   throw new Error(
@@ -41,15 +44,15 @@ const arch = archName === "arm64" ? Arch.arm64 : Arch.x64;
 const dirOnly = args.includes("--dir");
 
 const version = (process.env.TUNESTUDIO_VERSION || packageJson.version).replace(/^v/, "");
-const electronVersion: string = (await import("electron/package.json")).default.version;
+const electronVersion: string = (await import("electron/package.json", { with: { type: "json" } })).default.version;
 
-function run(command: string, commandArgs: string[]) {
+function run(command: string, commandArgs: Array<string>) {
   execFileSync(command, commandArgs, { cwd: root, stdio: "inherit", shell: process.platform === "win32" });
 }
 
 /**
  * Stages a self-contained app directory: everything is bundled, so it needs no
- * node_modules, and electron-builder doesn't have to understand the Bun workspace.
+ * node_modules, and electron-builder doesn't have to understand the pnpm workspace.
  */
 function stage() {
   fs.rmSync(stageDir, { recursive: true, force: true });
@@ -192,7 +195,7 @@ let packedDir: string | undefined;
 const platform =
   process.platform === "darwin" ? Platform.MAC : process.platform === "win32" ? Platform.WINDOWS : Platform.LINUX;
 
-run("bun", ["run", "build"]);
+run("pnpm", ["build"]);
 stage();
 // Building from the staging directory keeps the workspace's node_modules out of the app.
 await build({ projectDir: stageDir, targets: platform.createTarget(null, arch), config, publish: "never" });

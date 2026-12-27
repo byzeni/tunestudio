@@ -17,7 +17,8 @@ import { sungPitch } from "../project/pitch";
 import type { ProjectSession } from "../project/projects";
 import { Tools } from "../tools/tools";
 import { decodeMono } from "./audio";
-import { autoPitch, type PitchNote } from "./auto-pitch";
+import { autoPitch } from "./auto-pitch";
+import type { PitchNote } from "./auto-pitch";
 import { chartEngines } from "./engines";
 import { chartLanguage } from "./generate";
 import { GAME_SAMPLE_RATE } from "./pipeline";
@@ -29,7 +30,7 @@ const MODELS = ["chartPitch", "chartNotes", "chartPitchFix"] as const;
 /** The new pitch (MIDI) of each of the notes `ids` that has something sung to go by. */
 export function autoPitchNotes(
   session: ProjectSession,
-  ids: readonly number[],
+  ids: ReadonlyArray<number>,
   onProgress: (progress: Progress) => Effect.Effect<void>,
 ) {
   return Effect.gen(function* () {
@@ -40,7 +41,7 @@ export function autoPitchNotes(
     const wanted = new Set(ids);
     // Per singer: the lines the notes are in and the lines either side of them, all their notes as context (the octave
     // fix judges each note by the ones around it).
-    const singers: PitchNote[][][] = chart.singers
+    const singers: Array<Array<Array<PitchNote>>> = chart.singers
       .map((singer) => {
         const asked = singer.lines.flatMap((line, i) => (line.notes.some((note) => wanted.has(note.id)) ? [i] : []));
         const near = new Set(asked.flatMap((i) => [i - 1, i, i + 1]));
@@ -57,13 +58,19 @@ export function autoPitchNotes(
           );
       })
       .filter((lines) => lines.some((line) => line.some((note) => wanted.has(note.id))));
-    if (!singers.length) return [];
+    if (!singers.length) {
+      return [];
+    }
     const vocals = (yield* listMedia(db)).find((row) => row.role === "vocals");
-    if (!vocals) return yield* new ChartFailed({ message: "The song needs its vocals separated first." });
+    if (!vocals) {
+      return yield* new ChartFailed({ message: "The song needs its vocals separated first." });
+    }
     const language = chartLanguage((yield* readChart(db)).song.language);
 
     const { ffmpeg } = (yield* Tools.use((tools) => tools.ensure(["ffmpeg"]))).ffmpeg;
-    if (!ffmpeg) return yield* new ChartFailed({ message: "FFmpeg couldn't be installed. Try again." });
+    if (!ffmpeg) {
+      return yield* new ChartFailed({ message: "FFmpeg couldn't be installed. Try again." });
+    }
     const models = yield* (yield* Models).ensureAll(MODELS, (received, total) =>
       onProgress({ step: GETTING_CHART_MODELS, done: received, total }),
     );
@@ -104,7 +111,9 @@ export function autoPitchNotes(
             message: `Couldn't find the pitch: ${error instanceof Error ? error.message : String(error)}`,
           }),
       });
-      for (const [id, pitch] of found) pitches.set(id, pitch);
+      for (const [id, pitch] of found) {
+        pitches.set(id, pitch);
+      }
     }
     return [...pitches].map(([id, pitch]) => ({ id, pitch }));
   }).pipe(Effect.scoped);

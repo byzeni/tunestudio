@@ -12,8 +12,10 @@ import { DOWNLOADING_THE_UPDATE } from "../../src/lib/steps";
 import { REPOSITORY } from "../identity";
 import { AppLog } from "../services/app-log";
 import { Downloads } from "../tools/downloads";
-import { type Installation, prepare, type Staged } from "./install";
-import { isNewer, UpdateManifest, type UpdateTarget, verifySignature } from "./manifest";
+import { prepare } from "./install";
+import type { Installation, Staged } from "./install";
+import { isNewer, UpdateManifest, verifySignature } from "./manifest";
+import type { UpdateTarget } from "./manifest";
 
 /** Where the release files come from (the download link redirects to GitHub's asset storage). */
 export const UPDATE_HOSTS = ["github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"];
@@ -82,17 +84,26 @@ export function updatesLayer(options: UpdatesOptions) {
       let restarting = false;
 
       const ask = Effect.gen(function* () {
-        if (!options.publicKey) return null;
+        if (!options.publicKey) {
+          return null;
+        }
         // The feed and its signature of one release, even when another is published in between.
         const tag = /\/releases\/tag\/(v[^/?#]+)$/.exec(yield* downloads.redirect(LATEST))?.[1];
-        if (!tag) return null;
+        if (!tag) {
+          return null;
+        }
         const text = yield* downloads.text(assetUrl(tag.slice(1), "latest.json"));
         const signature = yield* downloads.text(assetUrl(tag.slice(1), "latest.json.sig"));
-        if (!verifySignature(Buffer.from(text, "utf8"), signature, options.publicKey))
+        if (!verifySignature(Buffer.from(text, "utf8"), signature, options.publicKey)) {
           return yield* Effect.fail(failed("The update's signature isn't valid."));
+        }
         const manifest = yield* decodeManifest(text);
-        if (`v${manifest.version}` !== tag) return yield* Effect.fail(failed("The update doesn't match its release."));
-        if (!isNewer(manifest.version, options.version)) return null;
+        if (`v${manifest.version}` !== tag) {
+          return yield* Effect.fail(failed("The update doesn't match its release."));
+        }
+        if (!isNewer(manifest.version, options.version)) {
+          return null;
+        }
         const file = options.target ? manifest.files[options.target] : undefined;
         const update: AvailableUpdate = {
           version: manifest.version,
@@ -104,7 +115,9 @@ export function updatesLayer(options: UpdatesOptions) {
 
       const check = ({ force }: { force: boolean }) =>
         Effect.gen(function* () {
-          if (found !== undefined && !force) return found?.update ?? null;
+          if (found !== undefined && !force) {
+            return found?.update ?? null;
+          }
           const result = yield* ask.pipe(
             Effect.tapError((error) => log.write("WARN", "updates", `Checking for updates: ${error.message}`)),
             Effect.mapError((error) =>
@@ -123,10 +136,13 @@ export function updatesLayer(options: UpdatesOptions) {
             const update = found;
             const target = options.target;
             const installation = options.installation;
-            if (!update || !target || installation.kind === "manual" || !update.update.installable)
+            if (!update || !target || installation.kind === "manual" || !update.update.installable) {
               return yield* Effect.fail(failed("There is no update to install."));
+            }
             const { version } = update.update;
-            if (staged?.version === version) return;
+            if (staged?.version === version) {
+              return;
+            }
             const file = update.manifest.files[target]!;
 
             const work = paths.join(options.folder, version);
@@ -140,8 +156,9 @@ export function updatesLayer(options: UpdatesOptions) {
               hosts: UPDATE_HOSTS,
               maxBytes: file.size,
             });
-            if (got.size !== file.size || got.sha256 !== file.sha256)
+            if (got.size !== file.size || got.sha256 !== file.sha256) {
               return yield* Effect.fail(failed("The update didn't download correctly. Try again."));
+            }
             const ready = yield* Effect.tryPromise({
               try: () => prepare(installation, into, work),
               catch: String,
@@ -163,13 +180,17 @@ export function updatesLayer(options: UpdatesOptions) {
         check,
         announce: Effect.gen(function* () {
           const update = yield* check({ force: false }).pipe(Effect.orElseSucceed(() => null));
-          if (!update || announced) return null;
+          if (!update || announced) {
+            return null;
+          }
           announced = true;
           return update;
         }),
         download,
         restart: Effect.suspend(() => {
-          if (!staged) return Effect.fail(failed("Download the update first."));
+          if (!staged) {
+            return Effect.fail(failed("Download the update first."));
+          }
           restarting = true;
           return Effect.sync(options.quit);
         }),

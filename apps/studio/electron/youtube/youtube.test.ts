@@ -8,7 +8,8 @@ import { Effect, Layer } from "effect";
 
 import { chartInputsKey } from "../../src/lib/chart-inputs";
 import type { Progress } from "../../src/lib/native/types";
-import { DEFAULT_SETTINGS, type Settings } from "../../src/lib/settings";
+import { DEFAULT_SETTINGS } from "../../src/lib/settings";
+import type { Settings } from "../../src/lib/settings";
 import { createDraftProject, exportDraftSong, listenToDraft, makeDraftChart } from "../drafts/draft-project";
 import { projectOverview } from "../project/overview";
 import { sungPitch } from "../project/pitch";
@@ -23,14 +24,16 @@ import { gainTags, parseLoudness } from "./loudness";
 import { downloadVideo, inspectVideo, videoFormat, videoLanguage, youtubeError } from "./youtube";
 import { downloadIntoDraft } from "./youtube-draft";
 
-let cleanups: (() => void)[] = [];
+let cleanups: Array<() => void> = [];
 afterEach(() => {
-  for (const cleanup of cleanups.toReversed()) cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    cleanup();
+  }
   cleanups = [];
 });
 
 /** What a fake tool was asked to do. */
-type Call = { tool: string; args: string[] };
+type Call = { tool: string; args: Array<string> };
 
 /**
  * A stand-in for yt-dlp and FFmpeg: a Node script that records its arguments in `calls.jsonl`
@@ -157,7 +160,7 @@ function fakeTools() {
   const behave = (behavior: Behavior) =>
     fs.writeFileSync(path.join(bin, "behavior.json"), JSON.stringify({ video: VIDEO_JSON, ...behavior }));
   behave({});
-  const calls = (): Call[] =>
+  const calls = (): Array<Call> =>
     fs.existsSync(path.join(bin, "calls.jsonl"))
       ? fs
           .readFileSync(path.join(bin, "calls.jsonl"), "utf8")
@@ -170,7 +173,9 @@ function fakeTools() {
     status: Effect.succeed([]),
     ensure: (_names, options) =>
       Effect.sync(() => {
-        if (options?.force) state.forced++;
+        if (options?.force) {
+          state.forced++;
+        }
         return {
           "yt-dlp": { "yt-dlp": options?.force ? tools.updated : tools.ytDlp },
           quickjs: { qjs: "/tools/qjs" },
@@ -182,7 +187,7 @@ function fakeTools() {
   return { dir, layer, behave, calls, state };
 }
 
-const lines: string[] = [];
+const lines: Array<string> = [];
 const log = Layer.succeed(AppLog, {
   write: (level, _target, message) => Effect.sync(() => void lines.push(`${level} ${message}`)),
 });
@@ -213,7 +218,7 @@ function setup() {
   return { ...fake, layer, work };
 }
 
-const ytDlpCalls = (calls: Call[]) => calls.filter((call) => call.tool === "yt-dlp").map((call) => call.args);
+const ytDlpCalls = (calls: Array<Call>) => calls.filter((call) => call.tool === "yt-dlp").map((call) => call.args);
 
 const settings = (change: {
   audio?: Partial<Settings["audio"]>;
@@ -306,7 +311,7 @@ describe("downloadVideo", () => {
   it.effect("downloads the audio as M4A, the video as set, and a square cover", () => {
     const { layer, calls, work } = setup();
     return Effect.gen(function* () {
-      const progress: Progress[] = [];
+      const progress: Array<Progress> = [];
       const media = yield* downloadVideo("dQw4w9WgXcQ", DEFAULT_SETTINGS, work, (step) =>
         Effect.sync(() => void progress.push(step)),
       );
@@ -432,7 +437,7 @@ describe("downloadVideo's length limit", () => {
 describe("downloadIntoDraft", () => {
   it.effect("separates vocals and instrumental and encodes them like the audio, at no more than its bitrate", () => {
     const { layer, calls } = setup();
-    const progress: Progress[] = [];
+    const progress: Array<Progress> = [];
     return Effect.gen(function* () {
       yield* AppSettings.use((stored) => stored.set(settings({ audio: { format: "mp3", bitrate: 192 } })));
       const { draftId } = yield* downloadIntoDraft("dQw4w9WgXcQ", (step) =>
@@ -474,19 +479,21 @@ describe("downloadIntoDraft", () => {
 describe("listenToDraft", () => {
   it.effect("hears only where something is sung in the vocals, without made-up captions", () => {
     const { layer, calls } = setup();
-    const progress: Progress[] = [];
+    const progress: Array<Progress> = [];
     return Effect.gen(function* () {
       const { draftId } = yield* downloadIntoDraft("dQw4w9WgXcQ");
       const draft = yield* Drafts.use((drafts) => drafts.get(draftId));
       // The fake decoder hands the file over as samples: two sung lines, far apart.
       const rate = 16_000;
       const vocals = new Float32Array(12 * rate);
-      const lines: [from: number, to: number][] = [
+      const lines: Array<[from: number, to: number]> = [
         [1, 3],
         [8, 10],
       ];
       for (const [from, to] of lines) {
-        for (let i = from * rate; i < to * rate; i++) vocals[i] = 0.5 * Math.sin((2 * Math.PI * 220 * i) / rate);
+        for (let i = from * rate; i < to * rate; i++) {
+          vocals[i] = 0.5 * Math.sin((2 * Math.PI * 220 * i) / rate);
+        }
       }
       fs.writeFileSync(draft.media!.vocals!, new Uint8Array(vocals.buffer));
 
@@ -609,7 +616,7 @@ describe("createDraftProject with a made chart", () => {
   const lyrics = { source: "user" as const, lines: [{ start: null, text: "We're out walking by the sea" }] };
   const create = (draftId: string, target: string, language = "en", goldenNotes?: boolean) =>
     createDraftProject({
-      ...(goldenNotes === undefined ? {} : { goldenNotes }),
+      ...(goldenNotes === undefined ? null : { goldenNotes }),
       draftId,
       artist: "Rick Astley",
       title: "Never Gonna Give You Up",
@@ -807,7 +814,7 @@ describe("createDraftProject with a chosen cover", () => {
 describe("createDraftProject with a cover from elsewhere", () => {
   it.effect("only downloads covers from the cover catalogs", () => {
     const { layer, dir } = setup();
-    const requested: string[] = [];
+    const requested: Array<string> = [];
     const recording = Layer.succeed(Downloads, {
       json: (url) => Effect.fail(new DownloadFailed({ url, message: "No." })),
       text: (url) => Effect.fail(new DownloadFailed({ url, message: "No." })),

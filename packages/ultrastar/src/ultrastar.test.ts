@@ -7,8 +7,8 @@ import {
   UltraStarError,
   DocumentValidationError,
   validateDocument,
-  type ChartDocument,
 } from "./index";
+import type { ChartDocument } from "./index";
 
 /** A chart with no notes and valid headers. */
 const createEmptyDocument = (): ChartDocument => ({
@@ -341,8 +341,8 @@ describe("serialization and validation", () => {
     const result = serializeUltraStarWithDiagnostics(document);
     expect(result.text).toContain(": 0 1 0 a");
     expect(result.warnings.join(" ")).toContain("beat grid");
-    expect(document.notes[0]!.start).toBe(1.03);
-    expect(document.notes[0]!.duration).toBe(0.01);
+    expect(document.notes[0].start).toBe(1.03);
+    expect(document.notes[0].duration).toBe(0.01);
   });
 
   it("adds breaks for newly created lyric lines", () => {
@@ -354,7 +354,9 @@ describe("serialization and validation", () => {
   it("writes a break without a stored switch where the editor draws it", () => {
     // A tick is 1/8 s: gaps of 1 tick (at the end), 4 (two before the next note) and 20, 2.5 s (1 s after the end).
     const document = parse(": 0 4 0 a\n: 5 2 0 b\n: 11 2 0 c\n: 33 2 0 d\nE");
-    for (const [index, note] of document.notes.entries()) note.lineId = `line-${index}`;
+    for (const [index, note] of document.notes.entries()) {
+      note.lineId = `line-${index}`;
+    }
     expect(serializeUltraStar(document)).toContain("a\n- 4\n: 5 2 0 b\n- 9\n: 11 2 0 c\n- 21\n");
   });
 
@@ -396,12 +398,12 @@ describe("serialization and validation", () => {
   });
 
   it.each([
-    { start: NaN },
+    { start: Number.NaN },
     { duration: 0 },
     { duration: Infinity },
     { duration: -1 },
     { pitch: 60.4 },
-    { pitch: NaN },
+    { pitch: Number.NaN },
     { lyric: "line\nbreak" },
     { lyric: "a\rb" },
     { type: "invalid" },
@@ -488,21 +490,23 @@ describe("serialization and validation", () => {
   });
 
   it("survives randomized fractional BPM/GAP and negative tick roundtrips", () => {
-    let state = 47207;
+    let state = 47_207;
     const random = () => {
-      state = (state * 1664525 + 1013904223) >>> 0;
+      state = (state * 1_664_525 + 1_013_904_223) >>> 0;
       return state / 2 ** 32;
     };
     for (let trial = 0; trial < 100; trial++) {
       const bpm = (60 + random() * 700).toFixed(6);
-      const gap = (random() * 20000 - 1000).toFixed(3);
+      const gap = (random() * 20_000 - 1000).toFixed(3);
       let tick = -100;
       const lines = [`#TITLE:Generated ${trial}`, "#ARTIST:Original test", `#BPM:${bpm}`, `#GAP:${gap}`];
       for (let index = 0; index < 25; index++) {
         const length = Math.floor(random() * 30) + 1;
         lines.push(`: ${tick} ${length} ${Math.floor(random() * 48) - 24} word ${index} `);
         tick += length + Math.floor(random() * 10);
-        if (index % 5 === 4 && index < 24) lines.push(`- ${tick}`);
+        if (index % 5 === 4 && index < 24) {
+          lines.push(`- ${tick}`);
+        }
       }
       lines.push("E");
       const text = lines.join("\n") + "\n";

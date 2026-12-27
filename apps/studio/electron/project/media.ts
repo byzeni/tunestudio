@@ -4,17 +4,12 @@ import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { Effect, FileSystem, Semaphore } from "effect";
 
 import { songFileName } from "../../src/lib/file-names";
-import {
-  DiskFull,
-  type FileError,
-  FileNotFound,
-  FileSystemFailure,
-  mapFileError,
-  PermissionDenied,
-  quoted,
-} from "../errors";
-import { orDiskFull, type ProjectDb, type Queryable } from "./database";
-import { analysis, MEDIA_ROLES, MEDIA_SOURCES, media, mediaChunks, song } from "./schema";
+import { DiskFull, FileNotFound, FileSystemFailure, mapFileError, PermissionDenied, quoted } from "../errors";
+import type { FileError } from "../errors";
+import { orDiskFull } from "./database";
+import type { ProjectDb, ProjectTx, Queryable } from "./database";
+import type { MEDIA_ROLES, MEDIA_SOURCES } from "./schema";
+import { analysis, media, mediaChunks, song } from "./schema";
 
 /** Media is stored in chunks of this many bytes; only a file's last chunk is shorter. */
 export const CHUNK_SIZE = 1024 * 1024;
@@ -64,8 +59,12 @@ export function mimeFor(fileName: string, role: MediaRole): string {
   const dot = fileName.lastIndexOf(".");
   const extension = dot > 0 ? fileName.slice(dot + 1).toLowerCase() : "";
   const known = MIME_TYPES[extension];
-  if (known) return role === "video" || !known.startsWith("video/webm") ? known : "audio/webm";
-  if (role === "cover" || role === "background" || !extension) return "application/octet-stream";
+  if (known) {
+    return role === "video" || !known.startsWith("video/webm") ? known : "audio/webm";
+  }
+  if (role === "cover" || role === "background" || !extension) {
+    return "application/octet-stream";
+  }
   return headerMime(`${role === "video" ? "video" : "audio"}/${extension}`);
 }
 
@@ -100,7 +99,9 @@ export function writeMedia(
           let filled = 0;
           while (filled < CHUNK_SIZE) {
             const read = yield* toFileError(file.read(buffer.subarray(filled)));
-            if (read === 0) break;
+            if (read === 0) {
+              break;
+            }
             filled += read;
           }
           return buffer.subarray(0, filled);
@@ -125,12 +126,16 @@ export function writeMedia(
               let size = 0;
               for (let index = 0; ; index++) {
                 const data = yield* nextChunk;
-                if (data.length === 0) break;
+                if (data.length === 0) {
+                  break;
+                }
                 hash.update(data);
                 size += data.length;
                 yield* tx.insert(mediaChunks).values({ mediaId: row!.id, index, data: Buffer.from(data) });
                 yield* onProgress(size);
-                if (data.length < CHUNK_SIZE) break;
+                if (data.length < CHUNK_SIZE) {
+                  break;
+                }
               }
               const [updated] = yield* tx
                 .update(media)
@@ -185,14 +190,14 @@ export function withMediaLock<A, E, R>(db: ProjectDb, effect: Effect.Effect<A, E
 }
 
 /**
- * `effect` as one transaction, nested ones inside it included (as savepoints): typed failures stay as they are, the
+ * `use` as one transaction, nested ones inside it included (as savepoints): typed failures stay as they are, the
  * database's own become a full disk or a defect.
  */
 export function inTransaction<A, E, R>(
   db: ProjectDb,
-  effect: Effect.Effect<A, E, R>,
+  use: (tx: ProjectTx) => Effect.Effect<A, E, R>,
 ): Effect.Effect<A, E | DiskFull, R> {
-  return db.transaction(() => effect).pipe(Effect.catchTag("SqlError", (error) => orDiskFull(Effect.fail(error))));
+  return db.transaction(use).pipe(Effect.catchTag("SqlError", (error) => orDiskFull(Effect.fail(error))));
 }
 
 /**
@@ -205,8 +210,7 @@ export function putRole(
   role: MediaRole,
   input: Omit<MediaInput, "role"> | null,
 ): Effect.Effect<MediaRow | null, FileError, FileSystem.FileSystem> {
-  return inTransaction(
-    db,
+  return inTransaction(db, () =>
     Effect.gen(function* () {
       const added = input ? yield* writeMedia(db, { ...input, role }) : null;
       yield* db
@@ -234,7 +238,7 @@ export function replaceRole(
 }
 
 /** Every media row, in the order it was added. */
-export function listMedia(db: Queryable): Effect.Effect<MediaRow[]> {
+export function listMedia(db: Queryable): Effect.Effect<Array<MediaRow>> {
   return db.select().from(media).orderBy(media.id).pipe(Effect.orDie);
 }
 
@@ -275,7 +279,9 @@ export function readRange(
   return Effect.gen(function* () {
     for (let index = Math.floor(start / CHUNK_SIZE); index <= Math.floor(end / CHUNK_SIZE); index++) {
       const chunk = yield* readChunk(db, mediaId, index);
-      if (!chunk) return;
+      if (!chunk) {
+        return;
+      }
       const offset = index * CHUNK_SIZE;
       yield* emit(chunk.subarray(Math.max(0, start - offset), Math.min(chunk.length, end - offset + 1)));
     }
@@ -295,7 +301,9 @@ export function writeMediaToFile(
         const file = yield* fs.open(path, { flag: "wx" }).pipe(mapFileError(quoted(row.fileName), "export"));
         for (let index = 0; ; index++) {
           const chunk = yield* readChunk(db, row.id, index);
-          if (!chunk) break;
+          if (!chunk) {
+            break;
+          }
           yield* file.writeAll(chunk).pipe(mapFileError(quoted(row.fileName), "export"));
         }
         yield* file.sync.pipe(mapFileError(quoted(row.fileName), "export"));

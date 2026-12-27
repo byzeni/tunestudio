@@ -21,12 +21,12 @@ in the editor and export it for your games or for USDB.
 
 Prerequisites:
 
-- [Bun](https://bun.sh)
-- [Rust](https://rustup.rs), for the native addon that `bun run dev` builds
+- [Node.js](https://nodejs.org) 24 and [pnpm](https://pnpm.io)
+- [Rust](https://rustup.rs), for the native addon that `pnpm dev` builds
 
 ```bash
-bun install
-bun run dev
+pnpm install
+pnpm dev
 ```
 
 The app downloads the tools and models it needs the first time you use a feature. Contributors: see

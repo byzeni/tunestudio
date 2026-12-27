@@ -72,7 +72,9 @@ export function revealSpan(
   lead: number,
 ): TimeView {
   const seconds = visibleSeconds(view, width);
-  if (span.start >= view.start && span.end <= view.start + seconds) return view;
+  if (span.start >= view.start && span.end <= view.start + seconds) {
+    return view;
+  }
   return clampView({ ...view, start: span.start - seconds * lead }, width, length);
 }
 
@@ -83,7 +85,9 @@ export function onPage(view: TimeView, time: number, width: number): boolean {
 
 /** Scrolls just enough to bring `time` back on screen, a page at a time (playback following the playhead). */
 export function follow(view: TimeView, time: number, width: number, length: number): TimeView {
-  if (onPage(view, time, width)) return view;
+  if (onPage(view, time, width)) {
+    return view;
+  }
   return clampView({ ...view, start: time - visibleSeconds(view, width) * 0.05 }, width, length);
 }
 
@@ -96,13 +100,14 @@ export function rulerStep(pxPerSecond: number, minPx = 72): number {
 }
 
 /** The ruler's marks on screen. */
-export function rulerTicks(view: TimeView, width: number, minPx?: number): number[] {
+export function rulerTicks(view: TimeView, width: number, minPx?: number): Array<number> {
   const step = rulerStep(view.pxPerSecond, minPx);
   const end = view.start + visibleSeconds(view, width);
-  const ticks: number[] = [];
+  const ticks: Array<number> = [];
   // Whole multiples of the step, counted so float error doesn't drift (0.1 + 0.2 …).
-  for (let i = Math.ceil(view.start / step - 1e-9); i * step <= end; i++)
+  for (let i = Math.ceil(view.start / step - 1e-9); i * step <= end; i++) {
     ticks.push(Math.round(i * step * 1000) / 1000);
+  }
   return ticks;
 }
 
@@ -122,14 +127,18 @@ export const gridLevel = (index: number) => (index % 16 === 0 ? 2 : index % 4 ==
  * The grid lines on screen, as step counts from the grid's start (its time is `start + index * step`): every step when
  * they are at least `minPx` apart, else only every 4th, 16th … that is.
  */
-export function gridLines(grid: Grid, view: TimeView, width: number, minPx = 8): number[] {
-  if (!(grid.step > 0)) return [];
+export function gridLines(grid: Grid, view: TimeView, width: number, minPx = 8): Array<number> {
+  if (!(grid.step > 0)) {
+    return [];
+  }
   const stride = GRID_STRIDES.find((count) => count * grid.step * view.pxPerSecond >= minPx) ?? GRID_STRIDES.at(-1)!;
   const span = stride * grid.step;
   const first = Math.ceil((view.start - grid.start) / span - 1e-9);
   const last = Math.floor((view.start + visibleSeconds(view, width) - grid.start) / span + 1e-9);
-  const lines: number[] = [];
-  for (let i = first; i <= last; i++) lines.push(i * stride);
+  const lines: Array<number> = [];
+  for (let i = first; i <= last; i++) {
+    lines.push(i * stride);
+  }
   return lines;
 }
 
@@ -164,7 +173,9 @@ export function pitchRange(pitches: Iterable<number>): PitchRange {
     low = Math.min(low, pitch);
     high = Math.max(high, pitch);
   }
-  if (low > high) return { low: 60 - MIN_ROWS / 2, high: 60 + MIN_ROWS / 2 - 1 };
+  if (low > high) {
+    return { low: 60 - MIN_ROWS / 2, high: 60 + MIN_ROWS / 2 - 1 };
+  }
   low -= PITCH_MARGIN;
   high += PITCH_MARGIN;
   const missing = MIN_ROWS - (high - low + 1);
@@ -206,19 +217,29 @@ interface Span {
  * The items (sorted by start) that overlap `from`..`to`: a binary search for the first that may reach `from`, given
  * the longest item, then a scan to `to`. Only these are drawn.
  */
-export function visibleItems<T extends Span>(sorted: readonly T[], from: number, to: number, longest: number): T[] {
+export function visibleItems<T extends Span>(
+  sorted: ReadonlyArray<T>,
+  from: number,
+  to: number,
+  longest: number,
+): Array<T> {
   let lo = 0;
   let hi = sorted.length;
   const earliest = from - longest;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (sorted[mid]!.start < earliest) lo = mid + 1;
-    else hi = mid;
+    if (sorted[mid]!.start < earliest) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
   }
-  const out: T[] = [];
+  const out: Array<T> = [];
   for (let i = lo; i < sorted.length && sorted[i]!.start < to; i++) {
     const item = sorted[i]!;
-    if (item.start + item.duration > from) out.push(item);
+    if (item.start + item.duration > from) {
+      out.push(item);
+    }
   }
   return out;
 }

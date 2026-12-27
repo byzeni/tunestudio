@@ -21,7 +21,9 @@ export function YoutubeOption(props: { onStart: (url: string, videoId: string) =
     event.preventDefault();
     setTouched(true);
     const id = videoId();
-    if (id) props.onStart(url().trim(), id);
+    if (id) {
+      props.onStart(url().trim(), id);
+    }
   };
 
   return (
@@ -50,7 +52,7 @@ export function YoutubeOption(props: { onStart: (url: string, videoId: string) =
             aria-describedby="youtube-status"
             value={url()}
             data-testid="youtube-url"
-            onInput={(event) => setUrl(event.currentTarget.value)}
+            onValueChange={setUrl}
             onPaste={(event) => {
               const text = event.clipboardData?.getData("text") ?? "";
               if (parseYoutubeVideoId(text)) {
@@ -64,7 +66,9 @@ export function YoutubeOption(props: { onStart: (url: string, videoId: string) =
             onBlur={() => setTouched(true)}
             // With Start disabled, Enter doesn't submit: it says what's wrong instead.
             onKeyDown={(event) => {
-              if (event.key === "Enter" && !videoId()) setTouched(true);
+              if (event.key === "Enter" && !videoId()) {
+                setTouched(true);
+              }
             }}
           />
         </InputGroup>

@@ -3,28 +3,28 @@
 ## Package Identity
 
 - **`@tunestudio/studio`**: the Tune Studio desktop app ("Tune Studio", `org.tuneperfect.studio`)
-- **Renderer**: Solid 2, TanStack Router, base-ui-solid + shadcn-style components, Tailwind CSS v4
+- **Renderer**: Solid 2, TanStack Router, ui-sdk (`@ui-sdk/solid`) + shadcn-style components, Tailwind CSS v4
 - **Main process**: Electron (`electron/`), talks to the renderer over Effect RPC (a schema contract) on a MessagePort
 
 ## Setup & Run
 
 ```bash
-bun run dev              # Vite (:1430, strict) + main process in watch mode + Electron; restarts on main changes
-bun run dev:vite         # renderer only, in a browser (no preload: platform reads as "browser")
-bun run build            # vite build (dist/) + main/preload bundle (dist-electron/)
-bun run start            # run the production build in Electron (renderer on app://tunestudio)
-bun run package:dir      # build + unpacked app in release/ (ad-hoc signed on macOS)
-bun run package          # build + installer for this OS (dmg / nsis / AppImage), checked (scripts/check-package.ts)
-bun run typecheck        # route tree, main process, e2e, renderer
-bun run test             # Vitest: unit + ui + electron projects (no build needed)
-bun run test:watch       # Vitest in watch mode
-bun run test:e2e         # Playwright end-to-end tests against the build (run `build` first; root turbo does)
-bun run native:build     # the Rust addon (needs a Rust toolchain); `dev` runs this first
-bun run native:test      # the addon's Rust tests (STFT round trip, chunk stitching)
-bun run native:build:release  # optimized; `build` runs this
-bun run shots            # screenshots of every start-screen state to ../../.local/shots/prod (build first)
+pnpm dev              # Vite (:1430, strict) + main process in watch mode + Electron; restarts on main changes
+pnpm dev:vite         # renderer only, in a browser (no preload: platform reads as "browser")
+pnpm build            # vite build (dist/) + main/preload bundle (dist-electron/)
+pnpm start            # run the production build in Electron (renderer on app://tunestudio)
+pnpm package:dir      # build + unpacked app in release/ (ad-hoc signed on macOS)
+pnpm package          # build + installer for this OS (dmg / nsis / AppImage), checked (scripts/check-package.ts)
+pnpm typecheck        # route tree, main process, e2e, renderer
+pnpm test             # Vitest: every project (no build needed)
+pnpm test:watch       # Vitest in watch mode
+pnpm test:e2e         # Playwright end-to-end tests against the build (run `build` first; the root script does)
+pnpm native:build     # the Rust addon (needs a Rust toolchain); `dev` runs this first
+pnpm native:test      # the addon's Rust tests (STFT round trip, chunk stitching)
+pnpm native:build:release  # optimized; `build` runs this
+pnpm shots            # screenshots of every start-screen state to ../../.local/shots/prod (build first)
 node e2e/shots.ts dev    # the same against the dev server (starts Vite itself)
-bun run shots:readme -- <audio>  # README screenshots in docs/images from a real chart (see e2e/readme-shots.ts)
+pnpm shots:readme <audio>  # README screenshots in docs/images from a real chart (see e2e/readme-shots.ts)
 ```
 
 ## Patterns & Conventions
@@ -36,7 +36,7 @@ src/
 ├── routes/               # TanStack file routes: only `Route`, loaders, search validation
 ├── screens/              # The UI for each route, same path as its route file (default export)
 ├── components/
-│   ├── ui/               # shadcn-style primitives on base-ui-solid (button, dialog, select, toast, ...)
+│   ├── ui/               # shadcn-style primitives on ui-sdk (button, dialog, select, toast, ...)
 │   ├── home/             # Start screen parts (start options, recent projects, flow dialogs, drop overlay)
 │   ├── new-project/      # New-project flows (YouTube, audio file, song folder) and their shared stages
 │   ├── editor/           # The editor's parts (roll, lanes, transport, dialogs)
@@ -49,13 +49,14 @@ src/
 │   ├── native/           # RPC contract and output schemas, MessagePort channel name, client, following progress
 │   ├── editor/           # The editor's state and rules (document, history, edits, gestures, playback, export)
 │   ├── recent-projects/  # Recent projects from main, and their search
+│   ├── agent.ts          # The ui-sdk agent bridge (createAgent, WebMCP) and its confirm
 │   ├── edit-commands.ts  # Which keys go to the editor and which to the focused control; undo/redo/clipboard commands
 │   ├── desktop.ts        # platform and desktop helpers, provided synchronously by the preload
 │   ├── import-files.ts   # Classifies picked/dropped files and folders (names only, nothing is read)
 │   ├── steps.ts          # The progress steps main reports and the checklists list
 │   ├── youtube.ts        # YouTube link parsing
 │   ├── format.ts         # Relative times, dates, file sizes
-│   └── utils.ts          # cn() and stateClass() for Base UI class props
+│   └── utils.ts          # cn() and stateClass() for ui-sdk class props
 ├── routeTree.gen.ts      # Generated route tree (committed; never edit)
 ├── styles.css            # Theme tokens (shadcn names mapped to the studio palette) + Tailwind setup
 └── icons.d.ts            # Types for ~icons/* (Solid 2 compatible)
@@ -94,7 +95,7 @@ electron/
 ├── logger.ts             # Log file in Electron's logs dir (renderer warnings/errors land here too)
 └── menu.ts               # Application menu and the text-field context menu
 scripts/                  # dev loop, main-process bundling, packaging, start, shared icons plugin, licenses/ (third-party notices)
-tests/                    # Vitest setup (setup.ui.ts)
+tests/                    # Vitest setups (setup.ui.ts, setup.browser.ts) and the browser tests' mouse
 e2e/                      # Playwright tests (*.spec.ts), launch helper, screenshot script
 components.json           # shadcn CLI config (base-nova style, `~` aliases)
 resources/icons/          # App icon: icon.svg → icon.png (macOS, with Apple's margin), icon-full.svg → icon-full.png (Windows, Linux)
@@ -110,18 +111,30 @@ resources/icons/          # App icon: icon.svg → icon.png (macOS, with Apple's
 
 ### Components
 
-- Primitives in `src/components/ui` are shadcn's Base UI variants ported to base-ui-solid and restyled for the
-  studio. Base UI `class` props may be functions of state: merge with `class={(state) => cn(base, stateClass(props.class, state))}`
+- Primitives in `src/components/ui` are shadcn-style components on `@ui-sdk/solid`'s unstyled parts, styled for the
+  studio. ui-sdk `class` props may be functions of state: merge with `class={(state) => cn(base, stateClass(props.class, state))}`.
+  Style by the parts' `data-*` state attributes and CSS variables (each component's page in
+  `node_modules/@ui-sdk/solid/docs/components` lists them). Popups render in place in the top layer: no portals,
+  positioners or z-index
 - Call sites only add layout classes (`shadcn/no-restyle`). Need a different look? Add a variant to the component
 - Colours come from tokens in `styles.css` (`bg-card`, `text-muted-foreground`, `border-primary-line`, the
   generated `sage-*`/`lime-*` scale); raw colours fail lint
-- Adding a shadcn component: `bunx shadcn@latest add <name>` (configured by `components.json`) writes the React Base
-  UI variant. Port it before use: `@base-ui/react` → `base-ui-solid`, `className` → `class` (with `stateClass` for
-  state functions), `omit` instead of destructuring/`splitProps`, React types and hooks → Solid 2, and the
-  `lucide-react` imports → `~icons/lucide/*`
+- Adding a component: build it on the matching `@ui-sdk/solid` entry (`import { Popover, PopoverContent } from
+  "@ui-sdk/solid/popover"`), following the existing wrappers: `class` (with `stateClass` for state functions), `omit`
+  instead of destructuring/`splitProps`, and `~icons/lucide/*` icons. shadcn's markup and classes are a fine starting
+  point for the look
 - Shared pieces: `ProgressBar` (`ui/progress-bar.tsx`, never a bare `<progress>`), `Note` (`ui/note.tsx`, a warning or error
   note in a dialog), `toastError(title, error)` (`ui/toast.tsx`: a failure toast that skips aborts, with
   `errorMessage`'s text)
+- Text fields with a caption are a `Field` (`ui/field.tsx`) with a `FieldLabel` above the `Input`, `Textarea` or
+  `Select`; a problem the app finds goes in a `FieldError` (with `match`) and `invalid` on the Field, which ties it to
+  the control. `Label` is for a control named from beside it (`for`)
+- Rows of controls (the title bar's edit controls, the transport's playback and view controls) are a `Toolbar`
+  (`ui/toolbar.tsx`): one tab stop, arrow keys between items. Items are `ToolbarButton`s (`IconButton` becomes one
+  inside a toolbar; a select joins with `render={(props) => <SelectTrigger {...props} />}`) or toggle groups. A radio
+  group or slider doesn't join, so a one-of-few choice in a toolbar is a `ToggleGroup` with `deselectable={false}`
+  and `variant="segment"`, and the volume sliders stay outside. With `pageKeysAfterClick`, the arrows go back to the
+  editor (nudging notes) after a click on an item, and `controlKey` reads its `data-pointer-focus`
 - Icons: `import SearchIcon from "~icons/lucide/search"`. Vite moves Lucide's stroke width onto the `<svg>`
   (1.75, overridable with `stroke-width`) and sizes icons 18px unless a class sets `size-*`
 
@@ -242,10 +255,10 @@ resources/icons/          # App icon: icon.svg → icon.png (macOS, with Apple's
 
 ### Native addon, models and voice separation (`native/`, `electron/native/`, `electron/models/`, `electron/separation/`)
 
-- `native/` is a Rust napi-rs addon: `separateVocals` (Mel-Band RoFormer through ONNX Runtime, the `ort` crate) and `transcribe` (whisper.cpp through whisper-rs). `bun run native:build` (`scripts/native.ts`) builds it with napi, writes the generated `index.cjs`/`index.d.ts` (types come from `#[napi(object)]`; don't edit them) and copies the GPU libraries ONNX Runtime loads from `target/<this machine's triple>/` next to the `.node`, failing when one is missing: `libwebgpu_dawn` (Apple Silicon, x64 Linux), `webgpu_dawn.dll` + `dxcompiler.dll` (x64 Windows), `DirectML.dll` (Windows on ARM). On Windows it also copies Microsoft's C++ runtime (`msvcp140*.dll`, `vcruntime140*.dll`, which the addon, Dawn and DXC link) from Visual Studio's redistributable files: Electron doesn't ship it and not every PC has it. It refuses Intel Macs. ONNX Runtime's Windows builds also link the system's DirectML. There it passes CMake's release flags (`/O2`) itself: the cmake crate drops them for MSVC, and whisper.cpp ran 12 times slower unoptimized. Release builds compile whisper.cpp with `GGML_NATIVE=OFF` (x64 needs AVX2/FMA, ARM the base set) so they run on other machines' processors; that only applies when whisper-rs-sys is rebuilt (`cargo clean -p whisper-rs-sys --release`). `bun run package` refuses another architecture than the machine's (the addon is built for it). Packaged, all of it goes to `resources/native` (outside the archive); `Native` (`electron/native/native.ts`) loads it on first use. Which libraries each system gets is `GPU_LIBRARIES` (`scripts/native-libraries.ts`); after packing, `scripts/check-package.ts` checks they, the addon and the archive's files are there (no source maps) and loads the addon with Node, failing the build otherwise. Releases are built by GitHub Actions (root `AGENTS.md`, CI and Releasing).
+- `native/` is a Rust napi-rs addon: `separateVocals` (Mel-Band RoFormer through ONNX Runtime, the `ort` crate) and `transcribe` (whisper.cpp through whisper-rs). `pnpm native:build` (`scripts/native.ts`) builds it with napi, writes the generated `index.cjs`/`index.d.ts` (types come from `#[napi(object)]`; don't edit them) and copies the GPU libraries ONNX Runtime loads from `target/<this machine's triple>/` next to the `.node`, failing when one is missing: `libwebgpu_dawn` (Apple Silicon, x64 Linux), `webgpu_dawn.dll` + `dxcompiler.dll` (x64 Windows), `DirectML.dll` (Windows on ARM). On Windows it also copies Microsoft's C++ runtime (`msvcp140*.dll`, `vcruntime140*.dll`, which the addon, Dawn and DXC link) from Visual Studio's redistributable files: Electron doesn't ship it and not every PC has it. It refuses Intel Macs. ONNX Runtime's Windows builds also link the system's DirectML. There it passes CMake's release flags (`/O2`) itself: the cmake crate drops them for MSVC, and whisper.cpp ran 12 times slower unoptimized. Release builds compile whisper.cpp with `GGML_NATIVE=OFF` (x64 needs AVX2/FMA, ARM the base set) so they run on other machines' processors; that only applies when whisper-rs-sys is rebuilt (`cargo clean -p whisper-rs-sys --release`). `pnpm package` refuses another architecture than the machine's (the addon is built for it). Packaged, all of it goes to `resources/native` (outside the archive); `Native` (`electron/native/native.ts`) loads it on first use. Which libraries each system gets is `GPU_LIBRARIES` (`scripts/native-libraries.ts`); after packing, `scripts/check-package.ts` checks they, the addon and the archive's files are there (no source maps) and loads the addon with Node, failing the build otherwise. Releases are built by GitHub Actions (root `AGENTS.md`, CI and Releasing).
 - Whisper runs on the GPU: Metal on macOS, Vulkan on x64 Windows and Linux (`cfg(vulkan)` from `build.rs`, whisper-rs's `vulkan` feature), the CPU elsewhere. Building it there needs the Vulkan SDK (`VULKAN_SDK`; CI installs LunarG's, `VULKAN_VERSION` in `build-app.yaml`, plus `libvulkan-dev` on Linux) and on Windows Ninja on the PATH: `scripts/native.ts` builds whisper.cpp with it, since ggml's shader generator (a CMake project of its own) finds no compiler inside a Visual Studio build. That project's test compile also lands past Windows' 260-character paths inside the checkout, so on Windows Cargo builds into `<drive>:\tsbuild` (`CARGO_TARGET_DIR` overrides it; at most about 26 characters). The addon doesn't link the Vulkan loader, or a PC without a GPU driver couldn't load it at all: `native/src/vulkan.rs` defines the three Vulkan functions ggml calls by name and opens the loader on first use; without one, `vkEnumerateInstanceVersion` fails and whisper.cpp stays on the CPU. `scripts/check-package.ts` fails the build when the addon links anything Vulkan (a whisper.cpp update calling another function by name would: add it to `vulkan.rs`). A GPU that can't take the model (too little memory) falls back to the CPU too (`Transcribe::start`).
 - Separation runs on the GPU where ort ships a runtime for it (`cfg(gpu)` from `build.rs`, features in `Cargo.toml`): WebGPU (Metal, Direct3D 12, Vulkan) on Apple Silicon and x64 Windows/Linux, DirectML on Windows on ARM, none on Linux on ARM. Intel Macs aren't supported: ort has no runtime for them. It falls back to the CPU when the GPU fails (`Stems.device` says which, `gpuProblem` why; logged). Not Core ML: ONNX Runtime's Core ML backend can't run this model (shape error, or 100+ partitions and minutes per song). `ort` picks Core ML on macOS by default even for "CPU only" sessions, so the CPU path sets `AutoDevicePolicy::PreferCPU` (pykeio/ort#662). `build.rs` links clang's runtime on macOS: ONNX Runtime's `@available` checks need it and a Node addon would otherwise call a null pointer at startup.
-- The STFT/iSTFT and chunking (8 s chunks every 6 s, 0.8 s crossfades, `stitch`) are ours in Rust, with tests (`bun run native:test`); the ONNX graph is only the network. Output matches the PyTorch reference (checked against a Python ONNX Runtime run); a 3-minute song takes about 40 s on an M5 Pro GPU, 3 minutes on its CPU.
+- The STFT/iSTFT and chunking (8 s chunks every 6 s, 0.8 s crossfades, `stitch`) are ours in Rust, with tests (`pnpm native:test`); the ONNX graph is only the network. Output matches the PyTorch reference (checked against a Python ONNX Runtime run); a 3-minute song takes about 40 s on an M5 Pro GPU, 3 minutes on its CPU.
 - Models (`models.ts`) are downloaded on first use from Hugging Face at a pinned revision, checked against their SHA-256 and size, into `<data>/models`: `mel-roformer.fp16.onnx` (audiojs export of Kimberley Jensen's vocals model, MIT, 464 MB) and `ggml-large-v3-turbo-q5_0.bin` (574 MB). `models.status` tells the dialog whether the download is part of the checklist. `installed.json` records each download's checksum and date, so a model only counts when it is the version this app pins (same size isn't enough: an update with a new pin downloads again); files from before the record are checked once by checksum and adopted with their file date. Each `ModelSource` has its `version` (release tag or pinned revision), `credit` and `license`. Settings lists them by feature (`models.list`/`download`/`remove`, `features.ts`; feature names in `src/lib/models.ts`) with versions, licenses and the download date, each downloadable ahead of time or removable to free the space; there is no update check (pins change with the app); sizes shown are binary like every file size in the app (547 MB for Whisper). Downloads and unpacked zips a crash or a quit cut off (`.<file>.<id>.download`, `.unpack`) are removed at startup.
 - `separateStems` (`separation.ts`) decodes the song to raw 44.1 kHz float samples with our FFmpeg and separates the vocals; the instrumental is the song minus the vocals (no second model run). Both are encoded in the audio format, at the song's own bitrate but no more than the setting, and saved as `[VOC]` and `[INSTR]` (source `generated`).
 - Listening (`listening/`): "Heard in the song" in the Lyrics stage (`drafts.listen`), picked when LRCLIB has nothing but only started by its "Listen to the song" button, in the song's language; Next waits while it runs. Whisper hears the separated vocals (16 kHz mono), only where something is sung (`voicedRanges`: loudness against the song's loud parts, breaths kept inside a line, stretches under 1 s dropped, nearby lines grouped up to 28 s). The addon votes on the language over the six longest stretches; "Several languages" (`mixed`) detects it per stretch (own language from 50% sure). `lyricsLines` drops what Whisper makes up (captions, low confidence, a word stretched over seconds) and splits run-on sentences at commas into lines of about 40 characters. Stored as lyrics with producer `whisper` and the language in the params. About 10 to 17 s per song on an M5 Pro. Language detection itself can't be interrupted (whisper.cpp has no abort there); cancelling takes effect after it, a few seconds at most.
@@ -274,7 +287,7 @@ resources/icons/          # App icon: icon.svg → icon.png (macOS, with Apple's
 - Auto pitch (A, the wand button next to the tools, or the note menu; on the selected notes) runs in main (`project.autoPitch`, `charting/project-auto-pitch.ts` → `auto-pitch.ts`): the chart pipeline's pitch stages with the notes' timing kept. Per singer, for the lines the notes are in plus the lines either side (context for the corrector and the octave fix; GAME only runs on lines with asked-for notes): FCPE over that stretch, GAME with the notes' spans as known boundaries (a note takes its longest voiced GAME note, else the sung median; the trace keeps the unsnapped pitch as the pipeline's does, since the corrector's features compare the note with it), snapped to the song's key (tuning and key from the stored sung pitch), then the corrector and the octave fix with the lines' other notes as context. It saves the document first, shows its progress on the button (which then stops it) while the notes it works on pulse (`data-pending` on `roll-note`; dimmed instead with reduced motion), and returns pitches only; the editor applies them as one edit (`applyPitches`), skipping notes moved, resized, repitched or being dragged meanwhile and pitches that didn't change (nothing changed: nothing happens); a result for a chart that was made again meanwhile is dropped. Stop aborts between its stages too (GAME also within), and notes past the vocals' end find nothing. It needs the vocals; models are downloaded as needed.
 - Chart range (beside Auto pitch and in the note menu) uses the ruler range while looping is on, else the selected notes; with neither it says how to choose a range. Its dialog reviews whole-note/grid expansion for the chosen singer, prefills affected lines and preserves edited text. English/German, with no duration, character or line-count cap: the range can cover the whole song. `project.chartRange` returns data only: existing vocals through the chart pipeline's passage mode, with no beat fit, lyric lookup, backing-word removal, golden marking or automatic line splitting. A common 20 ms crop origin and shifted local GAP retain the exact project ticks. Main rechecks chart and source checksums. `chart-range-job.ts` saves first, then guards document identity, synchronous revision and media-update identity before one `doc.edit`; Stop/close and stale or failed results never replace notes. `replaceRange` splits surviving prefix/suffix lines, keeps outside note fields and other singers, and supplies independent new breaks. Undo/Redo restores the exact chart and selection.
 - Duets (`singer-switch.tsx`, `singers.ts`, `singers-view.ts`): a solo chart has Add singer in the transport (the bar at the bottom, after the listening controls); a duet has one chip per singer there. The active singer (`createSingersView`, a view not saved or undone) is where new notes, paste, B and break-lane double-clicks and Chart range's default go; clicking a chip chooses it, and pressing a note still makes its singer active. In the roll and lanes the other singer is dimmed and drawn under the active one's notes (`data-inactive`), so clicks where they overlap land on the active singer. A chip's eye hides a singer: their notes, breaks and lyrics leave the drawn lists (`notes`, `lines`, `breaks` in the screen), so no click, selection, command or tone reaches them; the last one shown can't be hidden, and hiding drops them from the selection. The timeline's length still includes every singer (`allNotes`), even without playable audio. Double-click a chip to rename; right-click it for Show only (or Show both), Rename and Remove; Add singer opens the new chip for its name. Who sings a note is a setting of it, not a command: with notes selected in a duet, Sung by (title bar, and the note menu's submenu) shows their singer (none pressed when both singers' notes are selected) and a click gives them all to that singer. Copy to (note menu) gives the other singer independent copies for a part sung together; there are no linked "both" notes, as in the file format and other editors. Both are `transferNotes`: the original notes and stored break switches go through `insertNotes`, the line-building shared with paste, but without snapping or a song-length cut. Exact timing and `edited` are kept, automatic breaks stay automatic, and two-point breaks keep both endpoints while they fit. Automatic edge breaks are added unless the notes bring theirs or land inside one of the other singer's lines. A transfer is refused where any note would overlap one of the other singer's. A double-click on the break lane adds the break for whichever shown singer has a line there, the active one first. Removing a singer (a chip's context menu; asks when it has notes) deletes its notes or moves them over (overlaps allowed: notes are never lost), then its lines and row; the remaining singer becomes P1. Singer rows are `ChartChange`s too (`index`, `name`; created before their lines, deleted after them; main refuses deleting one that still has lines). Export writes a duet only when both singers have notes (`singingSingers`), else a solo chart with a warning. Imported P3 parts of charts before `#VERSION:1.0.0` become copies in P1 and P2 (`packages/ultrastar`); in a v1 chart P3 is a third singer and is refused. Export names both singers of a duet (`#P1`/`#P2`, the part's name for an unnamed one), as the v1 format requires.
-- The note menu (`note-menu.tsx`, right-click in the roll) has every key's action with its key, so it teaches them. A right-click on a note makes the menu about the selection (`menuOpen`: the note joins it unless it is in it already); on empty space it offers Chart range, Paste and Select all. It shares the keys' actions (`editing.commands`, which also say whether each applies). The roll tells the screen which note was right-clicked on the way up (`onNoteContextMenu`), before the menu's trigger opens it. Its Paste asks main for the clipboard (`pasteFromClipboard`: `{ send: "paste" }` on `CLIPBOARD_CHANNEL`; main sends Paste back with the text, as the Edit menu does), since the page can't read the clipboard. The type items are plain rows with a tick by the name (a check item reserves a tick column on every row).
+- The note menu (`note-menu.tsx`, right-click in the roll) has every key's action with its key, so it teaches them. A right-click on a note makes the menu about the selection (`menuOpen`: the note joins it unless it is in it already); on empty space it offers Chart range, Paste and Select all. It shares the keys' actions (`editing.commands`, which also say whether each applies). The roll tells the screen which note was right-clicked on the way up (`onNoteContextMenu`), before the menu's trigger opens it. Its Paste asks main for the clipboard (`pasteFromClipboard`: `{ send: "paste" }` on `CLIPBOARD_CHANNEL`; main sends Paste back with the text, as the Edit menu does), since the page can't read the clipboard. Golden, Rap and Freestyle are checkbox items and Sung by a radio group, each with its tick by the name. Keys show through the display-only shortcut part fed by `keyOf`: ui-sdk's own item `shortcut` formats keys its way, and a data (`items`) menu would register them on top of the editor's.
 - Listening (`loop.ts`, `tones.ts`, `playback.ts`, the transport): a click on the time ruler moves the playhead, a drag marks a loop range on the grid and turns looping on; its edges are dragged, a double-click removes it (the head lands under the first click, so the playhead's head passes double-clicks on too). L or the loop button turns looping on and off; with notes selected, on loops them. While looping, playing starts at the range from outside it and goes back at its end (`onFrame`). Scrubbing is on the playhead's head, and on its line in the roll with Select (a strip under break grips and notes, as a break's line is; a click there is one on empty space, a double-click adds a note); while paused it is heard (`scrub.ts`): the selected source is fetched and decoded with Web Audio on the first drag (again on the next one if that failed) (so `media://` answers the app's origin with CORS and the CSP's `connect-src` allows it), and each move plays a 90 ms grain there, at most one every 45 ms; held still for 120 ms, it repeats the 40 ms from there every 60 ms until the next move; quiet when the drag ends. It decodes at the output's own rate (22.05 kHz sounded muffled once held). Speed (1×/0.75×/0.5×, a Select) keeps the pitch (`preservesPitch`). Tones (one toggle, off at first, remembered in localStorage like Follow) play the notes as Web Audio tones along with playback, scheduled 0.2 s ahead each frame and restarted after a jump, a pause, a speed change or a change to the notes being played (including hiding or showing a singer). The song's time is what is heard (the element allows for the output's delay) but Web Audio's isn't, so tones start early by the context's `outputLatency` + `baseLatency` (a few hundred ms on Bluetooth), wait until the song's time moves after starting or a seek, and stop at a loop's end; and a short tone when a pitch is dragged, moved with the arrows or drawn (`onPitch`). Rap and freestyle notes have no tone. Volume (inline sliders in the transport): the song (whichever source plays) with mute, and the tones, whose button works like mute (a slider at nothing turns them off; on again restores their volume); remembered in localStorage. The transport groups listening on the left (source, loop, speed, volumes, tones) and the view on the right (sung pitch, waveform, sing along, video, follow, zoom); the view toggles (`ViewToggle`) only show with something to show, and are remembered (`prefs.ts`). Follow (on at first) keeps the page-at-the-edge following; scrolling while playing pauses it until playback starts again, the playhead is moved, or the playhead is back on the page (`onPage`).
 - Versions (`versions-dialog.tsx`, the title bar's Versions button; `electron/project/versions.ts`, `src/lib/editor/versions.ts`): earlier states of the chart kept in the project's `versions` table, chart only (no media, so no backup of the file itself), the way Logic and Ableton keep backups. `project.applyChanges` keeps an automatic one in the edit's transaction before applying it when it is due (`versionBeforeEdit`): the session's first edit ("Before editing"), an edit of `LARGE_EDIT` rows or more (or a fifth of the chart's notes, from `LARGE_EDIT_MIN`) or one that asks (`keepVersion`; "Before <the edit's label>", which the document sends with every save, undo and redo as "Undo …"/"Redo …"; not again for one repeating the edit just before it, or within `LARGE_EVERY_MS` of the previous large edit, so moving every note one arrow press at a time keeps one), or half an hour since the last ("While editing"). One the same as the newest isn't stored again. Automatic ones are thinned like Time Machine's backups (`prune`): the newest `AUTO_KEPT` of the last day, then each calendar day's newest for a week and each week's newest until four weeks back (the computer's calendar days, fixed so a kept one stays kept), nothing older. The user saves named ones (`project.saveVersion`, after `doc.saved()`), and naming an automatic one keeps it until deleted. Restore reads the version (`project.readVersion`) and applies it as one edit (`restoreVersion`: every line and note replaced, singers matched by P1/P2, the song's fields and grid set; notes keep `edited`) with `keepVersion`, so undo takes it back and the chart from before is a version too; the toast's Undo only works while nothing was edited since (`revision`), and a version the same as the chart (`sameAsVersion`) isn't restored. Viewing the list never changes the chart. A version is `EditorChart` as JSON: a change to `EditorChart` needs `readVersion` to read the old shape too, or older versions can no longer be restored.
 - Song details (`song-details-dialog.tsx`, from the song's name in the title bar; there is no Song sidebar any more, and no whole-song "Make the chart" in a project: use Chart range for passages): title, artist, languages, year, genre, edition, creator, tags, duet singers' names, each saved as an edit when left (undoable). Gap (ms, with the timing) works like `#GAP` in the file (`changeGap`): every singer's notes, stored breaks and the medley (beats in the file) move with the grid as one edit, while start, end and preview (audio times in the file) stay, and notes keep `edited`; refused when notes would start before the song or end after the audio. The editor's chart carries the song (`EditorChart.song`, `EditorSong`); tags live in `#TAGS` among the song's other headers (`electron/project/tags.ts`), singer names are a `singer` change. The title bar reads the song from the chart, and the media from `changedMedia` once the artwork changed, since the overview is only read when the project opens and reading it again would start the editor over. Artwork changes run one at a time per project and leave one file per role. Files (`song-files.tsx`): every media file with its size and length; the cover and background always have a row with Change…/Add… and Remove. The cover changes in its own dialog (`song-artwork.tsx`, setup's tiles via `CoverOption`, whose hints are our tooltips, not `title`), which only then looks for covers online; the background from an image file. Main: `electron/project/artwork.ts`, `project.setArtwork` (found cover downloads limited to the cover hosts; a picked file must be an allowed path); not part of undo (the screen keeps the returned media in `changedMedia`). The lyrics the song came with are a collapsible list at the end. Timing (`song-markers.ts`, `song-timing.tsx`): start and end are handles at the ruler's ends (outside dimmed, in the roll too), preview start a flag on the ruler, the medley a band in the overview bar whose edges snap to line starts and ends (every singer's); each dragged and written as one edit (a press that doesn't move is a click: the playhead goes there; loop edges win over them), start and end kept a second apart and inside the song, a start at 0 or an end at the song's end stored as none. Undo cancels marker and loop drags like the others (`cancelGestures`). The dialog sets them to the playhead (the medley to the selected notes' lines), plays from them or clears them, and edits the video offset. The Merge button sits next to the wand.
@@ -355,7 +368,7 @@ resources/icons/          # App icon: icon.svg → icon.png (macOS, with Apple's
 - Shortcuts only where they clearly help (the editor's are listed under The editor). Projects take Enter, Shift+F10 / menu key and Delete
 - No "coming soon" placeholders: show only what exists
 
-### Dev loop (`bun run dev`)
+### Dev loop (`pnpm dev`)
 
 - Renderer edits hot-update through Vite with Solid's refresh (built into the Solid Vite plugin, dev only): a
   component edit keeps the page and other components' state; CSS and token edits apply in place
@@ -364,30 +377,33 @@ resources/icons/          # App icon: icon.svg → icon.png (macOS, with Apple's
   restart, which loads the newest bundle); if only the preload changed, the windows reload instead
 - If Vite doesn't answer within 30 s, or exits (e.g. port 1430 taken), the loop stops with a message and exit
   code 1. Closing the app or Ctrl+C stops Vite, esbuild and Electron
-- `bun run dev -- -- --remote-debugging-port=9333` (from the root) passes flags on to Electron
+- `pnpm dev --remote-debugging-port=9333` (from the root) passes flags on to Electron
 
 ### Testing
 
 - Vitest projects are by extension: `unit` = `src/**/*.test.ts` (node), `ui` = `src/**/*.test.tsx` (jsdom, Solid's
-  browser dev build without HMR wrappers, `tests/setup.ui.ts`), `electron` = `electron/**/*.test.ts` (node).
-  `scripts` = `scripts/**/*.test.ts` (node). `bunx vitest run --project ui` runs one. A `.test.tsx` under `--project unit` prints "No test files found" and exits
+  browser dev build without HMR wrappers, `tests/setup.ui.ts`), `browser` = `src/**/*.browser.test.tsx` (headless Chromium with the app's
+  styles, `tests/setup.browser.ts`), `electron` = `electron/**/*.test.ts` (node).
+  `scripts` = `scripts/**/*.test.ts` (node). `pnpm exec vp test run --project ui` runs one. A `.test.tsx` under `--project unit` prints "No test files found" and exits
   green: that is not a pass
-- Smallest proof first (`bunx vitest run src/lib/youtube.test.ts`), then `bun run test`, then `bun run test:e2e`
+- Smallest proof first (`pnpm exec vp test run src/lib/youtube.test.ts`), then `pnpm test`, then `pnpm test:e2e`
 - Component tests render with `@solidjs/testing-library` (the Solid 2 beta), query by role and accessible name, and
   drive the UI with `@testing-library/user-event`. Don't mock the unit under test; Node tests of main-process code
   mock only `electron` itself
 - Logic worth testing lives in plain modules (`src/lib`, `electron/csp.ts`) so the `unit`/`electron` projects can
   cover it without a DOM; a test that needs a timeout or sleep to pass is wrong
+- Anything that depends on layout, hit testing or pointer capture goes in a `*.browser.test.tsx`, moving the real mouse
+  with `commands.mouse` (`tests/mouse-command.ts`), not into jsdom with a faked `getBoundingClientRect`
 - Effects are tested with `@effect/vitest` (`it.effect`), providing test layers for services
   (`Layer.succeed(AppLog, ...)`) instead of mocking; see `electron/rpc/procedures.test.ts`
 - RPC handlers are tested through the renderer's real client over a Node MessageChannel (`connectClient` in
   `electron/rpc/test-client.ts`), so encoding, errors and cancelling are covered; component tests mock
   `~/lib/native/client` instead
 - Playwright e2e (`e2e/*.spec.ts`) drives the built Electron app; keep it to smoke flows that need the real shell
-- E2e and `bun run shots` launch the app with `TUNESTUDIO_BACKGROUND=1`: the window is never shown and never takes
+- E2e and `pnpm shots` launch the app with `TUNESTUDIO_BACKGROUND=1`: the window is never shown and never takes
   focus (no Dock icon), pages still render for screenshots. `TUNESTUDIO_E2E_SHOW=1` shows it when debugging. Take
   screenshots only when a visual check is actually needed
-- `bun run shots:readme -- <audio>` (after `build`) makes the README's screenshots from a real chart: the public
+- `pnpm shots:readme <audio>` (after `build`) makes the README's screenshots from a real chart: the public
   domain "Amazing Grace" recording named in `e2e/readme-shots.ts` (not committed; download it), imported, separated and
   charted through the audio file flow with the lyrics in the script. It runs online with its own data folder in
   `.local/readme-shots`, seeded with the dev app's models and tools (`TUNESTUDIO_README_MODELS` points elsewhere), keeps
@@ -396,24 +412,36 @@ resources/icons/          # App icon: icon.svg → icon.png (macOS, with Apple's
 - E2e never touches the system clipboard: `stubDesktop` makes main's `clipboard` a string in main (`clipboardText`
   reads it) and gives each page's copy/cut/paste events a DataTransfer of their own, whose text goes to main through
   the preload. Wait for what main did (`expect.poll` on main-process state) rather than sleeping
-- Turbo runs tasks in strict env mode: only listed variables reach them. `apps/studio/turbo.json` passes `TUNESTUDIO_*`
-  to `test`, `test:e2e` and `dev` (so `TUNESTUDIO_CHART_GOLDENS=… bun run test` from the root runs the golden tests);
-  `GGML_NATIVE` is part of the build's hash, and the build's cached outputs include the addon and its GPU libraries. A
-  new variable a task reads goes there too
+- Tasks run uncached and with your whole environment, so `TUNESTUDIO_CHART_GOLDENS=… pnpm test` from the root runs the
+  golden tests
 
-## base-ui-solid
+## ui-sdk
 
-Repros of suspected bugs live in `.repro/` (gitignored): run `bunx vite`, open
-`http://localhost:1430/.repro/<name>.html`, or run `node .repro/run.mjs` with the dev server up. Compare with upstream
-`@base-ui/react` before reporting one: focus guards, for one, hand focus on a frame later in both. No known issues in
-0.3.0.
+`@ui-sdk/solid` is in beta, so pin it with `@ui-sdk/core` at the same exact version and upgrade them together (its
+changelog is `node_modules/@ui-sdk/solid/docs/core.md`'s Changelog). Vite leaves `@ui-sdk/core` out of pre-bundling
+(`vite.config.ts`): a pre-bundled copy apart from the one `@ui-sdk/solid` loads makes its components throw in dev.
+UI tests run ui-sdk in strict mode (`__UI_SDK_STRICT__` in `tests/setup.ui.ts`): its development warnings, like a
+tooltip trigger without a name or on a disabled button, fail the test, so fix the markup rather than the test (a
+disabled button with a tooltip takes `focusableWhenDisabled`; text that may be cut off follows the Tooltip page's
+Truncated Text). jsdom has no popover API or top layer, so the setup also stubs them: UI tests can open and query
+popups, not check their native placement or dismissal (that's for e2e).
+
+Agents: `src/lib/agent.ts` creates the renderer's one bridge (`agent`, `createAgent` from `@ui-sdk/solid/agent`) on
+import; the root screen starts it (`startAgent`: WebMCP's `registerTools`, a no-op without `document.modelContext`)
+and mounts `ConfirmHost` (`ui/alert-dialog.tsx`), the styled confirm `askToConfirm` asks through (ui-sdk's
+`createConfirm`). A step on anything inside `data-agent-confirm="<what it does>"` waits for the person to allow it
+there; the bridge asks, so WebMCP's own `allow` answers yes. Mark what can't be undone (deleting a version, removing the video, cover or
+background, discarding a new project, replacing an export folder); chart edits go through undo, so they aren't marked. Mark only with these three: `data-agent-confirm` (needs
+a person), `data-agent-secret` (an agent may fill it but never read it) and `data-agent-hidden` (agents don't see
+it, like the confirm dialog itself). Agents only see ui-sdk parts, by their accessible names: no plain `<button>`,
+and per-row actions named for their row ("Replace vocals"). Each component test file that checks this creates its
+own `createAgent()` (see `nav-rail.test.tsx`). Repros of suspected bugs live in `.repro/` (gitignored):
+run `pnpm exec vp dev` and open `http://localhost:1430/.repro/<name>.html`. Report them at https://github.com/vercel-labs/ui.
 
 ## Common Gotchas
 
 - Terminals inside Electron-based editors may export `ELECTRON_RUN_AS_NODE=1`; the scripts strip it, clear it when
   running Electron by hand
-- Playwright's Electron driver doesn't connect when run by Bun: `e2e/shots.ts` runs under Node (`bun run shots`
-  does that), tests under `playwright test`
 - Development data lives in `Tune Studio Dev` (userData/logs), releases in `Tune Studio`; `TUNESTUDIO_DATA_DIR`
   moves it (tests use a temp dir, so they never collide with a running copy)
 - Electron downloads its binary on first `require("electron")`, not on install
@@ -423,5 +451,5 @@ Repros of suspected bugs live in `.repro/` (gitignored): run `bunx vite`, open
 ## Pre-PR Checks
 
 ```bash
-bun run lint && bun run format:check && bun run typecheck && bun run test && bun run test:e2e
+pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm test:e2e
 ```

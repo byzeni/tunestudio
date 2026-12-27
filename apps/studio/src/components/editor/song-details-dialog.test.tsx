@@ -1,14 +1,18 @@
-import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { render, screen } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
+import { createAgent } from "@ui-sdk/solid/agent";
 import { createSignal, untrack } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 
 import { testSong } from "~/lib/editor/test-chart";
 import type { EditorSong } from "~/lib/native/types";
 
-import { listFrom, SongDetailsDialog, type SongDetailsSinger, yearFrom } from "./song-details-dialog";
+import { listFrom, SongDetailsDialog, yearFrom } from "./song-details-dialog";
+import type { SongDetailsSinger } from "./song-details-dialog";
 
-function setup(singers: SongDetailsSinger[] = [{ id: 1, index: 1, name: null }]) {
+const agent = createAgent();
+
+function setup(singers: Array<SongDetailsSinger> = [{ id: 1, index: 1, name: null }]) {
   const onChange = vi.fn();
   const onSingerName = vi.fn();
   render(() => (
@@ -23,11 +27,12 @@ function setup(singers: SongDetailsSinger[] = [{ id: 1, index: 1, name: null }])
       onSingerName={onSingerName}
     />
   ));
-  /** Types into a field and leaves it. */
-  const enter = (testid: string, text: string) => {
-    const input = screen.getByTestId(testid) as HTMLInputElement;
-    input.value = text;
-    fireEvent.change(input);
+  const user = userEvent.setup();
+  /** Types over a field and presses Enter. */
+  const enter = async (testid: string, text: string) => {
+    const input = screen.getByTestId(testid);
+    await user.clear(input);
+    await user.type(input, `${text}{Enter}`);
     return input;
   };
   return { onChange, onSingerName, enter };
@@ -48,11 +53,11 @@ describe("song details", () => {
     const { onChange, enter } = setup();
     expect(await screen.findByTestId("song-title")).toHaveValue("Night Signals");
     expect(screen.getByTestId("song-tags")).toHaveValue("live");
-    enter("song-title", "  Day Signals ");
+    await enter("song-title", "  Day Signals ");
     expect(onChange).toHaveBeenLastCalledWith("Change title", { title: "Day Signals" });
-    enter("song-tags", "live, acoustic");
+    await enter("song-tags", "live, acoustic");
     expect(onChange).toHaveBeenLastCalledWith("Change tags", { tags: ["live", "acoustic"] });
-    enter("song-genre", " ");
+    await enter("song-genre", " ");
     expect(onChange).toHaveBeenLastCalledWith("Change genre", { genre: null });
     expect(screen.getByTestId("song-grid")).toHaveTextContent("300 BPM");
     expect(screen.getByText("#COMMENT")).toBeInTheDocument();
@@ -61,12 +66,12 @@ describe("song details", () => {
   it("takes a YouTube link as the song's video, and leaves anything else as it was", async () => {
     const { onChange, enter } = setup();
     expect(await screen.findByTestId("song-youtube")).toHaveValue("");
-    enter("song-youtube", "https://youtu.be/kPBzTxZQG5Q?si=abc");
+    await enter("song-youtube", "https://youtu.be/kPBzTxZQG5Q?si=abc");
     expect(onChange).toHaveBeenLastCalledWith("Change YouTube video", { youtubeId: "kPBzTxZQG5Q" });
     onChange.mockClear();
-    enter("song-youtube", "not a video");
+    await enter("song-youtube", "not a video");
     expect(onChange).not.toHaveBeenCalled();
-    enter("song-youtube", " ");
+    await enter("song-youtube", " ");
     expect(onChange).toHaveBeenLastCalledWith("Change YouTube video", { youtubeId: null });
   });
 
@@ -116,8 +121,8 @@ describe("song details", () => {
   it("puts back a title left empty and a year that isn't one", async () => {
     const { onChange, enter } = setup();
     await screen.findByTestId("song-title");
-    expect(enter("song-title", "  ")).toHaveValue("Night Signals");
-    expect(enter("song-year", "20x4")).toHaveValue("2024");
+    expect(await enter("song-title", "  ")).toHaveValue("Night Signals");
+    expect(await enter("song-year", "20x4")).toHaveValue("2024");
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -127,12 +132,12 @@ describe("song details", () => {
       { id: 2, index: 2, name: "Kai" },
     ]);
     expect(await screen.findByTestId("singer-name-2")).toHaveValue("Kai");
-    enter("singer-name-1", "Mia");
+    await enter("singer-name-1", "Mia");
     expect(onSingerName).toHaveBeenCalledWith(1, "Mia");
   });
 
   it("keeps the singers' fields (and their focus) when their names change", async () => {
-    const [singers, setSingers] = createSignal<SongDetailsSinger[]>([
+    const [singers, setSingers] = createSignal<Array<SongDetailsSinger>>([
       { id: 1, index: 1, name: null },
       { id: 2, index: 2, name: "Kai" },
     ]);
@@ -151,10 +156,64 @@ describe("song details", () => {
       />
     ));
     const second = await screen.findByTestId("singer-name-2");
-    const first = screen.getByTestId("singer-name-1") as HTMLInputElement;
-    first.value = "Mia";
-    fireEvent.change(first);
+    const first = screen.getByTestId("singer-name-1");
+    await userEvent.type(first, "Mia");
+    await userEvent.tab();
     expect(screen.getByTestId("singer-name-2")).toBe(second);
     expect(screen.getByTestId("singer-name-1")).toHaveValue("Mia");
+  });
+
+  it("lets an agent find every field by its name and change it, saved as typing and Enter would", async () => {
+    const [song, setSong] = createSignal<EditorSong>({ ...testSong });
+    const [singers, setSingers] = createSignal<Array<SongDetailsSinger>>([
+      { id: 1, index: 1, name: null },
+      { id: 2, index: 2, name: "Kai" },
+    ]);
+    const onChange = vi.fn((_label: string, patch: Partial<EditorSong>) =>
+      setSong((current) => ({ ...current, ...patch })),
+    );
+    const onSingerName = vi.fn((id: number, name: string | null) =>
+      setSingers((current) => current.map((item) => (item.id === id ? { ...item, name } : item))),
+    );
+    render(() => (
+      <SongDetailsDialog
+        open
+        onOpenChange={() => {}}
+        song={song()}
+        bpm={300}
+        singers={singers()}
+        otherHeaders={[]}
+        onChange={onChange}
+        onSingerName={onSingerName}
+      />
+    ));
+    await screen.findByTestId("song-title");
+    const components = agent.snapshot().filter((entry) => !entry.offPage);
+    for (const entry of components) {
+      expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    }
+    const labels = components.map((entry) => entry.label);
+    for (const label of ["Title", "Artist", "Languages", "Year", "Genre", "Edition", "Creator", "Tags"]) {
+      expect(labels).toContain(label);
+    }
+    expect(labels).toEqual(expect.arrayContaining(["YouTube video", "YouTube audio", "Singer 1", "Singer 2"]));
+
+    const result = await agent.act({
+      steps: [
+        { ref: "Title", action: "setValue", args: ["Day Signals"] },
+        { ref: "Year", action: "setValue", args: ["1999"] },
+        { ref: "Singer 1", action: "setValue", args: ["Mia"] },
+      ],
+    });
+    expect(result.ok, result.error?.message).toBe(true);
+    expect(onChange).toHaveBeenCalledWith("Change title", { title: "Day Signals" });
+    expect(onChange).toHaveBeenCalledWith("Change year", { year: 1999 });
+    expect(onSingerName).toHaveBeenCalledWith(1, "Mia");
+    expect(screen.getByTestId("song-title")).toHaveValue("Day Signals");
+
+    // A title the song can't take goes back, and the agent hears so.
+    const refused = await agent.act({ steps: [{ ref: "Title", action: "setValue", args: [" "] }] });
+    expect(refused.ok).toBe(false);
+    expect(screen.getByTestId("song-title")).toHaveValue("Day Signals");
   });
 });

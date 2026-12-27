@@ -6,7 +6,7 @@ import { Downloads } from "./downloads";
 
 export type { ToolName };
 
-export const TOOL_NAMES: readonly ToolName[] = ["yt-dlp", "quickjs", "ffmpeg"];
+export const TOOL_NAMES: ReadonlyArray<ToolName> = ["yt-dlp", "quickjs", "ffmpeg"];
 
 /** How the tools are named for people. */
 export const TOOL_LABELS: Record<ToolName, string> = { "yt-dlp": "yt-dlp", quickjs: "QuickJS", ffmpeg: "FFmpeg" };
@@ -23,7 +23,7 @@ export interface ToolDownload {
   /** Whether the file is an archive (zip or tar.xz) or the executable itself. */
   readonly archive: boolean;
   /** The executables to install: `from` is the file name inside the archive (ignored otherwise). */
-  readonly executables: readonly { readonly from: string; readonly as: string }[];
+  readonly executables: ReadonlyArray<{ readonly from: string; readonly as: string }>;
   /**
    * Keep the archive's folder holding the executable whole, as `<bundle>/`, for programs that
    * need the files next to them (yt-dlp's "onedir" builds). The executable keeps its name.
@@ -34,7 +34,7 @@ export interface ToolDownload {
 export interface ToolRelease {
   readonly tool: ToolName;
   readonly version: string;
-  readonly downloads: readonly ToolDownload[];
+  readonly downloads: ReadonlyArray<ToolDownload>;
 }
 
 const GitHubRelease = Schema.Struct({
@@ -64,7 +64,9 @@ const zip = (asset: string, executable: string) => ({ asset: `${asset}.zip`, exe
  * 6 to 13 seconds. The macOS one runs on Intel and Apple Silicon.
  */
 export function ytDlpAsset(platform: Platform): { asset: string; executable: string } | undefined {
-  if (platform.os === "darwin") return zip("yt-dlp_macos", "yt-dlp_macos");
+  if (platform.os === "darwin") {
+    return zip("yt-dlp_macos", "yt-dlp_macos");
+  }
   if (platform.os === "win32") {
     return {
       x64: zip("yt-dlp_win", "yt-dlp.exe"),
@@ -83,20 +85,28 @@ export function ytDlpAsset(platform: Platform): { asset: string; executable: str
 
 /** The QuickJS-ng file for a platform. Windows on ARM runs the x64 build. */
 export function quickJsAsset(platform: Platform): string | undefined {
-  if (platform.os === "darwin") return { arm64: "qjs-darwin-arm64", x64: "qjs-darwin-x86_64" }[platform.arch];
+  if (platform.os === "darwin") {
+    return { arm64: "qjs-darwin-arm64", x64: "qjs-darwin-x86_64" }[platform.arch];
+  }
   if (platform.os === "win32") {
     return { x64: "qjs-windows-x86_64.exe", arm64: "qjs-windows-x86_64.exe", ia32: "qjs-windows-x86.exe" }[
       platform.arch
     ];
   }
-  if (platform.os === "linux") return { x64: "qjs-linux-x86_64", arm64: "qjs-linux-aarch64" }[platform.arch];
+  if (platform.os === "linux") {
+    return { x64: "qjs-linux-x86_64", arm64: "qjs-linux-aarch64" }[platform.arch];
+  }
   return undefined;
 }
 
 /** BtbN's name for a platform, for Windows and Linux FFmpeg builds. */
 function btbnTarget(platform: Platform): string | undefined {
-  if (platform.os === "win32") return { x64: "win64", arm64: "winarm64" }[platform.arch];
-  if (platform.os === "linux") return { x64: "linux64", arm64: "linuxarm64" }[platform.arch];
+  if (platform.os === "win32") {
+    return { x64: "win64", arm64: "winarm64" }[platform.arch];
+  }
+  if (platform.os === "linux") {
+    return { x64: "linux64", arm64: "linuxarm64" }[platform.arch];
+  }
   return undefined;
 }
 
@@ -106,7 +116,9 @@ function compareVersions(a: string, b: string): number {
   const right = b.split(".").map(Number);
   for (let index = 0; index < Math.max(left.length, right.length); index++) {
     const difference = (left[index] ?? 0) - (right[index] ?? 0);
-    if (difference !== 0) return difference;
+    if (difference !== 0) {
+      return difference;
+    }
   }
   return 0;
 }
@@ -172,7 +184,7 @@ const githubDownload = (
       sha256,
       archive,
       executables,
-      ...(bundle ? { bundle } : {}),
+      ...(bundle ? { bundle } : null),
     } satisfies ToolDownload;
   });
 
@@ -201,7 +213,9 @@ function findRelease(tool: ToolName, platform: Platform) {
   return Effect.gen(function* () {
     if (tool === "yt-dlp") {
       const found = ytDlpAsset(platform);
-      if (!found) return yield* unsupported(tool, platform);
+      if (!found) {
+        return yield* unsupported(tool, platform);
+      }
       const release = yield* latestGitHub(tool, "yt-dlp/yt-dlp");
       const download = yield* githubDownload(
         tool,
@@ -216,7 +230,9 @@ function findRelease(tool: ToolName, platform: Platform) {
 
     if (tool === "quickjs") {
       const name = quickJsAsset(platform);
-      if (!name) return yield* unsupported(tool, platform);
+      if (!name) {
+        return yield* unsupported(tool, platform);
+      }
       const release = yield* latestGitHub(tool, "quickjs-ng/quickjs");
       const download = yield* githubDownload(tool, release, name, [
         { from: name, as: executableName("qjs", platform) },
@@ -226,7 +242,9 @@ function findRelease(tool: ToolName, platform: Platform) {
 
     if (platform.os === "darwin") {
       const arch = { arm64: "arm64", x64: "amd64" }[platform.arch];
-      if (!arch) return yield* unsupported(tool, platform);
+      if (!arch) {
+        return yield* unsupported(tool, platform);
+      }
       const downloads = yield* Downloads;
       const files = yield* Effect.forEach(["ffmpeg", "ffprobe"], (name) =>
         Effect.gen(function* () {
@@ -256,10 +274,14 @@ function findRelease(tool: ToolName, platform: Platform) {
     }
 
     const target = btbnTarget(platform);
-    if (!target) return yield* unsupported(tool, platform);
+    if (!target) {
+      return yield* unsupported(tool, platform);
+    }
     const release = yield* latestGitHub(tool, "BtbN/FFmpeg-Builds");
     const found = btbnAsset(release, target);
-    if (!found) return yield* unsupported(tool, platform);
+    if (!found) {
+      return yield* unsupported(tool, platform);
+    }
     const download = yield* githubDownload(
       tool,
       release,

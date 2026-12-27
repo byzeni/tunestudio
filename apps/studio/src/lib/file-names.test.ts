@@ -33,7 +33,7 @@ describe("file names", () => {
 describe("project names", () => {
   it("is the file name without its folder and extension", () => {
     expect(projectName("/Music/Tune Studio/Queen - Bohemian Rhapsody.tunestudio")).toBe("Queen - Bohemian Rhapsody");
-    expect(projectName("C:\\Songs\\Queen - Bohemian Rhapsody.tunestudio")).toBe("Queen - Bohemian Rhapsody");
+    expect(projectName(String.raw`C:\Songs\Queen - Bohemian Rhapsody.tunestudio`)).toBe("Queen - Bohemian Rhapsody");
   });
 
   it.each([

@@ -21,10 +21,15 @@ export function readEditorChart(db: Queryable): Effect.Effect<EditorChart, Proje
       .pipe(Effect.orDie);
     const noteRows = yield* db.select().from(notes).orderBy(asc(notes.lineId), asc(notes.position)).pipe(Effect.orDie);
 
-    const linesById = new Map<number, EditorLine & { notes: EditorNote[] }>();
-    const bySinger = new Map<number, EditorLine[]>();
+    const linesById = new Map<number, EditorLine & { notes: Array<EditorNote> }>();
+    const bySinger = new Map<number, Array<EditorLine>>();
     for (const row of lineRows) {
-      const line = { id: row.id, switchStart: row.switchStart, switchEnd: row.switchEnd, notes: [] as EditorNote[] };
+      const line = {
+        id: row.id,
+        switchStart: row.switchStart,
+        switchEnd: row.switchEnd,
+        notes: [] as Array<EditorNote>,
+      };
       linesById.set(row.id, line);
       bySinger.set(row.singerId, [...(bySinger.get(row.singerId) ?? []), line]);
     }
@@ -39,10 +44,11 @@ export function readEditorChart(db: Queryable): Effect.Effect<EditorChart, Proje
         edited: row.edited,
       });
     }
-    const editorSingers: EditorSinger[] = [];
+    const editorSingers: Array<EditorSinger> = [];
     for (const row of singerRows) {
-      if (row.index !== 1 && row.index !== 2)
+      if (row.index !== 1 && row.index !== 2) {
         return yield* new ProjectDamaged({ message: "The project's singers are damaged." });
+      }
       editorSingers.push({ id: row.id, index: row.index, name: row.name, lines: bySinger.get(row.id) ?? [] });
     }
     return {

@@ -9,9 +9,11 @@ import { fakeGameApp, soloChart, syntheticBytes, tempDir, testRuntime, writeSong
 import { nativeHandlers } from "./procedures";
 import { connectClient } from "./test-client";
 
-let cleanups: (() => void | Promise<void>)[] = [];
+let cleanups: Array<() => void | Promise<void>> = [];
 afterEach(async () => {
-  for (const cleanup of cleanups.toReversed()) await cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    await cleanup();
+  }
   cleanups = [];
 });
 
@@ -32,7 +34,7 @@ async function setup() {
 type Rpc = Awaited<ReturnType<typeof setup>>["rpc"];
 
 /** A song imported into a project, open. */
-async function openSong(rpc: Rpc, dir: string, recorded: { answers: (string | null)[] }) {
+async function openSong(rpc: Rpc, dir: string, recorded: { answers: Array<string | null> }) {
   const folder = writeSong(dir, "Song", {
     "song.txt": soloChart(),
     "Test Artist - Night Signals.mp3": syntheticBytes(200_000, 7),
@@ -45,7 +47,9 @@ async function openSong(rpc: Rpc, dir: string, recorded: { answers: (string | nu
   const iterator = await rpc.song.import({ path: folder, includeVideo: false, target });
   for (;;) {
     const next: IteratorResult<Progress, OpenedProject> = await iterator.next();
-    if (next.done) return next.value;
+    if (next.done) {
+      return next.value;
+    }
   }
 }
 
@@ -95,7 +99,9 @@ describe("games", () => {
     const none = await rpc.project.tryInGame({ id: project.id }).catch((error: unknown) => error);
     expect(none).toBeInstanceOf(GameNotFound);
     expect((none as GameNotFound).message).toBe("Tune Studio couldn't find a game. Add one in Settings.");
-    const missing = await rpc.project.tryInGame({ id: project.id, game: "tune-perfect" }).catch((e: unknown) => e);
+    const missing = await rpc.project
+      .tryInGame({ id: project.id, game: "tune-perfect" })
+      .catch((error: unknown) => error);
     expect((missing as GameNotFound).message).toBe("Tune Studio couldn't find Tune Perfect. Choose it in Settings.");
     expect(launched.starts).toEqual([]);
 
@@ -134,7 +140,7 @@ describe("games", () => {
 
     // A chosen app that went away says so when named; without a name, an available game starts instead.
     fs.rmSync(performous, { recursive: true });
-    const gone = await rpc.project.tryInGame({ id: project.id, game: "performous" }).catch((e: unknown) => e);
+    const gone = await rpc.project.tryInGame({ id: project.id, game: "performous" }).catch((error: unknown) => error);
     expect((gone as GameNotFound).message).toBe("Performous isn't where it was chosen. Choose it again in Settings.");
     launched.outcome = { kind: "started" };
     expect((await rpc.project.tryInGame({ id: project.id })).game).toBe("tune-perfect");

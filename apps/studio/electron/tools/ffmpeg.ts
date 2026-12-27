@@ -9,7 +9,8 @@ import { Effect, FileSystem, Path, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { LONGEST_SONG_SECONDS } from "../../src/lib/native/contract";
-import { type FileError, mapFileError } from "../errors";
+import { mapFileError } from "../errors";
+import type { FileError } from "../errors";
 
 /** How a tool run ended: its exit code and everything it wrote to stderr. */
 export interface RunResult {
@@ -26,12 +27,15 @@ export function runningIn(folder: string, separator: string): boolean {
   return [...running.keys()].some((file) => file.startsWith(prefix));
 }
 
-const hold = (files: readonly string[], change: 1 | -1) =>
+const hold = (files: ReadonlyArray<string>, change: 1 | -1) =>
   Effect.sync(() => {
     for (const file of files) {
       const count = (running.get(file) ?? 0) + change;
-      if (count > 0) running.set(file, count);
-      else running.delete(file);
+      if (count > 0) {
+        running.set(file, count);
+      } else {
+        running.delete(file);
+      }
     }
   });
 
@@ -41,9 +45,9 @@ const hold = (files: readonly string[], change: 1 | -1) =>
  */
 export function runTool(
   command: string,
-  args: readonly string[],
+  args: ReadonlyArray<string>,
   onLine: (line: string) => Effect.Effect<void> = () => Effect.void,
-  options: { readonly uses?: readonly string[] } = {},
+  options: { readonly uses?: ReadonlyArray<string> } = {},
 ): Effect.Effect<RunResult, string, ChildProcessSpawner.ChildProcessSpawner> {
   const files = [command, ...(options.uses ?? [])];
   return Effect.acquireUseRelease(
@@ -80,7 +84,7 @@ export function lastLine(stderr: string): string {
 }
 
 /** FFmpeg's (or FFprobe's) input options for `file`: only the local file itself may be read. */
-export function localInput(file: string): string[] {
+export function localInput(file: string): Array<string> {
   return ["-protocol_whitelist", "file", "-i", file];
 }
 
@@ -131,7 +135,9 @@ export function decodeF32<E>(
         String(options.sampleRate),
         raw,
       ]).pipe(Effect.mapError(failed));
-      if (result.code !== 0) return yield* Effect.fail(failed(lastLine(result.stderr)));
+      if (result.code !== 0) {
+        return yield* Effect.fail(failed(lastLine(result.stderr)));
+      }
       const read = yield* fs.readFile(raw).pipe(mapFileError(options.what, "read"));
       // Float32Array needs its start aligned to 4 bytes.
       const bytes = read.byteOffset % 4 === 0 ? read : read.slice();

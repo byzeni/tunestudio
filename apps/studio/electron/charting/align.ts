@@ -51,7 +51,7 @@ export interface WordTiming {
   /** Mean log-probability; closer to 0 is more confident. */
   score: number;
   /** [start, end] of each romanized character, in seconds. */
-  chars: [number, number][];
+  chars: Array<[number, number]>;
 }
 
 interface Segment {
@@ -66,7 +66,7 @@ export function isWord(text: string): boolean {
 }
 
 /** What the aligner sees of one lyric word: no `~`, and "oh–oh–oh" split so one token can't swallow seconds. */
-export function wordParts(word: string): string[] {
+export function wordParts(word: string): Array<string> {
   return word
     .replaceAll("~", "")
     .split(/[-\u2013\u2014]+/u)
@@ -74,7 +74,10 @@ export function wordParts(word: string): string[] {
 }
 
 /** The aligner's targets for a list of words: "<star>" before each word's letters, as preprocess_text makes them. */
-export function alignerTargets(words: readonly string[], language: string): { tokens: string[]; ids: Int32Array } {
+export function alignerTargets(
+  words: ReadonlyArray<string>,
+  language: string,
+): { tokens: Array<string>; ids: Int32Array } {
   const tokens = alignerTokens(words.join(" "), language).flatMap((token) => ["<star>", token]);
   const ids = tokens.flatMap((token) =>
     token === "<star>" ? [VOCAB["<star>"]!] : token.split(" ").flatMap((c) => (c in VOCAB ? [VOCAB[c]!] : [])),
@@ -83,12 +86,14 @@ export function alignerTargets(words: readonly string[], language: string): { to
 }
 
 /** Runs of the same label in a frame path. */
-export function mergeRepeats(path: ArrayLike<number>): Segment[] {
-  const segments: Segment[] = [];
+export function mergeRepeats(path: ArrayLike<number>): Array<Segment> {
+  const segments: Array<Segment> = [];
   let i1 = 0;
   while (i1 < path.length) {
     let i2 = i1;
-    while (i2 < path.length && path[i1] === path[i2]) i2++;
+    while (i2 < path.length && path[i1] === path[i2]) {
+      i2++;
+    }
     segments.push({ label: LABELS[path[i1]!]!, start: i1, end: i2 - 1 });
     i1 = i2;
   }
@@ -96,23 +101,29 @@ export function mergeRepeats(path: ArrayLike<number>): Segment[] {
 }
 
 /** ctc-forced-aligner's `get_spans`: each token's segments, padded with half of the blanks around it. */
-export function getSpans(tokens: readonly string[], segments: readonly Segment[]): Segment[][] {
+export function getSpans(tokens: ReadonlyArray<string>, segments: ReadonlyArray<Segment>): Array<Array<Segment>> {
   const blank = LABELS[BLANK]!;
-  const intervals: [number, number][] = [];
+  const intervals: Array<[number, number]> = [];
   let letter = 0;
   let token = 0;
   let start = 0;
   for (const [index, segment] of segments.entries()) {
     if (token === tokens.length) {
-      if (index !== segments.length - 1 || segment.label !== blank)
+      if (index !== segments.length - 1 || segment.label !== blank) {
         throw new Error("The alignment has segments after its last token.");
+      }
       continue;
     }
     const letters = tokens[token]!.split(" ");
-    if (segment.label === blank) continue;
-    if (segment.label !== letters[letter])
+    if (segment.label === blank) {
+      continue;
+    }
+    if (segment.label !== letters[letter]) {
       throw new Error(`The alignment's ${segment.label} doesn't match ${letters[letter]}.`);
-    if (letter === 0) start = index;
+    }
+    if (letter === 0) {
+      start = index;
+    }
     if (letter === letters.length - 1) {
       letter = 0;
       token++;
@@ -148,20 +159,22 @@ export function getSpans(tokens: readonly string[], segments: readonly Segment[]
 export function timingsFromPath(
   path: ArrayLike<number>,
   scores: Float32Array,
-  words: readonly string[],
+  words: ReadonlyArray<string>,
   language: string,
   stride: number,
   offset: number,
-): WordTiming[] {
+): Array<WordTiming> {
   const { tokens } = alignerTargets(words, language);
   const spans = getSpans(tokens, mergeRepeats(path));
   const toSec = stride / 1000;
   const blank = LABELS[BLANK]!;
-  const out: WordTiming[] = [];
+  const out: Array<WordTiming> = [];
   // preprocess_text's words: the joined words split again (Python's str.split()), "<star>" before each.
   const text = splitWords(words.join(" ")).flatMap((w) => ["<star>", w]);
   text.forEach((word, i) => {
-    if (word === "<star>") return;
+    if (word === "<star>") {
+      return;
+    }
     const span = spans[i]!;
     const chars = span
       .filter((s) => s.label !== blank && s.label !== "|" && s.label !== " ")
@@ -176,10 +189,10 @@ export function timingsFromPath(
 
 /** Join the timings of each word's parts (`wordParts`) back into one timing per lyric word, like `align.align`. */
 export function joinParts(
-  words: readonly string[],
-  parts: readonly string[][],
-  flat: readonly WordTiming[],
-): WordTiming[] {
+  words: ReadonlyArray<string>,
+  parts: ReadonlyArray<Array<string>>,
+  flat: ReadonlyArray<WordTiming>,
+): Array<WordTiming> {
   let i = 0;
   return words.map((word, k) => {
     const pieces = flat.slice(i, i + parts[k]!.length);
@@ -196,7 +209,9 @@ export function joinParts(
 
 /** Start time of the character at `fraction` through the word (0..1), for syllable boundaries. */
 export function timeAt(word: WordTiming, fraction: number): number {
-  if (!word.chars.length) return word.start + fraction * (word.end - word.start);
+  if (!word.chars.length) {
+    return word.start + fraction * (word.end - word.start);
+  }
   const i = Math.min(pyRound(fraction * word.chars.length), word.chars.length - 1);
   return word.chars[i]![0];
 }
@@ -205,8 +220,10 @@ export function timeAt(word: WordTiming, fraction: number): number {
  * Re-place a line's first or last word when it sits far from the rest of the line (in place): the aligner parks an
  * edge word on unrelated sound (a breath, an ad-lib, the intro) seconds away.
  */
-export function pullInEdges(words: WordTiming[], maxGap = 0.8, length = 0.3): void {
-  if (words.length < 2) return;
+export function pullInEdges(words: Array<WordTiming>, maxGap = 0.8, length = 0.3): void {
+  if (words.length < 2) {
+    return;
+  }
   const [first, second] = [words[0]!, words[1]!];
   if (second.start - first.end > maxGap) {
     first.start = Math.max(first.end, second.start - length);
@@ -226,7 +243,7 @@ export function pullInEdges(words: WordTiming[], maxGap = 0.8, length = 0.3): vo
  * the song's loud singing (90th percentile) minus `drop` dB. `midi` and `rms` are the float32 pitch track.
  */
 export function snapToVoice(
-  words: WordTiming[],
+  words: Array<WordTiming>,
   midi: Float32Array,
   rms: Float32Array,
   hop: number,
@@ -239,8 +256,12 @@ export function snapToVoice(
     const a = Math.trunc(w.start / hop);
     const b = Math.min(Math.trunc(w.end / hop), midi.length);
     for (let i = Math.max(a, 0); i < b; i++) {
-      if (!sung(i)) continue;
-      if (i > a) w.start = i * hop;
+      if (!sung(i)) {
+        continue;
+      }
+      if (i > a) {
+        w.start = i * hop;
+      }
       break;
     }
   }

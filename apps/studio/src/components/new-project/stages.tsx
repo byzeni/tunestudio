@@ -63,8 +63,12 @@ export function chartStage(project: NewProject): Stage {
       const draft = project.draft();
       const language = project.songLanguage();
       const lyrics = project.projectLyrics();
-      if (!project.wantsChart() || project.currentChart()) return true;
-      if (!draft || !language || !lyrics) return false;
+      if (!project.wantsChart() || project.currentChart()) {
+        return true;
+      }
+      if (!draft || !language || !lyrics) {
+        return false;
+      }
       // Main forgets the chart it had as soon as a new one is started; so does this side.
       project.setMadeChart(null);
       setMaking(null);
@@ -78,11 +82,13 @@ export function chartStage(project: NewProject): Stage {
           signal,
           setMaking,
         );
-        if (!made) return false;
+        if (!made) {
+          return false;
+        }
         project.setMadeChart(made);
         return true;
-      } catch (failure) {
-        setError(errorMessage(failure));
+      } catch (error_) {
+        setError(errorMessage(error_));
         return false;
       } finally {
         setMaking(undefined);
@@ -120,7 +126,9 @@ const lineCount = (count: number) => `${count} ${count === 1 ? "line" : "lines"}
 /** The lyrics in a few words. */
 function describeLyrics(project: NewProject): string {
   const lyrics = project.projectLyrics();
-  if (!lyrics) return "None. The project starts without lyrics.";
+  if (!lyrics) {
+    return "None. The project starts without lyrics.";
+  }
   const from = { lrclib: "from LRCLIB", whisper: "heard in the song", user: "written by you" }[lyrics.source];
   return `${lineCount(lyrics.lines.length)} ${from}`;
 }
@@ -128,9 +136,15 @@ function describeLyrics(project: NewProject): string {
 /** The cover in a few words. */
 function describeCover(project: NewProject, sourcePicture: string): string {
   const choice = project.coverChoice();
-  if (choice.kind === "none") return "None";
-  if (choice.kind === "thumbnail") return sourcePicture;
-  if (choice.kind === "file") return "Your image";
+  if (choice.kind === "none") {
+    return "None";
+  }
+  if (choice.kind === "thumbnail") {
+    return sourcePicture;
+  }
+  if (choice.kind === "file") {
+    return "Your image";
+  }
   const found = project.covers()?.find((candidate) => candidate.url === choice.url);
   return found?.album ? `The cover of “${found.album}”` : "A cover found online";
 }
@@ -138,9 +152,13 @@ function describeCover(project: NewProject, sourcePicture: string): string {
 /** The media in a few words. */
 function describeMedia(project: NewProject): string {
   const draft = project.draft();
-  if (!draft) return "";
+  if (!draft) {
+    return "";
+  }
   const parts = [`Audio (${formatFileSize(draft.audio.size)})`];
-  if (draft.video) parts.push(`video (${formatFileSize(draft.video.size)})`);
+  if (draft.video) {
+    parts.push(`video (${formatFileSize(draft.video.size)})`);
+  }
   parts.push("the voice separated from the music");
   return parts.join(", ");
 }
@@ -182,7 +200,9 @@ export function finishStage(
   /** Exports the song folder into `folder`, replacing one there only with `replace`. */
   const exportTo = async (folder: string, replace: boolean) => {
     const draft = project.draft();
-    if (!draft) return;
+    if (!draft) {
+      return;
+    }
     setError(null);
     setSaving(null);
     try {
@@ -191,24 +211,24 @@ export function finishStage(
         new AbortController().signal,
         setSaving,
       );
-      if (!result) return;
+      if (!result) {
+        return;
+      }
       if (result.status === "exists") {
         setReplacing({ folder, existing: result.folder });
         return;
       }
       project.markSaved();
-      toast.add({
-        type: "success",
-        title: "Exported for games",
+      toast.success("Exported for games", {
         description: [result.folder, ...result.warnings].join(" "),
-        actionProps: {
-          children: revealLabel,
-          onClick: () => void native.files.reveal({ path: result.folder }).catch(() => {}),
+        action: {
+          label: revealLabel,
+          onAction: () => void native.files.reveal({ path: result.folder }).catch(() => {}),
         },
       });
       options.onExported();
-    } catch (failure) {
-      setError(errorMessage(failure));
+    } catch (error_) {
+      setError(errorMessage(error_));
     } finally {
       setSaving(undefined);
     }
@@ -218,9 +238,11 @@ export function finishStage(
     setError(null);
     try {
       const folder = await native.dialogs.chooseExportFolder();
-      if (folder) await exportTo(folder, false);
-    } catch (failure) {
-      setError(errorMessage(failure));
+      if (folder) {
+        await exportTo(folder, false);
+      }
+    } catch (error_) {
+      setError(errorMessage(error_));
     }
   };
   return {
@@ -234,17 +256,21 @@ export function finishStage(
     run: async (signal) => {
       setError(null);
       const draft = project.draft();
-      if (!draft) return false;
+      if (!draft) {
+        return false;
+      }
       let target: string | null;
       try {
         target = await native.dialogs.chooseProjectLocation({
           name: `${project.artist().trim()} - ${project.title().trim()}`,
         });
-      } catch (failure) {
-        setError(errorMessage(failure));
+      } catch (error_) {
+        setError(errorMessage(error_));
         return false;
       }
-      if (!target || signal.aborted) return false;
+      if (!target || signal.aborted) {
+        return false;
+      }
       setSaving(null);
       try {
         const opened = await follow(
@@ -252,12 +278,14 @@ export function finishStage(
           signal,
           setSaving,
         );
-        if (!opened) return false;
+        if (!opened) {
+          return false;
+        }
         project.markSaved();
         options.onOpened(opened);
         return true;
-      } catch (failure) {
-        setError(errorMessage(failure));
+      } catch (error_) {
+        setError(errorMessage(error_));
         return false;
       } finally {
         setSaving(undefined);

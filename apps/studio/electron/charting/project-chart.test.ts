@@ -70,7 +70,7 @@ describe.skipIf(!goldenSongs().length)("project chart against the PoC's .txt", (
       const chart = toProjectChart(
         {
           grid,
-          lines: (marked!.args_after![0] as (Note & { $type: string })[][]).map((l) => l.map(untagged)),
+          lines: (marked!.args_after![0] as Array<Array<Note & { $type: string }>>).map((l) => l.map(untagged)),
           breaks: Object.values(result.breaks),
           fit: null,
           track: NO_TRACK,

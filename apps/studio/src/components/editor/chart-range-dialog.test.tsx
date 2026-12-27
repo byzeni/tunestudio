@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createChartRangeJob } from "~/lib/editor/chart-range-job";
 import { createChartDocument } from "~/lib/editor/document";
-import { NOTHING, type Selection } from "~/lib/editor/selection";
+import { NOTHING } from "~/lib/editor/selection";
+import type { Selection } from "~/lib/editor/selection";
 import { testNote, testSong } from "~/lib/editor/test-chart";
 import { ChartFailed } from "~/lib/errors";
 import type { ChartRangeInput } from "~/lib/native/contract";
@@ -101,7 +102,7 @@ describe("chart range dialog", () => {
       lines: ["Hello there"],
       language: "de",
     });
-    expect(await screen.findByRole("progressbar")).toHaveAttribute("value", "40");
+    expect(await screen.findByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
     await user.click(screen.getByRole("button", { name: "Stop" }));
     expect(untrack(job.busy)).toBe(false);
     expect(request.mock.calls[0]![1].aborted).toBe(true);

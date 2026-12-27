@@ -18,8 +18,12 @@ const STANDARD_SCHEMES = new Set([`${APP_SCHEME}:`, `${MEDIA_SCHEME}:`]);
  */
 export function originOf(url: string): string | null {
   const parsed = URL.parse(url);
-  if (!parsed) return null;
-  if (parsed.origin !== "null") return parsed.origin;
+  if (!parsed) {
+    return null;
+  }
+  if (parsed.origin !== "null") {
+    return parsed.origin;
+  }
   return STANDARD_SCHEMES.has(parsed.protocol) && parsed.host ? `${parsed.protocol}//${parsed.host}` : null;
 }
 

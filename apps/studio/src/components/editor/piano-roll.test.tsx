@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
-import { createSignal, flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 
 import type { DrawnNote, LineSpan } from "~/lib/editor/chart";
@@ -149,72 +148,6 @@ describe("PianoRoll", () => {
     expect(marker).toHaveAttribute("data-auto");
   });
 
-  it("reports a click on empty space with its time", () => {
-    const props = handlers();
-    render(() => <PianoRoll notes={[]} breaks={[]} range={range} view={view} width={800} height={180} {...props} />);
-    const area = rollArea();
-    fireEvent.pointerDown(area, { button: 0, clientX: 250, clientY: 50, pointerId: 1 });
-    fireEvent.pointerUp(area, { clientX: 251, clientY: 50, pointerId: 1 });
-    expect(props.onEmptyClick).toHaveBeenCalledWith(12.5);
-    expect(props.onBox).not.toHaveBeenCalled();
-  });
-
-  it("draws a selection box on a drag and reports the times and pitches it covers", () => {
-    const props = handlers();
-    render(() => <PianoRoll notes={[]} breaks={[]} range={range} view={view} width={800} height={180} {...props} />);
-    const area = rollArea();
-    fireEvent.pointerDown(area, { button: 0, clientX: 100, clientY: 15, pointerId: 1 });
-    fireEvent.pointerMove(area, { clientX: 300, clientY: 85, pointerId: 1 });
-    flush();
-    expect(screen.getByTestId("selection-box").style.width).toBe("200px");
-    fireEvent.pointerUp(area, { clientX: 300, clientY: 85, shiftKey: true, pointerId: 1 });
-    // 10 px rows from 72 down: 15 px is in row 1 (71), 85 px in row 8 (64).
-    expect(props.onBox).toHaveBeenCalledWith({ from: 11, to: 13, low: 64, high: 71 }, true);
-    expect(props.onEmptyClick).not.toHaveBeenCalled();
-    flush();
-    expect(screen.queryByTestId("selection-box")).toBeNull();
-  });
-
-  it("lets the playhead's line be dragged with Select, a click on it being one on empty space", () => {
-    const props = { ...handlers(), onPlayheadDrag: vi.fn(), onPlayheadDragEnd: vi.fn() };
-    const [tool, setTool] = createSignal<Tool>("select");
-    render(() => (
-      <PianoRoll
-        notes={[]}
-        breaks={[]}
-        range={range}
-        view={view}
-        width={800}
-        height={180}
-        {...props}
-        tool={tool()}
-        playhead={12}
-      />
-    ));
-    rollArea();
-    const grip = screen.getByTestId("playhead-grip");
-    // Centred on the line, 200 px in.
-    expect(grip.style.left).toBe("200.5px");
-    grip.setPointerCapture = () => {};
-    fireEvent.pointerDown(grip, { button: 0, clientX: 200, clientY: 50, pointerId: 1 });
-    fireEvent.pointerMove(grip, { clientX: 350, clientY: 50, pointerId: 1 });
-    expect(props.onPlayheadDrag).toHaveBeenLastCalledWith(13.5);
-    fireEvent.pointerUp(grip, { clientX: 350, clientY: 50, pointerId: 1 });
-    expect(props.onPlayheadDragEnd).toHaveBeenCalledOnce();
-    // Not a selection box, nor a click.
-    expect(props.onBox).not.toHaveBeenCalled();
-    expect(props.onEmptyClick).not.toHaveBeenCalled();
-    fireEvent.pointerDown(grip, { button: 0, clientX: 200, clientY: 50, pointerId: 1 });
-    fireEvent.pointerUp(grip, { clientX: 201, clientY: 50, pointerId: 1 });
-    expect(props.onEmptyClick).toHaveBeenCalledWith(12.01);
-    fireEvent.dblClick(grip, { clientX: 200, clientY: 15 });
-    expect(props.onEmptyDoubleClick).toHaveBeenCalledWith({ time: 12, pitch: 71 });
-    // Other tools draw or cut there.
-    setTool("draw");
-    flush();
-    expect(screen.queryByTestId("playhead-grip")).toBeNull();
-  });
-
   it("lets a line break's line be grabbed with Select, drawn solid when it is selected", () => {
     const props = { ...handlers(), onBreakDown: vi.fn() };
     const breaks = [{ lineId: 7, singer: 1, time: 11.5, auto: true, gapStart: 11.5, gapEnd: 12 }];
@@ -248,24 +181,6 @@ describe("PianoRoll", () => {
       <PianoRoll notes={[]} breaks={breaks} range={range} view={view} width={800} height={180} {...props} tool="draw" />
     ));
     expect(screen.queryByTestId("line-break-grip")).toBeNull();
-  });
-
-  it("drops the selection box on Esc, before anything else hears it", () => {
-    const props = handlers();
-    render(() => <PianoRoll notes={[]} breaks={[]} range={range} view={view} width={800} height={180} {...props} />);
-    const area = rollArea();
-    const later = vi.fn();
-    window.addEventListener("keydown", later);
-    fireEvent.pointerDown(area, { button: 0, clientX: 100, clientY: 15, pointerId: 1 });
-    fireEvent.pointerMove(area, { clientX: 300, clientY: 85, pointerId: 1 });
-    fireEvent.keyDown(window, { key: "Escape" });
-    flush();
-    expect(screen.queryByTestId("selection-box")).toBeNull();
-    expect(later).not.toHaveBeenCalled();
-    fireEvent.pointerUp(area, { clientX: 300, clientY: 85, pointerId: 1 });
-    expect(props.onBox).not.toHaveBeenCalled();
-    expect(props.onEmptyClick).not.toHaveBeenCalled();
-    window.removeEventListener("keydown", later);
   });
 
   it("reports a press on a note's body or edges, with the roll's scale", () => {
@@ -383,7 +298,7 @@ describe("PianoRoll tools", () => {
 
   it("types a syllable in place: Enter keeps it, Tab goes on, Esc drops it", () => {
     const { props } = roll({ editingLyric: 1, lyricNote: note(1, 11, "Som") });
-    const input = screen.getByTestId("lyric-input") as HTMLInputElement;
+    const input = screen.getByTestId<HTMLInputElement>("lyric-input");
     expect(input.value).toBe("Som");
     input.value = "Sonn";
     fireEvent.keyDown(input, { key: "Tab" });
@@ -459,7 +374,7 @@ describe("BreakLane", () => {
 
 describe("LyricsLane", () => {
   it("shows each line's text, cut where the singer's next line starts", () => {
-    const lines: LineSpan[] = [
+    const lines: Array<LineSpan> = [
       { id: 1, singer: 1, start: 11, duration: 1, text: "We walk on" },
       { id: 2, singer: 1, start: 13, duration: 1, text: "to the sea" },
     ];

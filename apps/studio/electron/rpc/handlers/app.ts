@@ -7,7 +7,8 @@ import { Desktop } from "../../services/desktop";
 import { normalizePath } from "../../services/path-grants";
 import { Recents } from "../../services/recents";
 import { AppSettings } from "../../services/settings";
-import { allowedPath, Callers, grant, type GroupHandlers, windowOf } from "./shared";
+import { allowedPath, Callers, grant, windowOf } from "./shared";
+import type { GroupHandlers } from "./shared";
 
 export const appHandlers = {
   "app.log": (input) => AppLog.use((log) => log.write(input.level.toUpperCase(), "renderer", input.message)),

@@ -8,9 +8,12 @@ import { Effect, FileSystem, Path } from "effect";
 
 import { decodeMono } from "../charting/audio";
 import { mapFileError } from "../errors";
-import { orDiskFull, type Queryable } from "./database";
-import { getMedia, type MediaRow, writeMediaToFile } from "./media";
-import { type ANALYSIS_KINDS, analysis } from "./schema";
+import { orDiskFull } from "./database";
+import type { Queryable } from "./database";
+import { getMedia, writeMediaToFile } from "./media";
+import type { MediaRow } from "./media";
+import { analysis } from "./schema";
+import type { ANALYSIS_KINDS } from "./schema";
 
 type Kind = (typeof ANALYSIS_KINDS)[number];
 
@@ -38,7 +41,9 @@ export function readF32Analysis(db: Queryable, which: F32Analysis, input: MediaR
       .orderBy(desc(analysis.id))
       .limit(1)
       .pipe(Effect.orDie);
-    if (!row || row.encoding !== "f32") return null;
+    if (!row || row.encoding !== "f32") {
+      return null;
+    }
     const bytes = Buffer.from(row.data);
     return new Float32Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 4));
   });
@@ -58,7 +63,9 @@ export function writeF32Analysis(
   // One transaction, so the file can't go between the check and the write.
   const write = Effect.gen(function* () {
     const still = yield* getMedia(db, input.id);
-    if (still?.sha256 !== input.sha256) return;
+    if (still?.sha256 !== input.sha256) {
+      return;
+    }
     yield* db
       .delete(analysis)
       .where(and(eq(analysis.kind, which.kind), eq(analysis.inputSha256, input.sha256)))

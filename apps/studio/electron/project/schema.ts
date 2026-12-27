@@ -4,7 +4,7 @@ import { Schema } from "effect";
 
 /*
  * The tables of a `.tunestudio` file (docs/project-format.md). A change needs a migration:
- * edit this file, then run `bun run db:generate`.
+ * edit this file, then run `pnpm db:generate`.
  *
  * Times are seconds, absolute in the main audio. Pitches are MIDI notes (UltraStar + 60).
  * JSON columns are text, decoded with the schemas at the end.

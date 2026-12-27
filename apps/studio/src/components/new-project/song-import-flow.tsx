@@ -7,13 +7,14 @@ import LoaderCircleIcon from "~icons/lucide/loader-circle";
 import TriangleAlertIcon from "~icons/lucide/triangle-alert";
 
 import { Checklist } from "~/components/new-project/checklist";
-import { createFlow, FlowView, type Stage } from "~/components/new-project/flow-runner";
+import { createFlow, FlowView } from "~/components/new-project/flow-runner";
+import type { Stage } from "~/components/new-project/flow-runner";
 import { SummaryRow } from "~/components/new-project/summary";
 import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { Note } from "~/components/ui/note";
 import { ProgressBar } from "~/components/ui/progress-bar";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/ui/select";
+import { Select, SelectContent, SelectTrigger, SelectValue } from "~/components/ui/select";
 import { Switch as Toggle } from "~/components/ui/switch";
 import { formatFileSize } from "~/lib/format";
 import { native } from "~/lib/native/client";
@@ -80,8 +81,11 @@ export function SongImportFlow(props: {
    * the one chosen now (`reading`), is thrown away.
    */
   const keepDraft = (id: string, reading: number) => {
-    if (disposed || reading !== readings) discard(id);
-    else setDraftId(id);
+    if (disposed || reading !== readings) {
+      discard(id);
+    } else {
+      setDraftId(id);
+    }
   };
 
   const inspection = () => {
@@ -98,12 +102,16 @@ export function SongImportFlow(props: {
     }
     setReading({ status: "reading" });
     try {
-      const found = await native.song.inspect({ path: props.path, ...(chart ? { chart } : {}) });
-      if (reading !== readings) return;
+      const found = await native.song.inspect({ path: props.path, ...(chart ? { chart } : null) });
+      if (reading !== readings) {
+        return;
+      }
       setIncludeVideo(found.media.some((file) => file.role === "video" && file.found));
       setReading({ status: "read", inspection: found });
-    } catch (failure) {
-      if (reading === readings) setReading({ status: "failed", message: errorMessage(failure) });
+    } catch (error_) {
+      if (reading === readings) {
+        setReading({ status: "failed", message: errorMessage(error_) });
+      }
     }
   };
   onSettled(() => {
@@ -111,7 +119,9 @@ export function SongImportFlow(props: {
     return () => {
       disposed = true;
       const id = draftId();
-      if (id && !saved) discard(id);
+      if (id && !saved) {
+        discard(id);
+      }
     };
   });
   createEffect(
@@ -128,7 +138,9 @@ export function SongImportFlow(props: {
     run: async (signal) => {
       setError(null);
       const found = inspection();
-      if (!found || hasStems(found) || draftId()) return true;
+      if (!found || hasStems(found) || draftId()) {
+        return true;
+      }
       const reading = readings;
       setModels(await native.models.status().catch(() => null));
       setSeparating(null);
@@ -139,11 +151,13 @@ export function SongImportFlow(props: {
           setSeparating,
           (late) => keepDraft(late.draftId, reading),
         );
-        if (!separated) return false;
+        if (!separated) {
+          return false;
+        }
         keepDraft(separated.draftId, reading);
         return true;
-      } catch (failure) {
-        setError(errorMessage(failure));
+      } catch (error_) {
+        setError(errorMessage(error_));
         return false;
       } finally {
         setSeparating(undefined);
@@ -214,15 +228,19 @@ export function SongImportFlow(props: {
     run: async (signal) => {
       setError(null);
       const found = inspection();
-      if (!found) return false;
+      if (!found) {
+        return false;
+      }
       let target: string | null;
       try {
         target = await native.dialogs.chooseProjectLocation({ name: found.suggestedName });
-      } catch (failure) {
-        setError(errorMessage(failure));
+      } catch (error_) {
+        setError(errorMessage(error_));
         return false;
       }
-      if (!target || signal.aborted) return false;
+      if (!target || signal.aborted) {
+        return false;
+      }
       setSaving(null);
       try {
         const opened = await follow(
@@ -233,19 +251,21 @@ export function SongImportFlow(props: {
                 chart: found.chart,
                 includeVideo: includeVideo(),
                 target,
-                ...(draftId() ? { draftId: draftId()! } : {}),
+                ...(draftId() ? { draftId: draftId()! } : null),
               },
               { signal },
             ),
           signal,
           setSaving,
         );
-        if (!opened) return false;
+        if (!opened) {
+          return false;
+        }
         saved = true;
         props.onOpened(opened);
         return true;
-      } catch (failure) {
-        setError(errorMessage(failure));
+      } catch (error_) {
+        setError(errorMessage(error_));
         return false;
       } finally {
         setSaving(undefined);
@@ -339,18 +359,19 @@ function SongSummary(props: {
             Chart
           </span>
           <Select
+            items={[...props.inspection.charts]}
             value={props.inspection.chart}
             disabled={props.locked}
-            onValueChange={(value: unknown) => {
-              if (typeof value === "string" && value !== props.inspection.chart) props.onChart(value);
+            onValueChange={(value: string | null) => {
+              if (value !== null && value !== props.inspection.chart) {
+                props.onChart(value);
+              }
             }}
           >
             <SelectTrigger class="w-full" aria-labelledby="song-chart">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent>
-              <For each={props.inspection.charts}>{(chart) => <SelectItem value={chart}>{chart}</SelectItem>}</For>
-            </SelectContent>
+            <SelectContent />
           </Select>
         </div>
       </Show>

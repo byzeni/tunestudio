@@ -31,20 +31,26 @@ jobs:
           path: artifacts
           pattern: tunestudio-*
 
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
         with:
-          bun-version-file: package.json
+          package_json_file: package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          # No cache: other jobs can write it, and this one has the signing key.
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       # The app's updater reads the published release's latest.json and trusts it only with this key's signature
       # (apps/studio/electron/updates/). This is the only job that has the key.
       - name: Sign the update feed
         env:
           TUNESTUDIO_UPDATE_KEY: ${{ secrets.TUNESTUDIO_UPDATE_KEY }}
-        run: bun apps/studio/scripts/update-manifest.ts artifacts "$GITHUB_REF_NAME"
+        run: node apps/studio/scripts/update-manifest.ts artifacts "$GITHUB_REF_NAME"
 
       # The changelog lists the commits since the previous release's tag; the first release has none to compare with.
       - name: Find the previous release

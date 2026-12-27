@@ -6,7 +6,8 @@
  * be separated from the song again. None of this is part of undo.
  */
 import type { JSX } from "@solidjs/web";
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createSignal, For, omit, onSettled, Show } from "solid-js";
+import type { ComponentProps } from "solid-js";
 import FileAudioIcon from "~icons/lucide/file-audio";
 import FileVideoIcon from "~icons/lucide/file-video";
 import ImageIcon from "~icons/lucide/image";
@@ -55,19 +56,23 @@ const ROLE_LABELS: Record<MediaRole, string> = {
   background: "Background",
 };
 
-const ORDER: readonly MediaRole[] = ["audio", "vocals", "instrumental", "video", "cover", "background"];
+const ORDER: ReadonlyArray<MediaRole> = ["audio", "vocals", "instrumental", "video", "cover", "background"];
 
 /** How long an audio or video file plays, read from its metadata (without loading it all). */
 function createMediaDuration(media: () => ProjectMedia | null) {
   const [duration, setDuration] = createSignal<number | null>(media()?.duration ?? null);
   onSettled(() => {
     const item = media();
-    if (!item || item.duration !== null || !(item.mime.startsWith("audio/") || item.mime.startsWith("video/"))) return;
+    if (!item || item.duration !== null || !(item.mime.startsWith("audio/") || item.mime.startsWith("video/"))) {
+      return;
+    }
     const probe = document.createElement(item.mime.startsWith("video/") ? "video" : "audio");
     probe.preload = "metadata";
     probe.muted = true;
     const loaded = () => {
-      if (Number.isFinite(probe.duration)) setDuration(probe.duration);
+      if (Number.isFinite(probe.duration)) {
+        setDuration(probe.duration);
+      }
     };
     probe.addEventListener("loadedmetadata", loaded);
     probe.src = item.url;
@@ -106,14 +111,7 @@ function Row(props: { role: MediaRole; media: ProjectMedia | null; actions?: JSX
       <Show when={props.media} fallback={<span class="text-muted-foreground">None</span>}>
         {(media) => (
           <span class="flex min-w-0 items-baseline gap-3">
-            <Tooltip>
-              <TooltipTrigger
-                render={(triggerProps: JSX.HTMLAttributes<HTMLSpanElement>) => (
-                  <FileName {...triggerProps} name={media().fileName} />
-                )}
-              />
-              <TooltipContent>{media().fileName}</TooltipContent>
-            </Tooltip>
+            <FileName name={media().fileName} />
             <span class="shrink-0 font-mono text-[10.5px] text-muted-foreground tabular-nums">
               {formatFileSize(media().size)}
               {duration() === null ? "" : ` · ${formatDuration(duration()!)}`}
@@ -126,16 +124,43 @@ function Row(props: { role: MediaRole; media: ProjectMedia | null; actions?: JSX
   );
 }
 
-function FileName(props: JSX.HTMLAttributes<HTMLSpanElement> & { name: string }) {
+/** A file's name, cut off to fit, with the whole name in a tooltip while it doesn't (ui-sdk's truncated text). */
+function FileName(props: { name: string }) {
+  let text: HTMLSpanElement | undefined;
   return (
-    <span {...props} class="truncate font-mono text-[10.5px] text-foreground">
-      {props.name}
-    </span>
+    <Tooltip
+      type="label"
+      onOpenChange={(open, details) => {
+        if (open && text && text.scrollWidth <= text.clientWidth) {
+          details.cancel();
+        }
+      }}
+    >
+      <TooltipTrigger
+        render={(triggerProps) => (
+          <FileNameButton {...triggerProps} name={props.name} textRef={(element) => (text = element)} />
+        )}
+      />
+      <TooltipContent>{props.name}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function FileNameButton(
+  props: ComponentProps<typeof Button> & { name: string; textRef: (element: HTMLSpanElement) => void },
+) {
+  const rest = omit(props, "name", "textRef");
+  return (
+    <Button {...rest} variant="text">
+      <span ref={props.textRef} class="block min-w-0 truncate font-mono text-[10.5px] text-foreground">
+        {props.name}
+      </span>
+    </Button>
   );
 }
 
 export function SongFiles(props: {
-  media: readonly ProjectMedia[];
+  media: ReadonlyArray<ProjectMedia>;
   actions: ArtworkActions;
   songMedia: MediaActions;
   /** Opens the cover's dialog. */
@@ -149,10 +174,13 @@ export function SongFiles(props: {
   const run = async (role: ArtworkRole, what: "choose" | "remove") => {
     setBusy(role);
     try {
-      if (what === "remove") await props.actions.set(role, { kind: "none" });
-      else {
+      if (what === "remove") {
+        await props.actions.set(role, { kind: "none" });
+      } else {
         const image = await props.actions.chooseImage();
-        if (image) await props.actions.set(role, { kind: "file", path: image.path });
+        if (image) {
+          await props.actions.set(role, { kind: "file", path: image.path });
+        }
       }
     } catch (error) {
       props.actions.onError(`Couldn't change the ${role}`, error);
@@ -162,19 +190,27 @@ export function SongFiles(props: {
   };
   /** The cover has its own dialog; the background is an image file. */
   const change = (role: ArtworkRole) => {
-    if (role === "cover") props.onChangeCover();
-    else void run(role, "choose");
+    if (role === "cover") {
+      props.onChangeCover();
+    } else {
+      void run(role, "choose");
+    }
   };
   /** A file of the user's in the song's, vocals', music's or video's place, or no video. */
   const runMedia = async (role: SongMediaRole, what: "choose" | "remove") => {
     setBusy(role);
     try {
-      if (what === "remove") await props.songMedia.removeVideo();
-      else {
+      if (what === "remove") {
+        await props.songMedia.removeVideo();
+      } else {
         const path = await props.songMedia.chooseFile(role === "video" ? "video" : "audio");
-        if (!path) return;
+        if (!path) {
+          return;
+        }
         await props.songMedia.replace(role, path);
-        if (role === "audio") setAsking(true);
+        if (role === "audio") {
+          setAsking(true);
+        }
       }
     } catch (error) {
       props.songMedia.onError(`Couldn't change the ${ROLE_LABELS[role].toLowerCase()}`, error);
@@ -194,6 +230,7 @@ export function SongFiles(props: {
         variant="outline"
         size="xs"
         disabled={busy() !== null || props.songMedia.separating() !== undefined}
+        aria-label={`${present ? "Replace" : "Add"} ${ROLE_LABELS[role].toLowerCase()}`}
         onClick={() => void runMedia(role, "choose")}
         data-testid={`replace-${role}`}
       >
@@ -204,6 +241,8 @@ export function SongFiles(props: {
           variant="ghost"
           size="xs"
           disabled={busy() !== null}
+          aria-label="Remove video"
+          data-agent-confirm="Removes the video from the project"
           onClick={() => void runMedia(role, "remove")}
           data-testid="remove-video"
         >
@@ -215,7 +254,14 @@ export function SongFiles(props: {
   /** Change (or Add) and Remove, for the cover and background. */
   const artworkActions = (role: ArtworkRole, present: boolean) => (
     <Show when={busy() !== role} fallback={spinner}>
-      <Button variant="outline" size="xs" disabled={busy() !== null} onClick={() => change(role)}>
+      <Button
+        variant="outline"
+        size="xs"
+        disabled={busy() !== null}
+        id={`change-${role}`}
+        aria-label={`${present ? "Change" : "Add"} ${role}`}
+        onClick={() => change(role)}
+      >
         {present ? "Change" : "Add"}
       </Button>
       <Show when={present}>
@@ -223,6 +269,8 @@ export function SongFiles(props: {
           variant="ghost"
           size="xs"
           disabled={busy() !== null}
+          aria-label={`Remove ${role}`}
+          data-agent-confirm={`Removes the song's ${role}`}
           onClick={() => void run(role, "remove")}
           data-testid={`remove-${role}`}
         >
@@ -242,7 +290,7 @@ export function SongFiles(props: {
           {(role) => {
             const artwork = role === "cover" || role === "background";
             const actions = (present: boolean) =>
-              artwork ? artworkActions(role as ArtworkRole, present) : mediaActions(role as SongMediaRole, present);
+              artwork ? artworkActions(role, present) : mediaActions(role, present);
             return (
               <Show
                 when={of(role).length > 0}
@@ -294,18 +342,17 @@ export function SongFiles(props: {
         </div>
       </Show>
       <Dialog open={asking()} onOpenChange={(open: boolean) => setAsking(open)}>
-        <DialogContent class="w-[min(440px,calc(100vw-32px))]" data-testid="separate-question">
+        <DialogContent
+          class="w-[min(440px,calc(100vw-32px))]"
+          closeLabel="Close the question"
+          data-testid="separate-question"
+        >
           <DialogHeader>
             <DialogTitle>Separate the voice from the new song?</DialogTitle>
             <DialogDescription>The vocals and music are still from the old song.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <DialogClose
-              render={(closeProps: JSX.HTMLAttributes<HTMLButtonElement>) => (
-                <Button variant="outline" {...closeProps} />
-              )}
-              data-testid="keep-stems"
-            >
+            <DialogClose render={(closeProps) => <Button variant="outline" {...closeProps} />} data-testid="keep-stems">
               Keep them
             </DialogClose>
             <Button
@@ -315,7 +362,7 @@ export function SongFiles(props: {
               }}
               data-testid="separate-new-song"
             >
-              Separate again
+              Separate the new song
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -42,7 +42,9 @@ async function openMicrophone(): Promise<Microphone> {
     read: (into) => analyser.getFloatTimeDomainData(into),
     sampleRate: context.sampleRate,
     close: () => {
-      for (const track of stream.getTracks()) track.stop();
+      for (const track of stream.getTracks()) {
+        track.stop();
+      }
       void context.close();
     },
   };
@@ -51,17 +53,20 @@ async function openMicrophone(): Promise<Microphone> {
 /** What to say when the microphone can't be had (`start` rejected with `error`). */
 export function microphoneProblem(error: unknown, platform: Platform): string {
   const name = error instanceof DOMException ? error.name : "";
-  if (name === "NotFoundError") return "No microphone was found. Connect one and try again.";
-  if (name === "NotAllowedError")
+  if (name === "NotFoundError") {
+    return "No microphone was found. Connect one and try again.";
+  }
+  if (name === "NotAllowedError") {
     return platform === "macos"
       ? "Allow Tune Studio in System Settings, under Privacy and Security, Microphone."
       : "Allow Tune Studio to use the microphone in your system's privacy settings.";
+  }
   return error instanceof Error ? error.message : String(error);
 }
 
 export function createSingAlong(options: {
   /** The notes sung along to, by start. */
-  notes: () => readonly { start: number; duration: number; pitch: number; type: NoteType }[];
+  notes: () => ReadonlyArray<{ start: number; duration: number; pitch: number; type: NoteType }>;
   /** The song's length (seconds). */
   length: () => number;
   /** Opens the microphone (tests pass their own). */
@@ -70,7 +75,7 @@ export function createSingAlong(options: {
   const [on, setOn] = createSignal(false);
   const [voice, setVoice] = createSignal<SungPitch | null>(null);
   let microphone: Microphone | null = null;
-  let midi: (number | null)[] = [];
+  let midi: Array<number | null> = [];
   /** The value the last frame wrote (a frame comes more often than a value). */
   let lastIndex = -1;
   const samples = new Float32Array(WINDOW);
@@ -83,7 +88,9 @@ export function createSingAlong(options: {
     const from = Math.min(firstFrom(notes, time), notes.length - 1);
     for (let i = from; i >= Math.max(0, from - OVERLAP); i--) {
       const note = notes[i]!;
-      if (note.start <= time && time < note.start + note.duration && voiced(note.type)) return note;
+      if (note.start <= time && time < note.start + note.duration && voiced(note.type)) {
+        return note;
+      }
     }
     return null;
   };
@@ -105,10 +112,14 @@ export function createSingAlong(options: {
 
     /** Starts listening; rejects when the microphone can't be had (`microphoneProblem` says why). */
     async start() {
-      if (microphone) return;
+      if (microphone) {
+        return;
+      }
       const ticket = ++opening;
       const opened = await (options.open ?? openMicrophone)();
-      if (ticket !== opening) return opened.close();
+      if (ticket !== opening) {
+        return opened.close();
+      }
       microphone = opened;
       midi = Array.from({ length: Math.ceil(Math.max(1, options.length()) / HOP) + 1 }, () => null);
       setOn(true);
@@ -118,18 +129,26 @@ export function createSingAlong(options: {
 
     /** A playback frame with the song at `time`, playing at `speed`: what the microphone hears is put where it was sung. */
     frame(time: number, speed = 1) {
-      if (!microphone) return;
+      if (!microphone) {
+        return;
+      }
       const at = time - DELAY * speed;
       const index = Math.round(at / HOP);
-      if (index < 0 || index === lastIndex) return;
+      if (index < 0 || index === lastIndex) {
+        return;
+      }
       lastIndex = index;
       microphone.read(samples);
-      while (midi.length <= index) midi.push(null);
+      while (midi.length <= index) {
+        midi.push(null);
+      }
       const hz = detectPitch(samples, microphone.sampleRate);
       const sung = hz === null ? null : hzToMidi(hz);
       const note = sung === null ? null : noteAt(at);
       const value = sung === null ? null : note ? foldOctave(sung, note.pitch) : sung;
-      if (value === midi[index]) return;
+      if (value === midi[index]) {
+        return;
+      }
       midi[index] = value;
       // A new object, so the roll draws it again (the values are the same array).
       setVoice({ hop: HOP, midi });

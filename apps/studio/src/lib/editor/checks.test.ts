@@ -13,7 +13,7 @@ const line = (id: number, notes: EditorLine["notes"], switchStart: number | null
 });
 
 /** One singer at 300 BPM (a step is 50 ms) from GAP 0. */
-function chart(lines: EditorLine[], song: Partial<EditorChart["song"]> = {}): EditorChart {
+function chart(lines: Array<EditorLine>, song: Partial<EditorChart["song"]> = {}): EditorChart {
   return { bpm: 300, gap: 0, song: { ...testSong, ...song }, singers: [{ id: 1, index: 1, name: null, lines }] };
 }
 

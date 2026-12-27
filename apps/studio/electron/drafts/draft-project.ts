@@ -21,10 +21,12 @@ import { writeChart } from "../project/chart";
 import { orDiskFull, writeMeta } from "../project/database";
 import { readImage } from "../project/images";
 import { writeLyrics } from "../project/lyrics";
-import { type MediaInput, type MediaSource, writeMedia } from "../project/media";
+import { writeMedia } from "../project/media";
+import type { MediaInput, MediaSource } from "../project/media";
 import { writePitch } from "../project/pitch";
 import { Projects } from "../project/projects";
-import { type Draft, type DraftSource, Drafts } from "../services/drafts";
+import { Drafts } from "../services/drafts";
+import type { Draft, DraftSource } from "../services/drafts";
 import { AppSettings } from "../services/settings";
 import { Tools } from "../tools/tools";
 import type { ProjectChart } from "../ultrastar/chart-mapping";
@@ -56,7 +58,9 @@ function sourceDetails(source: DraftSource): { media: MediaSource; importedFrom:
 function downloadedDraft(draftId: string) {
   return Effect.gen(function* () {
     const draft = yield* Drafts.use((drafts) => drafts.get(draftId));
-    if (!draft.media) return yield* new DraftGone({ message: "The song isn't downloaded yet." });
+    if (!draft.media) {
+      return yield* new DraftGone({ message: "The song isn't downloaded yet." });
+    }
     return { ...draft, media: draft.media } satisfies Draft;
   });
 }
@@ -70,9 +74,13 @@ export function listenToDraft(
   return Effect.gen(function* () {
     const draft = yield* downloadedDraft(draftId);
     const vocals = draft.media.vocals;
-    if (!vocals) return yield* new DraftGone({ message: "The voice wasn't separated from the song." });
+    if (!vocals) {
+      return yield* new DraftGone({ message: "The voice wasn't separated from the song." });
+    }
     const { ffmpeg } = (yield* Tools.use((tools) => tools.ensure(["ffmpeg"]))).ffmpeg;
-    if (!ffmpeg) return yield* new VideoDownloadFailed({ message: "The download tools are incomplete. Try again." });
+    if (!ffmpeg) {
+      return yield* new VideoDownloadFailed({ message: "The download tools are incomplete. Try again." });
+    }
     return yield* listenToVocals({ ffmpeg, vocals, folder: draft.folder, ...heard }, onProgress);
   });
 }
@@ -84,7 +92,7 @@ export function listenToDraft(
 export function makeDraftChart(
   input: {
     draftId: string;
-    lines: readonly { start: number | null; text: string }[];
+    lines: ReadonlyArray<{ start: number | null; text: string }>;
     source?: "lrclib" | "whisper" | "user";
     language: string;
   },
@@ -95,7 +103,9 @@ export function makeDraftChart(
     const draft = yield* downloadedDraft(input.draftId);
     yield* drafts.setChart(draft.id, null);
     const language = chartLanguage([languageName(input.language)]);
-    if (typeof language === "string") return yield* new ChartFailed({ message: language });
+    if (typeof language === "string") {
+      return yield* new ChartFailed({ message: language });
+    }
     if (!draft.media.vocals) {
       return yield* new ChartFailed({
         message: "The voice wasn't separated from the song, so there is nothing to chart.",
@@ -145,7 +155,9 @@ export function createDraftProject(
       let made = null;
       let madePitch: Float32Array | null = null;
       if (input.chart === "made") {
-        if (!draft.chart) return yield* new ChartOutdated({ message: "The chart wasn't made. Make it again." });
+        if (!draft.chart) {
+          return yield* new ChartOutdated({ message: "The chart wasn't made. Make it again." });
+        }
         if (draft.chart.madeFrom !== chartInputsKey(input.lyrics?.lines, input.language)) {
           return yield* new ChartOutdated({
             message: "The lyrics or the language changed after the chart was made. Make it again.",
@@ -156,7 +168,7 @@ export function createDraftProject(
       }
 
       const name = songFileName(input.artist, input.title);
-      const files: MediaInput[] = [
+      const files: Array<MediaInput> = [
         { path: media.audio, role: "audio", fileName: `${name}${path.extname(media.audio)}`, source: source.media },
       ];
       if (media.vocals) {
@@ -188,7 +200,9 @@ export function createDraftProject(
         : [];
       let cover: string | null = null;
       let coverUrl: string | null = null;
-      if (input.cover.kind === "thumbnail") cover = media.cover;
+      if (input.cover.kind === "thumbnail") {
+        cover = media.cover;
+      }
       if (input.cover.kind === "file") {
         const image = yield* readImage(input.cover.path);
         cover = path.join(folder, `chosen-cover${image.extension}`);
@@ -197,7 +211,9 @@ export function createDraftProject(
       if (input.cover.kind === "found") {
         yield* onProgress({ step: "Downloading the cover", done: 0, total: 0 });
         cover = yield* downloadCover(input.cover.url, folder);
-        if (cover) coverUrl = coverTagUrl(input.cover.url);
+        if (cover) {
+          coverUrl = coverTagUrl(input.cover.url);
+        }
         if (!cover) {
           cover = media.cover;
           warnings.push(
@@ -270,15 +286,17 @@ export function createDraftProject(
               yield* writeLyrics(db, row, input.lyrics).pipe(orDiskFull);
             }
             // The pitch the chart was made from, for the editor (a chart left empty has none yet).
-            if (file.role === "vocals" && madePitch) yield* writePitch(db, row, madePitch);
+            if (file.role === "vocals" && madePitch) {
+              yield* writePitch(db, row, madePitch);
+            }
           }
         }),
       );
       yield* drafts.discard(draft.id);
       yield* rememberChoices({
-        ...(input.language ? { language: input.language } : {}),
+        ...(input.language ? { language: input.language } : null),
         // Only a made chart says whether golden notes were wanted.
-        ...(made && input.goldenNotes !== undefined ? { goldenNotes: input.goldenNotes } : {}),
+        ...(made && input.goldenNotes !== undefined ? { goldenNotes: input.goldenNotes } : null),
       });
       return session;
     }),
@@ -339,6 +357,8 @@ function withoutGolden(chart: ProjectChart): ProjectChart {
 
 /** Offers this project's language and golden notes choice first for the next one; not being able to save that doesn't matter. */
 function rememberChoices(change: Partial<Settings["newProject"]>) {
-  if (Object.keys(change).length === 0) return Effect.void;
+  if (Object.keys(change).length === 0) {
+    return Effect.void;
+  }
   return AppSettings.use((stored) => stored.remember(change)).pipe(Effect.ignore);
 }

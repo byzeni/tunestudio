@@ -1,11 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import type { BuildOptions } from "esbuild";
 import * as esbuild from "esbuild";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(import.meta.dirname, "..");
 
 /** Bundles the Electron main process and preload script to CommonJS in `dist-electron/`. */
 export const electronBuildOptions: BuildOptions = {

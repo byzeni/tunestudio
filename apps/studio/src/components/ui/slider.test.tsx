@@ -13,16 +13,16 @@ describe("Slider", () => {
         max={100}
         value={value()}
         getAriaLabel={() => "Volume"}
-        onValueChange={(next: number | readonly number[]) => setValue(typeof next === "number" ? next : next[0]!)}
+        onValueChange={(next: number | ReadonlyArray<number>) => setValue(typeof next === "number" ? next : next[0]!)}
       />
     ));
     const thumb = screen.getByLabelText("Volume");
     setValue(20);
     flush();
     expect(screen.getByLabelText("Volume")).toBe(thumb);
-    expect(thumb).toHaveAttribute("aria-valuenow", "20");
+    expect(thumb).toHaveValue("20");
     fireEvent.keyDown(thumb, { key: "ArrowLeft" });
     flush();
-    expect(thumb).toHaveAttribute("aria-valuenow", "19");
+    expect(thumb).toHaveValue("19");
   });
 });

@@ -19,13 +19,21 @@ let scratch = new Float32Array(0);
 /** The pitch (Hz) of `samples`, or null where nothing clear is sung. */
 export function detectPitch(samples: Float32Array, sampleRate: number): number | null {
   let energy = 0;
-  for (const sample of samples) energy += sample * sample;
-  if (Math.sqrt(energy / samples.length) < QUIET) return null;
+  for (const sample of samples) {
+    energy += sample * sample;
+  }
+  if (Math.sqrt(energy / samples.length) < QUIET) {
+    return null;
+  }
   const shortest = Math.floor(sampleRate / HIGHEST_HZ);
   const longest = Math.min(Math.floor(sampleRate / LOWEST_HZ), Math.floor(samples.length / 2));
-  if (longest <= shortest) return null;
+  if (longest <= shortest) {
+    return null;
+  }
   const window = samples.length - longest;
-  if (scratch.length < longest + 1) scratch = new Float32Array(longest + 1);
+  if (scratch.length < longest + 1) {
+    scratch = new Float32Array(longest + 1);
+  }
   const normalized = scratch;
   // The difference of the stretch with itself `lag` samples later, normalized by its running mean. The first dip
   // under `CLARITY` is the period: once past its bottom, longer lags aren't needed.
@@ -42,14 +50,19 @@ export function detectPitch(samples: Float32Array, sampleRate: number): number |
     running += difference;
     normalized[lag] = running === 0 ? 1 : (difference * lag) / running;
     if (dip < 0) {
-      if (lag >= shortest && normalized[lag]! < CLARITY) dip = lag;
-    } else if (normalized[lag]! < normalized[dip]!) dip = lag;
-    else {
+      if (lag >= shortest && normalized[lag]! < CLARITY) {
+        dip = lag;
+      }
+    } else if (normalized[lag]! < normalized[dip]!) {
+      dip = lag;
+    } else {
       last = lag;
       break;
     }
   }
-  if (dip < 0) return null;
+  if (dip < 0) {
+    return null;
+  }
   // The bottom of that dip, refined between samples.
   const before = normalized[dip - 1]!;
   const at = normalized[dip]!;

@@ -8,9 +8,11 @@ import { APP_ID } from "../identity";
 import { infoPlist, tempDir } from "../testing";
 import { apply, installation, prepare } from "./install";
 
-let cleanups: (() => void)[] = [];
+let cleanups: Array<() => void> = [];
 afterEach(() => {
-  for (const cleanup of cleanups.toReversed()) cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    cleanup();
+  }
   cleanups = [];
 });
 
@@ -75,7 +77,7 @@ describe.skipIf(process.platform !== "darwin")("installing on macOS", () => {
     fs.mkdirSync(work);
     const staged = await prepare({ kind: "macos", bundle: installed }, archive(dir, "0.3.0"), work);
 
-    const later: string[] = [];
+    const later: Array<string> = [];
     apply(staged, (error) => expect.unreachable(error.message), { afterExit: (script) => void later.push(script) });
     expect(execFileSync(path.join(installed, "Contents", "MacOS", "Tune Studio"), { encoding: "utf8" })).toBe(
       "0.3.0\n",

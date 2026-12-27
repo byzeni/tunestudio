@@ -15,7 +15,9 @@ export function createSingersView(chart: () => EditorChart) {
   /** The hidden singers that exist; never every singer, and none in a solo chart. */
   const hidden = createMemo<ReadonlySet<SingerIndex>>(() => {
     const singers = chart().singers;
-    if (singers.length < 2) return new Set();
+    if (singers.length < 2) {
+      return new Set();
+    }
     const present = singers.filter((singer) => hiddenSet().has(singer.index)).map((singer) => singer.index);
     return new Set(present.length < singers.length ? present : []);
   });
@@ -24,7 +26,9 @@ export function createSingersView(chart: () => EditorChart) {
   createEffect(
     () => chart().singers.length,
     (next) => {
-      if (next > count) setHiddenSet(new Set<SingerIndex>());
+      if (next > count) {
+        setHiddenSet(new Set<SingerIndex>());
+      }
       count = next;
     },
   );
@@ -43,20 +47,29 @@ export function createSingersView(chart: () => EditorChart) {
     choose(singer: number) {
       const next: SingerIndex = singer === 2 ? 2 : 1;
       setChosen(next);
-      if (hiddenSet().has(next)) setHiddenSet(new Set([...hiddenSet()].filter((item) => item !== next)));
+      if (hiddenSet().has(next)) {
+        setHiddenSet(new Set([...hiddenSet()].filter((item) => item !== next)));
+      }
     },
     isHidden: (singer: number) => hidden().has(singer as SingerIndex),
     /** Hides or shows a singer. The last one shown can't be hidden; hiding the active one makes the other active. */
     setHidden(singer: SingerIndex, hide: boolean) {
       const next = new Set(hiddenSet());
-      if (hide) next.add(singer);
-      else next.delete(singer);
+      if (hide) {
+        next.add(singer);
+      } else {
+        next.delete(singer);
+      }
       const singers = chart().singers;
-      if (hide && singers.every((item) => item.index === singer || next.has(item.index))) return;
+      if (hide && singers.every((item) => item.index === singer || next.has(item.index))) {
+        return;
+      }
       setHiddenSet(next);
       if (hide && index() === singer) {
         const other = singers.find((item) => !next.has(item.index));
-        if (other) setChosen(other.index);
+        if (other) {
+          setChosen(other.index);
+        }
       }
     },
     /** Shows only this singer, and makes it active. */

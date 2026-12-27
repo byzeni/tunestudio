@@ -17,9 +17,9 @@ describe("formatRelativeTime", () => {
     expect(formatRelativeTime(ago(12 * 60), now)).toBe("12 minutes ago");
     expect(formatRelativeTime(ago(3 * 3600), now)).toBe("3 hours ago");
     expect(formatRelativeTime(ago(24 * 3600), now)).toBe("Yesterday");
-    expect(formatRelativeTime(ago(3 * 86400), now)).toBe("3 days ago");
-    expect(formatRelativeTime(ago(7 * 86400), now)).toBe("Last week");
-    expect(formatRelativeTime(ago(21 * 86400), now)).toBe("3 weeks ago");
+    expect(formatRelativeTime(ago(3 * 86_400), now)).toBe("3 days ago");
+    expect(formatRelativeTime(ago(7 * 86_400), now)).toBe("Last week");
+    expect(formatRelativeTime(ago(21 * 86_400), now)).toBe("3 weeks ago");
   });
 
   it("switches to a date from two months on, with the year only when it differs", () => {

@@ -7,7 +7,7 @@ class FakeContext {
   currentTime = 0;
   state = "running";
   destination = {};
-  grains: { offset: number; length: number; stop: number | null }[] = [];
+  grains: Array<{ offset: number; length: number; stop: number | null }> = [];
   createGain() {
     const param = {
       value: 1,
@@ -39,7 +39,7 @@ function setup() {
   const context = new FakeContext();
   let time = 1000;
   let url = "media://s/1";
-  const loads: string[] = [];
+  const loads: Array<string> = [];
   let finish: (ok?: boolean) => void = () => {};
   const scrub = createScrub({
     url: () => url,

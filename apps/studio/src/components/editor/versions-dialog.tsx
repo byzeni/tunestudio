@@ -3,7 +3,6 @@
  * first edit of a session, before large edits and every half hour, plus the ones the user saves and names. Restoring
  * one is an edit like any other (undo takes it back), and the chart from before it is kept as a version too.
  */
-import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import EllipsisIcon from "~icons/lucide/ellipsis";
 import PencilIcon from "~icons/lucide/pencil";
@@ -22,6 +21,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuItemIcon,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { Input } from "~/components/ui/input";
@@ -30,7 +30,7 @@ import type { ChartVersion } from "~/lib/native/types";
 
 export interface VersionActions {
   /** The versions, newest first. */
-  list: () => Promise<readonly ChartVersion[]>;
+  list: () => Promise<ReadonlyArray<ChartVersion>>;
   /** Keeps the chart as it is now, named `name`. */
   save: (name: string) => Promise<void>;
   restore: (version: ChartVersion) => Promise<void>;
@@ -45,7 +45,9 @@ const plural = (count: number, word: string) => `${formatNumber(count)} ${word}$
 function NameField(props: { value: string; onDone: (name: string | null) => void }) {
   let done = false;
   const finish = (name: string | null) => {
-    if (done) return;
+    if (done) {
+      return;
+    }
     done = true;
     props.onDone(name);
   };
@@ -55,9 +57,11 @@ function NameField(props: { value: string; onDone: (name: string | null) => void
       aria-label="Version name"
       maxlength={100}
       ref={(element) => queueMicrotask(() => element.select())}
+      onCommit={(text) => finish(text.trim() || null)}
       onKeyDown={(event) => {
-        if (event.key === "Enter") finish(event.currentTarget.value.trim() || null);
-        else if (event.key === "Escape") {
+        if (event.key === "Enter") {
+          finish(event.currentTarget.value.trim() || null);
+        } else if (event.key === "Escape") {
           // The dialog would close on Esc too.
           event.stopPropagation();
           finish(null);
@@ -78,6 +82,18 @@ function VersionRow(props: {
   run: (title: string, work: () => Promise<void>) => Promise<void>;
 }) {
   const [renaming, setRenaming] = createSignal(false);
+  const rename = (name: string) => {
+    const { actions, version } = props;
+    void props.run("Couldn't rename the version", () => actions.rename(version, name));
+  };
+  const restore = () => {
+    const { actions, version } = props;
+    void props.run("Couldn't restore the version", () => actions.restore(version));
+  };
+  const remove = () => {
+    const { actions, version } = props;
+    void props.run("Couldn't delete the version", () => actions.remove(version));
+  };
   return (
     <li class="flex items-center gap-3 border-b border-popover-line py-2.5 last:border-b-0" data-testid="version">
       <div class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -98,7 +114,7 @@ function VersionRow(props: {
               setRenaming(false);
               // Naming an automatic version keeps it, even under the name it had.
               if (name && (name !== props.version.label || props.version.kind === "auto")) {
-                void props.run("Couldn't rename the version", () => props.actions.rename(props.version, name));
+                rename(name);
               }
             }}
           />
@@ -108,39 +124,33 @@ function VersionRow(props: {
           {plural(props.version.lines, "line")}
         </span>
       </div>
-      <Button
-        variant="outline"
-        size="xs"
-        disabled={props.busy}
-        onClick={() => void props.run("Couldn't restore the version", () => props.actions.restore(props.version))}
-        data-testid="restore-version"
-      >
+      <Button variant="outline" size="xs" disabled={props.busy} onClick={restore} data-testid="restore-version">
         Restore
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={(triggerProps: JSX.HTMLAttributes<HTMLButtonElement>) => (
-            <Button
-              {...triggerProps}
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`More for “${props.version.label}”`}
-              disabled={props.busy}
-            >
+          disabled={props.busy}
+          render={(triggerProps) => (
+            <Button {...triggerProps} variant="ghost" size="icon-sm" aria-label={`More for “${props.version.label}”`}>
               <EllipsisIcon />
             </Button>
           )}
         />
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => setRenaming(true)}>
-            <PencilIcon />
+          <DropdownMenuItem onSelect={() => setRenaming(true)}>
+            <DropdownMenuItemIcon>
+              <PencilIcon />
+            </DropdownMenuItemIcon>
             {props.version.kind === "named" ? "Rename" : "Name and keep"}
           </DropdownMenuItem>
           <DropdownMenuItem
-            variant="destructive"
-            onClick={() => void props.run("Couldn't delete the version", () => props.actions.remove(props.version))}
+            destructive
+            data-agent-confirm={`Deletes the version “${props.version.label}” for good`}
+            onSelect={remove}
           >
-            <Trash2Icon />
+            <DropdownMenuItemIcon>
+              <Trash2Icon />
+            </DropdownMenuItemIcon>
             Delete
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -154,7 +164,7 @@ export function VersionsDialog(props: {
   onOpenChange: (open: boolean) => void;
   actions: VersionActions;
 }) {
-  const [versions, setVersions] = createSignal<readonly ChartVersion[] | null>(null);
+  const [versions, setVersions] = createSignal<ReadonlyArray<ChartVersion> | null>(null);
   const [name, setName] = createSignal("");
   const [saving, setSaving] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
@@ -168,7 +178,9 @@ export function VersionsDialog(props: {
   createEffect(
     () => props.open,
     (open) => {
-      if (open) void refresh();
+      if (open) {
+        void refresh();
+      }
     },
   );
   const run = async (title: string, work: () => Promise<void>) => {
@@ -184,7 +196,9 @@ export function VersionsDialog(props: {
   };
   const save = async () => {
     const trimmed = name().trim();
-    if (!trimmed || saving()) return;
+    if (!trimmed || saving()) {
+      return;
+    }
     setSaving(true);
     try {
       await props.actions.save(trimmed);
@@ -219,7 +233,7 @@ export function VersionsDialog(props: {
               placeholder="Name the chart as it is now"
               aria-label="New version's name"
               maxlength={100}
-              onInput={(event) => setName(event.currentTarget.value)}
+              onValueChange={setName}
               data-testid="new-version-name"
             />
             <Button type="submit" size="sm" disabled={!name().trim() || saving()} data-testid="save-version">

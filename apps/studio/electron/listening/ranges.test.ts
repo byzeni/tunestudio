@@ -5,13 +5,16 @@ import { voicedRanges } from "./ranges";
 const RATE = 16_000;
 
 /** Mono audio from parts: seconds of silence (null) or of a tone at `level` (0 to 1). */
-function audio(parts: [seconds: number, level: number | null][]): Float32Array {
+function audio(parts: Array<[seconds: number, level: number | null]>): Float32Array {
   const samples = new Float32Array(Math.round(parts.reduce((sum, [seconds]) => sum + seconds, 0) * RATE));
   let at = 0;
   for (const [seconds, level] of parts) {
     const count = Math.round(seconds * RATE);
-    if (level !== null)
-      for (let i = 0; i < count; i++) samples[at + i] = level * Math.sin((2 * Math.PI * 220 * i) / RATE);
+    if (level !== null) {
+      for (let i = 0; i < count; i++) {
+        samples[at + i] = level * Math.sin((2 * Math.PI * 220 * i) / RATE);
+      }
+    }
     at += count;
   }
   return samples;
@@ -68,7 +71,9 @@ describe("voicedRanges", () => {
     expect(ranges[0]!.end).toBeLessThanOrEqual(25.4);
     expect(ranges[1]!.start).toBe(ranges[0]!.end);
     expect(ranges[1]!.end).toBeCloseTo(45.4, 1);
-    for (const range of ranges) expect(range.end - range.start).toBeLessThanOrEqual(28);
+    for (const range of ranges) {
+      expect(range.end - range.start).toBeLessThanOrEqual(28);
+    }
   });
 
   it("finds nothing in silence", () => {

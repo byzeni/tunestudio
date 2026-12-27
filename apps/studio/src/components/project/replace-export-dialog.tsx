@@ -1,4 +1,3 @@
-import type { JSX } from "@solidjs/web";
 import { createMemo } from "solid-js";
 
 import { Button } from "~/components/ui/button";
@@ -27,7 +26,9 @@ export function ReplaceExportDialog(props: {
     <Dialog
       open={props.target !== null}
       onOpenChange={(open: boolean) => {
-        if (!open) props.onCancel();
+        if (!open) {
+          props.onCancel();
+        }
       }}
     >
       <DialogContent class="w-[min(480px,calc(100vw-32px))]" data-testid="replace-export">
@@ -45,18 +46,17 @@ export function ReplaceExportDialog(props: {
           </p>
         </DialogBody>
         <DialogFooter>
-          <DialogClose
-            render={(closeProps: JSX.HTMLAttributes<HTMLButtonElement>) => <Button variant="outline" {...closeProps} />}
-          >
-            Cancel
-          </DialogClose>
+          <DialogClose render={(closeProps) => <Button variant="outline" {...closeProps} />}>Cancel</DialogClose>
           <Button
             variant="destructive"
             onClick={() => {
               const target = props.target;
-              if (target) props.onReplace(target.folder);
+              if (target) {
+                props.onReplace(target.folder);
+              }
             }}
             data-testid="confirm-replace"
+            data-agent-confirm={`Replaces the folder “${name()}” with this export`}
           >
             Replace
           </Button>

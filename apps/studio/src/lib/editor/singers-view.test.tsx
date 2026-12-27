@@ -7,7 +7,7 @@ import { createSingersView } from "./singers-view";
 import { testSong } from "./test-chart";
 
 const singer = (id: number, index: 1 | 2) => ({ id, index, name: null, lines: [] });
-const chartOf = (...singers: ReturnType<typeof singer>[]): EditorChart => ({
+const chartOf = (...singers: Array<ReturnType<typeof singer>>): EditorChart => ({
   bpm: 300,
   gap: 0,
   song: testSong,

@@ -18,7 +18,9 @@ describe("lyricsLines", () => {
     expect(lines.at(-1)).toMatchObject({ end: 24.4 });
     for (const [index, line] of lines.entries()) {
       expect(line.end).toBeGreaterThan(line.start);
-      if (index > 0) expect(line.start).toBe(lines[index - 1]!.end);
+      if (index > 0) {
+        expect(line.start).toBe(lines[index - 1]!.end);
+      }
     }
   });
 

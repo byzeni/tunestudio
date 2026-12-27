@@ -26,13 +26,20 @@ const chart: EditorChart = {
 
 function setup() {
   const doc = createRoot(() => {
-    const [selection, setSelection] = createSignal<number[]>([]);
-    return createChartDocument<number[]>({ chart, save: async () => {}, onFailed: () => {}, selection, setSelection });
+    const [selection, setSelection] = createSignal<Array<number>>([]);
+    return createChartDocument<Array<number>>({
+      chart,
+      save: async () => {},
+      onFailed: () => {},
+      selection,
+      setSelection,
+    });
   });
   /** Syllables arrive when the test says. */
   let answer: (() => void) | undefined;
   const syllabify = vi.fn(
-    (words: string[]) => new Promise<string[][]>((resolve) => (answer = () => resolve(words.map((word) => [word])))),
+    (words: Array<string>) =>
+      new Promise<Array<Array<string>>>((resolve) => (answer = () => resolve(words.map((word) => [word])))),
   );
   const onRefused = vi.fn();
   const lines = createRoot(() =>

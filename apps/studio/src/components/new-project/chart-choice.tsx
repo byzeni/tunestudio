@@ -1,7 +1,7 @@
 import { Show } from "solid-js";
 
 import { Checkbox } from "~/components/ui/checkbox";
-import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
+import { SegmentedControl, SegmentedControlItem } from "~/components/ui/segmented-control";
 import { CHECKED_CHART_LANGUAGES, languageName } from "~/lib/languages";
 import type { Progress, MadeChart } from "~/lib/native/types";
 import { chartTasks } from "~/lib/steps";
@@ -11,15 +11,20 @@ import { LanguageSelect } from "./language-select";
 
 /** Why a chart can't be made for the project, or null when it can. */
 export function chartUnavailable(language: string | null, hasLyrics: boolean): string | null {
-  if (!hasLyrics)
+  if (!hasLyrics) {
     return "There are no lyrics to make it from. Go back to add them, or chart the song yourself in the editor.";
-  if (language === null) return "Choose the language the song is sung in first.";
+  }
+  if (language === null) {
+    return "Choose the language the song is sung in first.";
+  }
   return null;
 }
 
 /** What to expect of a chart in a language whose charts haven't been checked against hand-made ones, or null. */
 export function chartCaveat(language: string | null): string | null {
-  if (language === null || CHECKED_CHART_LANGUAGES.includes(language)) return null;
+  if (language === null || CHECKED_CHART_LANGUAGES.includes(language)) {
+    return null;
+  }
   return `Charts in ${languageName(language)} are new: expect to fix more syllables and timing than in English or German.`;
 }
 
@@ -52,8 +57,12 @@ export function ChartChoice(props: {
   const making = () => props.makeChart && unavailable() === null;
   const describe = () => {
     const reason = unavailable();
-    if (reason) return reason;
-    if (!making()) return "The project starts with an empty chart.";
+    if (reason) {
+      return reason;
+    }
+    if (!making()) {
+      return "The project starts with an empty chart.";
+    }
     if (props.made) {
       return `Chart made: ${props.made.notes} notes in ${props.made.lines} lines.`;
     }
@@ -67,31 +76,30 @@ export function ChartChoice(props: {
         <span class="text-[11.5px] text-popover-foreground">Sung in</span>
         <LanguageSelect value={props.language} disabled={props.disabled} onChange={props.onLanguage} />
       </div>
-      <ToggleGroup
-        variant="segment"
-        size="segment"
-        spacing={0.5}
+      <SegmentedControl
         aria-label="Chart"
-        value={[making() ? "make" : "later"]}
+        value={making() ? "make" : "later"}
         disabled={props.disabled}
-        onValueChange={(value: unknown[]) => {
-          if (value[0] === "make" || value[0] === "later") props.onMakeChart(value[0] === "make");
+        onValueChange={(value) => {
+          if (value === "make" || value === "later") {
+            props.onMakeChart(value === "make");
+          }
         }}
       >
-        <ToggleGroupItem value="make" disabled={unavailable() !== null} data-testid="chart-make">
+        <SegmentedControlItem value="make" disabled={unavailable() !== null} data-testid="chart-make">
           Make the chart now
-        </ToggleGroupItem>
-        <ToggleGroupItem value="later" data-testid="chart-later">
+        </SegmentedControlItem>
+        <SegmentedControlItem value="later" data-testid="chart-later">
           Leave it empty
-        </ToggleGroupItem>
-      </ToggleGroup>
+        </SegmentedControlItem>
+      </SegmentedControl>
       <Show when={making()}>
         <div class="flex items-center gap-2 text-[11.5px] text-popover-foreground">
           <Checkbox
             aria-labelledby="chart-golden-notes-label"
             checked={props.goldenNotes}
             disabled={props.disabled}
-            onCheckedChange={(checked: boolean) => props.onGoldenNotes(checked)}
+            onCheckedChange={(checked) => props.onGoldenNotes(checked === true)}
             data-testid="chart-golden-notes"
           />
           <span id="chart-golden-notes-label">Golden notes</span>

@@ -1,59 +1,42 @@
-import { Tooltip as TooltipPrimitive } from "base-ui-solid/tooltip";
+import { Tooltip as TooltipPrimitive, TooltipContent as TooltipPrimitiveContent } from "@ui-sdk/solid/tooltip";
+import type { TooltipProps } from "@ui-sdk/solid/tooltip";
 import { omit } from "solid-js";
+import type { ComponentProps } from "solid-js";
 
 import { cn, stateClass } from "~/lib/utils";
 
+/** The element the tooltip names or describes. */
+export { TooltipTrigger } from "@ui-sdk/solid/tooltip";
+
 /**
- * shadcn/ui Tooltip (Base UI variant) on base-ui-solid. Differences from base-nova: the studio's
- * dark tooltip surface instead of the inverted foreground one, no arrow, a 450 ms provider delay.
+ * shadcn/ui Tooltip on ui-sdk, opening after 450 ms. Tooltips group without a provider: while one is open, the
+ * next opens at once.
  */
-export function TooltipProvider(props: TooltipPrimitive.Provider.Props) {
-  const rest = omit(props, "delay", "closeDelay");
-  return (
-    <TooltipPrimitive.Provider
-      data-slot="tooltip-provider"
-      delay={props.delay ?? 450}
-      closeDelay={props.closeDelay ?? 0}
-      {...rest}
-    />
-  );
+export function Tooltip(props: TooltipProps) {
+  return <TooltipPrimitive delay={450} {...props} />;
 }
 
-export function Tooltip(props: TooltipPrimitive.Root.Props) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
-}
+export type TooltipContentProps = ComponentProps<typeof TooltipPrimitiveContent>;
 
-export function TooltipTrigger(props: TooltipPrimitive.Trigger.Props) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
-}
-
-export type TooltipContentProps = TooltipPrimitive.Popup.Props &
-  Pick<TooltipPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">;
-
+/**
+ * The studio's dark tooltip, below its trigger by default and without an arrow. It renders in place (closed, it
+ * stays in the page, hidden, naming or describing its trigger) and lets the pointer through to what's under it.
+ */
 export function TooltipContent(props: TooltipContentProps) {
-  const rest = omit(props, "class", "side", "sideOffset", "align", "alignOffset", "children");
+  const rest = omit(props, "class");
   return (
-    <TooltipPrimitive.Portal>
-      <TooltipPrimitive.Positioner
-        align={props.align ?? "center"}
-        alignOffset={props.alignOffset ?? 0}
-        side={props.side ?? "bottom"}
-        sideOffset={props.sideOffset ?? 6}
-        class="pointer-events-none isolate z-[120]"
-      >
-        <TooltipPrimitive.Popup
-          data-slot="tooltip-content"
-          class={(state) =>
-            cn(
-              "z-50 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-2 rounded-[5px] border border-tooltip-border bg-tooltip px-2 py-[5px] text-[11px] whitespace-nowrap text-sage-91 shadow-[0_6px_20px_#0008] transition-[opacity,scale] duration-100 data-ending-style:scale-96 data-ending-style:opacity-0 data-instant:transition-none data-starting-style:scale-96 data-starting-style:opacity-0",
-              stateClass(props.class, state),
-            )
-          }
-          {...rest}
-        >
-          {props.children}
-        </TooltipPrimitive.Popup>
-      </TooltipPrimitive.Positioner>
-    </TooltipPrimitive.Portal>
+    <TooltipPrimitiveContent
+      side="bottom"
+      sideOffset={6}
+      {...rest}
+      class={(state) =>
+        cn(
+          // In place it would inherit the type of whatever it sits in.
+          "pointer-events-none inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-2 rounded-[5px] border border-tooltip-border bg-tooltip px-2 py-[5px] font-sans text-[11px] leading-normal font-normal tracking-normal whitespace-nowrap text-sage-91 normal-case shadow-[0_6px_20px_#0008]",
+          "transition-[opacity,scale] duration-100 data-ending-style:scale-96 data-ending-style:opacity-0 data-instant:transition-none data-starting-style:scale-96 data-starting-style:opacity-0 motion-reduce:transition-none",
+          stateClass(props.class, state),
+        )
+      }
+    />
   );
 }

@@ -10,7 +10,8 @@ import { toast, toastError } from "~/components/ui/toast";
 import { revealLabel } from "~/lib/desktop";
 import { GameNotFound } from "~/lib/errors";
 import { songFileName } from "~/lib/file-names";
-import { defaultGame, GAME_NAMES, type Game, isAvailable } from "~/lib/games";
+import { defaultGame, GAME_NAMES, isAvailable } from "~/lib/games";
+import type { Game } from "~/lib/games";
 import { native } from "~/lib/native/client";
 import { errorMessage } from "~/lib/native/errors";
 import type { EditorSong, GamesStatus } from "~/lib/native/types";
@@ -49,11 +50,9 @@ export function createSongExport(options: {
         setReplacing({ folder, existing: result.folder });
         return;
       }
-      toast.add({
-        type: "success",
-        title: "Exported for games",
+      toast.success("Exported for games", {
         description: [result.folder, ...result.warnings].join(" "),
-        actionProps: { children: revealLabel, onClick: () => reveal(result.folder) },
+        action: { label: revealLabel, onAction: () => reveal(result.folder) },
       });
     } catch (error) {
       toastError("Couldn't export the song", error);
@@ -66,7 +65,7 @@ export function createSongExport(options: {
     exporting,
     replacing,
     /** The games a song can be tried in, in `GAMES` order. */
-    available: (): Game[] =>
+    available: (): Array<Game> =>
       games()
         ?.games.filter(isAvailable)
         .map((entry) => entry.game) ?? [],
@@ -83,27 +82,25 @@ export function createSongExport(options: {
      * one tried last, else the first available.
      */
     async tryInGame(game?: Game) {
-      if (exporting()) return;
+      if (exporting()) {
+        return;
+      }
       setExporting(true);
       const title = game ? `Couldn't open ${GAME_NAMES[game]}` : "Couldn't open a game";
       try {
         await options.saved();
         const result = await native.project.tryInGame({ id: options.project(), game });
         setGames((status) => status && { ...status, last: result.game });
-        toast.add({
-          type: "success",
-          title: `Opened in ${GAME_NAMES[result.game]}`,
+        toast.success(`Opened in ${GAME_NAMES[result.game]}`, {
           description: result.warnings.join(" ") || undefined,
         });
       } catch (error) {
         if (error instanceof GameNotFound) {
           // The menu's games may be old.
           refreshGames();
-          toast.add({
-            type: "error",
-            title,
+          toast.error(title, {
             description: errorMessage(error),
-            actionProps: { children: "Open Settings", onClick: () => options.openGameSettings() },
+            action: { label: "Open Settings", onAction: () => options.openGameSettings() },
           });
         } else {
           toastError(title, error);
@@ -117,7 +114,9 @@ export function createSongExport(options: {
     async forGames() {
       try {
         const folder = await native.dialogs.chooseExportFolder();
-        if (folder) await exportTo(folder, false);
+        if (folder) {
+          await exportTo(folder, false);
+        }
       } catch (error) {
         toastError("Couldn't export the song", error);
       }
@@ -136,14 +135,14 @@ export function createSongExport(options: {
       try {
         const song = options.song();
         const path = await native.dialogs.chooseUsdbFile({ name: songFileName(song.artist, song.title) });
-        if (!path) return;
+        if (!path) {
+          return;
+        }
         await options.saved();
         const { warnings } = await native.project.exportUsdb({ id: options.project(), path });
-        toast.add({
-          type: "success",
-          title: "Exported for USDB",
+        toast.success("Exported for USDB", {
           description: [path, ...warnings].join(" "),
-          actionProps: { children: revealLabel, onClick: () => reveal(path) },
+          action: { label: revealLabel, onAction: () => reveal(path) },
         });
       } catch (error) {
         toastError("Couldn't export the text for USDB", error);

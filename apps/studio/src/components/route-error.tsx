@@ -1,4 +1,5 @@
-import { type ErrorComponentProps, useRouter } from "@tanstack/solid-router";
+import { useRouter } from "@tanstack/solid-router";
+import type { ErrorComponentProps } from "@tanstack/solid-router";
 import TriangleAlertIcon from "~icons/lucide/triangle-alert";
 
 import { Button } from "~/components/ui/button";

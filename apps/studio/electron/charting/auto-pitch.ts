@@ -5,19 +5,16 @@
  * none), snapped to the song's key, then the learned pitch corrector and the octave fix with the lines' other notes as
  * context. Only the asked-for notes get a pitch; nothing is written anywhere.
  */
-import { type Grid, toBeat } from "./grid";
-import { gameRequest, type Note, type SyllableSpan, type TraceEntry } from "./notes";
+import { toBeat } from "./grid";
+import type { Grid } from "./grid";
+import { gameRequest } from "./notes";
+import type { Note, SyllableSpan, TraceEntry } from "./notes";
 import { median32 } from "./numpy";
-import {
-  type ChartEngines,
-  type ChartLanguage,
-  GAME_SAMPLE_RATE,
-  gameLanguage,
-  harmonicPairs,
-  splitGameNotes,
-} from "./pipeline";
+import { GAME_SAMPLE_RATE, gameLanguage, harmonicPairs, splitGameNotes } from "./pipeline";
+import type { ChartEngines, ChartLanguage } from "./pipeline";
 import { PITCH_SAMPLE_RATE, pitchTrack } from "./pitch-track";
-import { applyPitchShifts, featureMatrix, noteFeatures, PITCH_SHIFTS, type PitchTrack } from "./refiners";
+import { applyPitchShifts, featureMatrix, noteFeatures, PITCH_SHIFTS } from "./refiners";
+import type { PitchTrack } from "./refiners";
 import { estimateScale, snap, tuningOffset } from "./scale";
 import { fixOctaves } from "./song";
 
@@ -40,7 +37,7 @@ export interface AutoPitchInput {
   vocals44k: Float32Array;
   /** One singer's lines the notes are in, in time order, with all their notes (the others, and lines without asked-for
    * notes, are context). */
-  lines: readonly (readonly PitchNote[])[];
+  lines: ReadonlyArray<ReadonlyArray<PitchNote>>;
   /** The notes to find the pitch of. */
   notes: ReadonlySet<number>;
   grid: Grid;
@@ -56,11 +53,15 @@ export type AutoPitchEngines = Pick<
 
 /** The voiced frames' median between two times, or NaN. */
 function sungMedian(track: PitchTrack, start: number, end: number): number {
-  const voiced: number[] = [];
+  const voiced: Array<number> = [];
   for (let i = 0; i < track.times.length; i++) {
     const t = track.times[i]!;
-    if (t >= end) break;
-    if (t >= start && !Number.isNaN(track.midi[i]!)) voiced.push(track.midi[i]!);
+    if (t >= end) {
+      break;
+    }
+    if (t >= start && !Number.isNaN(track.midi[i]!)) {
+      voiced.push(track.midi[i]!);
+    }
   }
   return voiced.length >= 3 ? median32(Float32Array.from(voiced)) : Number.NaN;
 }
@@ -74,14 +75,18 @@ export async function autoPitch(
 ): Promise<Map<number, number>> {
   const lines = input.lines.map((line) => line.toSorted((a, b) => a.start - b.start)).filter((line) => line.length);
   const all = lines.flat();
-  if (!all.some((note) => input.notes.has(note.id))) return new Map();
+  if (!all.some((note) => input.notes.has(note.id))) {
+    return new Map();
+  }
 
   // The sung pitch over the lines (FCPE on that stretch), and the song's tuning and key.
   const from = Math.max(0, Math.min(...all.map((note) => note.start)) - MARGIN);
   const to = Math.min(input.vocals16k.length / PITCH_SAMPLE_RATE, Math.max(...all.map((note) => note.end)) + MARGIN);
   const stretch = input.vocals16k.subarray(Math.floor(from * PITCH_SAMPLE_RATE), Math.ceil(to * PITCH_SAMPLE_RATE));
   // Notes past the vocals' end: nothing sung to go by.
-  if (stretch.length < MIN_PITCH_SAMPLES) return new Map();
+  if (stretch.length < MIN_PITCH_SAMPLES) {
+    return new Map();
+  }
   const local = pitchTrack(await engines.trackPitch(stretch), stretch);
   signal?.throwIfAborted();
   const track: PitchTrack = { times: local.times.map((t) => t + from), midi: local.midi };
@@ -91,8 +96,10 @@ export async function autoPitch(
 
   // GAME on each line with asked-for notes, its notes' starts as known boundaries.
   const requests = lines.map((line) => {
-    if (!line.some((note) => input.notes.has(note.id))) return null;
-    const spans: SyllableSpan[] = line.map((note) => ({ text: "", start: note.start, end: note.end, score: 1 }));
+    if (!line.some((note) => input.notes.has(note.id))) {
+      return null;
+    }
+    const spans: Array<SyllableSpan> = line.map((note) => ({ text: "", start: note.start, end: note.end, score: 1 }));
     return gameRequest(spans, input.vocals44k.length, GAME_SAMPLE_RATE);
   });
   const wanted = requests.flatMap((request) => (request ? [request] : []));
@@ -111,13 +118,13 @@ export async function autoPitch(
   // Each line as notes on the grid: the asked-for ones with GAME's (or the sung) pitch, the others as they are.
   let next = 0;
   const found = new Set<number>();
-  const noteLines: Note[][] = [];
-  const traces: TraceEntry[][] = [];
+  const noteLines: Array<Array<Note>> = [];
+  const traces: Array<Array<TraceEntry>> = [];
   lines.forEach((line, l) => {
     const request = requests[l];
     const raw = request ? byRequest[next++]! : [];
-    const notes: Note[] = [];
-    const trace: TraceEntry[] = [];
+    const notes: Array<Note> = [];
+    const trace: Array<TraceEntry> = [];
     line.forEach((note, i) => {
       let midi = note.pitch;
       /** What was sung (MIDI, in the song's tuning): the corrector compares the note with it, as in the pipeline. */
@@ -167,8 +174,9 @@ export async function autoPitch(
   let at = 0;
   lines.forEach((line, l) => {
     line.forEach((note, i) => {
-      if (found.has(note.id))
+      if (found.has(note.id)) {
         applyPitchShifts([noteLines[l]![i]!], shifts.subarray((at + i) * classes, (at + i + 1) * classes));
+      }
     });
     at += line.length;
   });
@@ -189,7 +197,9 @@ export async function autoPitch(
   const result = new Map<number, number>();
   lines.forEach((line, l) => {
     line.forEach((note, i) => {
-      if (found.has(note.id)) result.set(note.id, noteLines[l]![i]!.pitch + 60);
+      if (found.has(note.id)) {
+        result.set(note.id, noteLines[l]![i]!.pitch + 60);
+      }
     });
   });
   return result;

@@ -19,7 +19,7 @@ export interface RuntimeOptions {
   /** No downloads at all (tests): tool checks fail as if offline. */
   offline?: boolean;
   /** Where macOS apps (the games) are looked for, instead of the Applications folders (tests). */
-  appFolders?: readonly string[];
+  appFolders?: ReadonlyArray<string>;
   /** How the packaged app updates itself; without, it never does. */
   updates?: UpdatesOptions;
 }

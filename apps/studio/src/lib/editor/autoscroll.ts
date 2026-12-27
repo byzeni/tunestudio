@@ -19,8 +19,12 @@ export interface AutoScroll {
 /** How far a frame scrolls (px, negative to the left) with the pointer at `x` over `bounds`. */
 export function scrollSpeed(bounds: { left: number; right: number }, x: number): number {
   const into = (depth: number) => Math.min(MAX_SPEED_PX, (Math.max(0, depth) / EDGE_PX) * MAX_SPEED_PX);
-  if (x < bounds.left + EDGE_PX) return -into(bounds.left + EDGE_PX - x);
-  if (x > bounds.right - EDGE_PX) return into(x - (bounds.right - EDGE_PX));
+  if (x < bounds.left + EDGE_PX) {
+    return -into(bounds.left + EDGE_PX - x);
+  }
+  if (x > bounds.right - EDGE_PX) {
+    return into(x - (bounds.right - EDGE_PX));
+  }
   return 0;
 }
 
@@ -45,7 +49,9 @@ export function createAutoScroll(options: {
   const tick = () => {
     pending = null;
     const step = speed();
-    if (step === 0 || !redo) return;
+    if (step === 0 || !redo) {
+      return;
+    }
     options.scroll(step);
     // The redo reports the pointer again (`track`), which may already have asked for the next frame.
     redo();
@@ -56,11 +62,15 @@ export function createAutoScroll(options: {
     track(clientX, next) {
       x = clientX;
       redo = next;
-      if (pending === null && speed() !== 0) pending = frame(tick);
+      if (pending === null && speed() !== 0) {
+        pending = frame(tick);
+      }
     },
     end() {
       redo = null;
-      if (pending !== null) cancelFrame(pending);
+      if (pending !== null) {
+        cancelFrame(pending);
+      }
       pending = null;
     },
   };

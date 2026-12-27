@@ -32,7 +32,9 @@ export function replaceSongMedia(session: ProjectSession, role: SongMediaRole, f
     const name = path.basename(file);
     const { ffprobe } = yield* ffmpegTools;
     const info = yield* probe(ffprobe, file, name, role === "video" ? "video" : "audio");
-    if (role !== "video") yield* checkLength(info, name);
+    if (role !== "video") {
+      yield* checkLength(info, name);
+    }
     const base = yield* mediaBaseName(session.db);
     yield* replaceRole(session.db, role, {
       path: file,
@@ -59,7 +61,9 @@ export function separateSong(
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const audio = (yield* listMedia(session.db)).find((row) => row.role === "audio");
-    if (!audio) return yield* new MissingMainAudio({ message: "The project has no song to separate the voice from." });
+    if (!audio) {
+      return yield* new MissingMainAudio({ message: "The project has no song to separate the voice from." });
+    }
     const settings = yield* AppSettings.use((stored) => stored.get);
     const { ffmpeg, ffprobe } = yield* ffmpegTools;
     const folder = yield* fs
@@ -83,8 +87,7 @@ export function separateSong(
           });
         }
         // One transaction: a failure or a crash between the two leaves the old pair, never one of each.
-        yield* inTransaction(
-          session.db,
+        yield* inTransaction(session.db, () =>
           Effect.forEach(
             ["vocals", "instrumental"] as const,
             (role) =>

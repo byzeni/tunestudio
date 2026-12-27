@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { linesToAlign, makeChart, type ChartEngines } from "./pipeline";
+import { linesToAlign, makeChart } from "./pipeline";
+import type { ChartEngines } from "./pipeline";
 
 describe("makeChart", () => {
   it("runs no further model once it's cancelled", async () => {
     const controller = new AbortController();
-    const ran: string[] = [];
+    const ran: Array<string> = [];
     const unused = (name: string) => () => {
       ran.push(name);
       return Promise.reject(new Error(`${name} ran`));

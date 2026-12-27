@@ -4,5 +4,5 @@
  * quote. As usdb_syncer corrects them on download (`replace_false_apostrophes`), so a chart reads the same before.
  */
 export function fixApostrophes(text: string): string {
-  return text.replaceAll("''", '"').replace(/[`´′‘']/gu, "’");
+  return text.replaceAll("''", '"').replaceAll(/[`´′‘']/gu, "’");
 }

@@ -47,8 +47,11 @@ describe("following a drag", () => {
   it("ends without a release when cancelled, stopped or the window loses focus, and then hears nothing", () => {
     for (const end of ["pointercancel", "blur", "stop"] as const) {
       const { target, onMove, onUp, onStop, stop } = setup("xy");
-      if (end === "stop") stop();
-      else target.dispatchEvent(new Event(end));
+      if (end === "stop") {
+        stop();
+      } else {
+        target.dispatchEvent(new Event(end));
+      }
       expect(onStop).toHaveBeenCalledTimes(1);
       target.dispatchEvent(pointer("pointermove", 200, 200));
       target.dispatchEvent(pointer("pointerup"));

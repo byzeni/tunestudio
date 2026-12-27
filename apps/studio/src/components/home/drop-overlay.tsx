@@ -13,9 +13,13 @@ function carriesFiles(event: DragEvent) {
 }
 
 function over(event: DragEvent) {
-  if (!carriesFiles(event)) return;
+  if (!carriesFiles(event)) {
+    return;
+  }
   event.preventDefault();
-  if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = "copy";
+  }
 }
 
 /**
@@ -28,25 +32,35 @@ export function createWindowDrop(onDrop: (drop: Drop) => void) {
   onSettled(() => {
     let depth = 0;
     const enter = (event: DragEvent) => {
-      if (!carriesFiles(event)) return;
+      if (!carriesFiles(event)) {
+        return;
+      }
       event.preventDefault();
       depth++;
       setDragging(true);
     };
     const leave = (event: DragEvent) => {
-      if (!carriesFiles(event)) return;
+      if (!carriesFiles(event)) {
+        return;
+      }
       depth = Math.max(0, depth - 1);
-      if (depth === 0) setDragging(false);
+      if (depth === 0) {
+        setDragging(false);
+      }
     };
     const drop = (event: DragEvent) => {
       // Text dragged in or within a field drops there as usual.
-      if (!carriesFiles(event)) return;
+      if (!carriesFiles(event)) {
+        return;
+      }
       event.preventDefault();
       depth = 0;
       setDragging(false);
       const entry = event.dataTransfer?.items[0]?.webkitGetAsEntry();
       const file = event.dataTransfer?.files[0];
-      if (file) onDrop({ file, isDirectory: entry?.isDirectory ?? false });
+      if (file) {
+        onDrop({ file, isDirectory: entry?.isDirectory ?? false });
+      }
     };
 
     window.addEventListener("dragenter", enter);
@@ -71,7 +85,7 @@ export function DropOverlay(props: { visible: boolean }) {
       <div
         aria-hidden="true"
         data-testid="drop-overlay"
-        class="pointer-events-none fixed inset-0 z-[90] flex animate-in items-center justify-center bg-gray-2-a72 p-6 backdrop-blur-[3px] duration-100 fade-in-0"
+        class="pointer-events-none fixed inset-0 z-[90] flex items-center justify-center bg-gray-2-a72 p-6 backdrop-blur-[3px] transition-opacity duration-100 motion-reduce:transition-none starting:opacity-0"
       >
         <div class="flex size-full flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-primary-line bg-primary/3">
           <div class="flex items-center gap-3 text-primary">

@@ -16,9 +16,11 @@ import { listMedia, writeMediaToFile } from "./media";
 import { recentEntry } from "./overview";
 import { projectsLayer } from "./projects";
 
-let cleanups: (() => void)[] = [];
+let cleanups: Array<() => void> = [];
 afterEach(() => {
-  for (const cleanup of cleanups.toReversed()) cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    cleanup();
+  }
   cleanups = [];
 });
 
@@ -59,7 +61,7 @@ function setup(video: boolean) {
     "song.txt": soloChart(video ? "#VIDEO:clip.mp4" : ""),
     "Test Artist - Night Signals.mp3": syntheticBytes(4000),
     "Test Artist - Night Signals [CO].jpg": jpeg(1),
-    ...(video ? { "clip.mp4": syntheticBytes(3000, 3) } : {}),
+    ...(video ? { "clip.mp4": syntheticBytes(3000, 3) } : null),
   });
   const open = Effect.gen(function* () {
     return yield* importSong(yield* inspectSong(song), {
@@ -150,7 +152,7 @@ describe("recentEntry", () => {
     const { dir, layer, open } = setup(false);
     return Effect.gen(function* () {
       const session = yield* open;
-      const made: number[] = [];
+      const made: Array<number> = [];
       const thumbnail = (image: Uint8Array) =>
         Effect.sync(() => {
           made.push(image.length);

@@ -5,8 +5,8 @@ import LoaderCircleIcon from "~icons/lucide/loader-circle";
 
 import { ToolsStep } from "~/components/home/tools-step";
 import { Button } from "~/components/ui/button";
+import { Field, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
 import { Note } from "~/components/ui/note";
 import { formatDuration, formatFileSize } from "~/lib/format";
 import type { AudioFileSummary } from "~/lib/import-files";
@@ -18,16 +18,18 @@ import { COPYING_THE_SONG, GETTING_SEPARATION_MODEL, SEPARATING_THE_VOICE } from
 
 import { Checklist } from "./checklist";
 import { CoverPicker } from "./cover-picker";
-import { createFlow, FlowView, type Stage } from "./flow-runner";
+import { createFlow, FlowView } from "./flow-runner";
+import type { Stage } from "./flow-runner";
 import { LanguageSelect } from "./language-select";
-import { createNewProject, type NewProject } from "./new-project";
+import { createNewProject } from "./new-project";
+import type { NewProject } from "./new-project";
 import { chartStage, finishStage, lyricsStage } from "./stages";
 
 /** The stages a project from an audio file goes through, as the dialog's header lists them. */
 export const AUDIO_STAGES = ["Song", "Lyrics", "Chart", "Finish"];
 
 /** The import step's checklist, in the order main reports it. The voice separation model is downloaded once. */
-export function importTasks(models: ModelStatus | null): string[] {
+export function importTasks(models: ModelStatus | null): Array<string> {
   return [COPYING_THE_SONG, ...(models && !models.separation ? [GETTING_SEPARATION_MODEL] : []), SEPARATING_THE_VOICE];
 }
 
@@ -59,7 +61,9 @@ function audioSongStage(project: NewProject, path: () => string, reading: () => 
     canAdvance: () => details() !== undefined && project.artist().trim() !== "" && project.title().trim() !== "",
     run: async (signal) => {
       setError(null);
-      if (project.draft()) return true;
+      if (project.draft()) {
+        return true;
+      }
       setImporting(null);
       try {
         await project.checkModels();
@@ -70,11 +74,13 @@ function audioSongStage(project: NewProject, path: () => string, reading: () => 
           // Finished as it was stopped: kept, or thrown away if the dialog closed.
           project.setDraft,
         );
-        if (!imported) return false;
+        if (!imported) {
+          return false;
+        }
         project.setDraft(imported);
         return true;
-      } catch (failure) {
-        setError(errorMessage(failure));
+      } catch (error_) {
+        setError(errorMessage(error_));
         return false;
       } finally {
         setImporting(undefined);
@@ -117,22 +123,14 @@ function audioSongStage(project: NewProject, path: () => string, reading: () => 
           {(file) => (
             <>
               <div class="grid grid-cols-2 gap-3">
-                <Label layout="stacked">
-                  Artist
-                  <Input
-                    value={project.artist()}
-                    onInput={(event) => project.setArtist(event.currentTarget.value)}
-                    data-testid="audio-artist"
-                  />
-                </Label>
-                <Label layout="stacked">
-                  Title
-                  <Input
-                    value={project.title()}
-                    onInput={(event) => project.setTitle(event.currentTarget.value)}
-                    data-testid="audio-title"
-                  />
-                </Label>
+                <Field>
+                  <FieldLabel>Artist</FieldLabel>
+                  <Input value={project.artist()} onValueChange={project.setArtist} data-testid="audio-artist" />
+                </Field>
+                <Field>
+                  <FieldLabel>Title</FieldLabel>
+                  <Input value={project.title()} onValueChange={project.setTitle} data-testid="audio-title" />
+                </Field>
               </div>
               <div class="flex items-center gap-3">
                 <span class="text-[11.5px] text-popover-foreground">Sung in</span>
@@ -206,8 +204,8 @@ export function AudioFlow(props: {
         picture: details.artwork !== null,
       });
       setReading({ status: "read", details });
-    } catch (failure) {
-      setReading({ status: "failed", message: errorMessage(failure) });
+    } catch (error) {
+      setReading({ status: "failed", message: errorMessage(error) });
     }
   };
 

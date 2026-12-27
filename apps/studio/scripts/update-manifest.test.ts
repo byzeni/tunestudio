@@ -10,9 +10,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { verifySignature } from "../electron/updates/manifest.ts";
 
 const script = fileURLToPath(new URL("./update-manifest.ts", import.meta.url));
-let folders: string[] = [];
+let folders: Array<string> = [];
 afterEach(() => {
-  for (const folder of folders) fs.rmSync(folder, { recursive: true, force: true });
+  for (const folder of folders) {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
   folders = [];
 });
 
@@ -36,7 +38,7 @@ const RELEASE = {
 
 function run(folder: string, version: string) {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
-  execFileSync("bun", [script, folder, version], {
+  execFileSync(process.execPath, [script, folder, version], {
     env: { ...process.env, TUNESTUDIO_UPDATE_KEY: privateKey.export({ type: "pkcs8", format: "pem" }).toString() },
     stdio: "pipe",
   });

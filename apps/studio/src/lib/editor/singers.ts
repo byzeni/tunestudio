@@ -7,7 +7,8 @@
 import type { EditorChart, EditorSinger } from "~/lib/native/types";
 
 import { lineBreaks } from "./chart";
-import { insertNotes, type PlacedBreak } from "./clipboard";
+import { insertNotes } from "./clipboard";
+import type { PlacedBreak } from "./clipboard";
 import type { EditRecorder } from "./document";
 import { deleteSelection } from "./edits";
 
@@ -33,7 +34,9 @@ export function otherSinger(chart: EditorChart, singerId: number): EditorSinger 
 
 /** Adds the second singer (P2, or P1 when only P2 is left), without notes. Returns its id. */
 export function addSinger(tx: EditRecorder, chart: EditorChart): number | null {
-  if (chart.singers.length >= 2) return null;
+  if (chart.singers.length >= 2) {
+    return null;
+  }
   const index = chart.singers.some((singer) => singer.index === 1) ? 2 : 1;
   return tx.createSinger({ index, name: null });
 }
@@ -46,12 +49,20 @@ function breaksWith(singer: EditorSinger, ids: ReadonlySet<number>): Set<number>
   const sung = singer.lines.filter((line) => line.notes.length > 0);
   const lines = sung.flatMap((line, i) => (line.notes.some((note) => ids.has(note.id)) ? [i] : []));
   const result = new Set<number>();
-  if (lines.length === 0) return result;
+  if (lines.length === 0) {
+    return result;
+  }
   const first = lines[0]!;
   const last = lines.at(-1)!;
-  for (let i = first; i < last; i++) result.add(sung[i]!.id);
-  if (ids.has(sung[first]!.notes[0]!.id) && first > 0) result.add(sung[first - 1]!.id);
-  if (ids.has(sung[last]!.notes.at(-1)!.id) && last < sung.length - 1) result.add(sung[last]!.id);
+  for (let i = first; i < last; i++) {
+    result.add(sung[i]!.id);
+  }
+  if (ids.has(sung[first]!.notes[0]!.id) && first > 0) {
+    result.add(sung[first - 1]!.id);
+  }
+  if (ids.has(sung[last]!.notes.at(-1)!.id) && last < sung.length - 1) {
+    result.add(sung[last]!.id);
+  }
   return result;
 }
 
@@ -66,11 +77,15 @@ export function transferNotes(
   chart: EditorChart,
   ids: ReadonlySet<number>,
   options: { copy: boolean; overlap?: boolean },
-): { ids: number[] } | { refused: string } {
+): { ids: Array<number> } | { refused: string } {
   const from = singerOf(chart, ids);
-  if (!from) return { refused: "Select one singer's notes." };
+  if (!from) {
+    return { refused: "Select one singer's notes." };
+  }
   const to = otherSinger(chart, from.id);
-  if (!to) return { refused: "Add a second singer first." };
+  if (!to) {
+    return { refused: "Add a second singer first." };
+  }
   const notes = from.lines.flatMap((line) => line.notes).filter((note) => ids.has(note.id));
   const theirs = to.lines.flatMap((line) => line.notes);
   const sings = notes.some((note) =>
@@ -79,12 +94,14 @@ export function transferNotes(
         other.start < note.start + note.duration - EPSILON && other.start + other.duration > note.start + EPSILON,
     ),
   );
-  if (sings && !options.overlap) return { refused: `${singerLabel(to)} already sings there.` };
+  if (sings && !options.overlap) {
+    return { refused: `${singerLabel(to)} already sings there.` };
+  }
   const start = Math.min(...notes.map((note) => note.start));
   const end = Math.max(...notes.map((note) => note.start + note.duration));
   const going = breaksWith(from, ids);
   const switches = new Map(from.lines.map((line) => [line.id, line]));
-  const breaks: PlacedBreak[] = lineBreaks(chart)
+  const breaks: Array<PlacedBreak> = lineBreaks(chart)
     .filter((item) => going.has(item.lineId))
     .map((item) => {
       const line = switches.get(item.lineId)!;
@@ -99,9 +116,15 @@ export function transferNotes(
       Math.max(...line.notes.map((note) => note.start + note.duration)) > end + EPSILON,
   );
   const automatic = { switchStart: null, switchEnd: null };
-  if (!inside && !breaks.some((item) => item.time <= start + EPSILON)) breaks.push({ time: start, stored: automatic });
-  if (!inside && !breaks.some((item) => item.time >= end - EPSILON)) breaks.push({ time: end, stored: automatic });
-  if (!options.copy) deleteSelection(tx, chart, ids);
+  if (!inside && !breaks.some((item) => item.time <= start + EPSILON)) {
+    breaks.push({ time: start, stored: automatic });
+  }
+  if (!inside && !breaks.some((item) => item.time >= end - EPSILON)) {
+    breaks.push({ time: end, stored: automatic });
+  }
+  if (!options.copy) {
+    deleteSelection(tx, chart, ids);
+  }
   // Notes keep their times, even past the audio's end (where the checks show them): nothing moved is left out.
   return { ids: insertNotes(tx, chart, to.id, notes, breaks, { end: Infinity, together: options.overlap }) };
 }
@@ -115,21 +138,31 @@ export function removeSinger(
   chart: EditorChart,
   singerId: number,
   options: { merge: boolean },
-): number[] {
+): Array<number> {
   const singer = chart.singers.find((item) => item.id === singerId);
   const other = otherSinger(chart, singerId);
-  if (!singer || !other) return [];
+  if (!singer || !other) {
+    return [];
+  }
   const ids = new Set(singer.lines.flatMap((line) => line.notes.map((note) => note.id)));
-  let moved: number[] = [];
+  let moved: Array<number> = [];
   if (ids.size > 0) {
     if (options.merge) {
       const result = transferNotes(tx, chart, ids, { copy: false, overlap: true });
-      if ("ids" in result) moved = result.ids;
-    } else deleteSelection(tx, chart, ids);
+      if ("ids" in result) {
+        moved = result.ids;
+      }
+    } else {
+      deleteSelection(tx, chart, ids);
+    }
   }
   // Lines without notes too, before the singer (its lines have to go first).
-  for (const line of singer.lines) tx.deleteLine(line.id);
+  for (const line of singer.lines) {
+    tx.deleteLine(line.id);
+  }
   tx.deleteSinger(singer.id);
-  if (other.index !== 1) tx.updateSinger(other.id, { index: 1 });
+  if (other.index !== 1) {
+    tx.updateSinger(other.id, { index: 1 });
+  }
   return moved;
 }

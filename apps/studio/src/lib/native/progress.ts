@@ -21,12 +21,17 @@ export async function follow<R>(
   onLate?: (result: R) => void,
 ): Promise<R | null> {
   const stopped = new Promise<null>((resolve) => {
-    if (signal.aborted) resolve(null);
-    else signal.addEventListener("abort", () => resolve(null), { once: true });
+    if (signal.aborted) {
+      resolve(null);
+    } else {
+      signal.addEventListener("abort", () => resolve(null), { once: true });
+    }
   });
   try {
     const iterator = await Promise.race([start(), stopped]);
-    if (!iterator) return null;
+    if (!iterator) {
+      return null;
+    }
     for (;;) {
       const pending = iterator.next();
       const next = await Promise.race([pending, stopped]);
@@ -34,12 +39,18 @@ export async function follow<R>(
         pending.then((late) => late.done && onLate?.(late.value)).catch(() => {});
         return null;
       }
-      if (next.done) return next.value;
-      if (signal.aborted) return null;
+      if (next.done) {
+        return next.value;
+      }
+      if (signal.aborted) {
+        return null;
+      }
       onProgress(next.value);
     }
   } catch (error) {
-    if (isAbort(error) || signal.aborted) return null;
+    if (isAbort(error) || signal.aborted) {
+      return null;
+    }
     throw error;
   }
 }

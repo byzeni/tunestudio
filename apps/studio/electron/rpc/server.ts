@@ -2,15 +2,18 @@
  * The RPC server: the handlers of `NativeRpcs` (`procedures.ts`) served over the ports renderers connect with
  * (`port-protocol.ts`), on the main process runtime.
  */
-import { Cause, Effect, ErrorReporter, Layer, type ManagedRuntime } from "effect";
+import { Cause, Effect, ErrorReporter, Layer } from "effect";
+import type { ManagedRuntime } from "effect";
 import { RpcServer } from "effect/rpc";
 import type { BrowserWindow } from "electron";
 
 import { NativeRpcs } from "../../src/lib/native/contract";
 import { AppLog } from "../services/app-log";
 import type { Windows } from "../windows";
-import { makePortProtocol, type RpcPort } from "./port-protocol";
-import { Callers, type nativeHandlers } from "./procedures";
+import { makePortProtocol } from "./port-protocol";
+import type { RpcPort } from "./port-protocol";
+import { Callers } from "./procedures";
+import type { nativeHandlers } from "./procedures";
 
 /**
  * Writes failed calls with a defect (a bug in a handler, an answer that doesn't fit its schema) to the log, which the
@@ -19,7 +22,9 @@ import { Callers, type nativeHandlers } from "./procedures";
 const defectLogger = (write: (message: string) => void): ErrorReporter.ErrorReporter => ({
   [ErrorReporter.TypeId]: ErrorReporter.TypeId,
   report: ({ cause }) => {
-    if (Cause.hasDies(cause)) write(Cause.pretty(cause));
+    if (Cause.hasDies(cause)) {
+      write(Cause.pretty(cause));
+    }
   },
 });
 

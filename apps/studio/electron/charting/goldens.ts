@@ -12,15 +12,15 @@ export const GOLDENS = process.env.TUNESTUDIO_CHART_GOLDENS;
 /** One recorded call: arguments as passed, the result, and changed-in-place arguments afterwards. */
 export interface Call {
   fn: string;
-  args: unknown[];
+  args: Array<unknown>;
   kwargs: Record<string, unknown>;
   result: unknown;
-  args_after?: unknown[];
+  args_after?: Array<unknown>;
 }
 
 export interface Golden {
   song: string;
-  calls: Call[];
+  calls: Array<Call>;
 }
 
 const TYPED = {
@@ -32,8 +32,10 @@ const TYPED = {
 } as const;
 
 /** The songs with recorded goldens (none without TUNESTUDIO_CHART_GOLDENS). */
-export function goldenSongs(): string[] {
-  if (!GOLDENS) return [];
+export function goldenSongs(): Array<string> {
+  if (!GOLDENS) {
+    return [];
+  }
   return fs.readdirSync(GOLDENS).filter((name) => fs.existsSync(path.join(GOLDENS, name, "calls.json.gz")));
 }
 
@@ -56,16 +58,22 @@ export function loadGolden(song: string): Golden {
   return JSON.parse(raw, (_, value: unknown) => {
     if (value && typeof value === "object" && !Array.isArray(value)) {
       const v = value as Record<string, unknown>;
-      if (typeof v.$array === "string") return array(v.$array);
-      if (typeof v.$float === "string") return { nan: Number.NaN, inf: Infinity, "-inf": -Infinity }[v.$float];
-      if (Array.isArray(v.$set)) return v.$set;
+      if (typeof v.$array === "string") {
+        return array(v.$array);
+      }
+      if (typeof v.$float === "string") {
+        return { nan: Number.NaN, inf: Infinity, "-inf": -Infinity }[v.$float];
+      }
+      if (Array.isArray(v.$set)) {
+        return v.$set as Array<unknown>;
+      }
     }
     return value;
   }) as Golden;
 }
 
 /** The recorded calls of one function, e.g. "autotuner.boundary.assign". */
-export function callsOf(golden: Golden, fn: string): Call[] {
+export function callsOf(golden: Golden, fn: string): Array<Call> {
   return golden.calls.filter((call) => call.fn === fn);
 }
 
@@ -76,7 +84,9 @@ export function callsOf(golden: Golden, fn: string): Call[] {
 export function namedArray(song: string, name: string): Float32Array | null {
   const named = JSON.parse(fs.readFileSync(path.join(GOLDENS!, song, "arrays.json"), "utf8")) as Record<string, string>;
   const key = named[name];
-  if (!key) return null;
+  if (!key) {
+    return null;
+  }
   const bytes = fs.readFileSync(path.join(GOLDENS!, song, "arrays", `${key}.bin`));
   return new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
 }

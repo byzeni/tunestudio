@@ -86,13 +86,13 @@ describe.skipIf(!goldenSongs().length)("grid and scale against the PoC", () => {
       const [fit] = callsOf(golden, "Beats.fit_grid");
       const beats = fit!.args[0] as { beats: Float64Array; downbeats: Float64Array };
       const { bpm, t0, residual } = fitGrid(beats.beats, beats.downbeats);
-      const [expectedBpm, expectedT0, expectedResidual] = fit!.result as number[];
+      const [expectedBpm, expectedT0, expectedResidual] = fit!.result as Array<number>;
       expect(bpm).toBe(expectedBpm);
       expect(t0).toBeCloseTo(expectedT0!, 12);
       expect(residual).toBeCloseTo(expectedResidual!, 12);
 
       for (const call of callsOf(golden, "autotuner.chart.make_grid")) {
-        const [b, t, first] = call.args as number[];
+        const [b, t, first] = call.args as Array<number>;
         const grid = call.result as { bpm: number; gap: number };
         expect(makeGrid(b!, t!, first!)).toEqual({ bpm: grid.bpm, gap: grid.gap });
       }
@@ -107,7 +107,7 @@ describe.skipIf(!goldenSongs().length)("grid and scale against the PoC", () => {
       const assigned = callsOf(golden, "autotuner.boundary.assign");
       expect(assigned.length).toBeGreaterThan(0);
       for (const call of assigned) {
-        const [starts, probs] = call.args as [number[], Float32Array];
+        const [starts, probs] = call.args as [Array<number>, Float32Array];
         const { radius, min_prob, cost } = call.kwargs as { radius: number; min_prob: number; cost: number };
         expect(assign(starts, probs, radius, min_prob, cost)).toEqual(call.result);
       }

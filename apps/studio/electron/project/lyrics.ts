@@ -30,9 +30,9 @@ export function writeLyrics(db: Queryable, audio: MediaRow, lyrics: ProjectLyric
     producer: lyrics.source,
     producerVersion: "1",
     params: JSON.stringify({
-      ...(lyrics.lrclibId === undefined ? {} : { lrclibId: lyrics.lrclibId }),
-      ...(lyrics.language === undefined ? {} : { language: lyrics.language }),
-      ...(lyrics.mixed ? { mixed: true } : {}),
+      ...(lyrics.lrclibId === undefined ? null : { lrclibId: lyrics.lrclibId }),
+      ...(lyrics.language === undefined ? null : { language: lyrics.language }),
+      ...(lyrics.mixed ? { mixed: true } : null),
     }),
     encoding: "json",
     data: Buffer.from(encodeLyrics({ lines: lyrics.lines })),
@@ -42,7 +42,7 @@ export function writeLyrics(db: Queryable, audio: MediaRow, lyrics: ProjectLyric
 /** The newest lyrics in the project, or null; lyrics that don't decode count as none. */
 export function readLyrics(
   db: Queryable,
-): Effect.Effect<{ source: string; synced: boolean; lines: LyricsLine[] } | null> {
+): Effect.Effect<{ source: string; synced: boolean; lines: Array<LyricsLine> } | null> {
   return Effect.gen(function* () {
     const [row] = yield* db
       .select()
@@ -51,9 +51,13 @@ export function readLyrics(
       .orderBy(desc(analysis.id))
       .limit(1)
       .pipe(Effect.orDie);
-    if (!row) return null;
+    if (!row) {
+      return null;
+    }
     const decoded = yield* decodeLyrics(Buffer.from(row.data).toString("utf8")).pipe(Effect.option);
-    if (decoded._tag === "None") return null;
+    if (decoded._tag === "None") {
+      return null;
+    }
     const lines = decoded.value.lines.map((line) => ({ start: line.start, text: line.text }));
     return { source: row.producer, synced: lines.length > 0 && lines.every((line) => line.start !== null), lines };
   });

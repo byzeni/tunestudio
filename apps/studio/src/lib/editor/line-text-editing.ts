@@ -21,7 +21,7 @@ export function createLineTextEditing<Selection>(options: {
   doc: () => ChartDocument<Selection>;
   chart: () => EditorChart;
   /** Splits words into syllables, in the song's language. */
-  syllabify: (words: string[]) => Promise<readonly (readonly string[])[]>;
+  syllabify: (words: Array<string>) => Promise<ReadonlyArray<ReadonlyArray<string>>>;
   /** A text was refused: why. */
   onRefused: (message: string) => void;
   onError: (error: unknown) => void;
@@ -41,7 +41,9 @@ export function createLineTextEditing<Selection>(options: {
         .chart()
         .singers.flatMap((singer) => singer.lines)
         .find((item) => item.id === lineId);
-      if (!line || line.notes.length === 0) return;
+      if (!line || line.notes.length === 0) {
+        return;
+      }
       options.beforeEdit?.();
       setEditing({ lineId, text: lineText(line.notes.toSorted((a, b) => a.start - b.start)) });
     },
@@ -50,17 +52,25 @@ export function createLineTextEditing<Selection>(options: {
     async finish(text: string | null, fromKey: boolean) {
       const opened = editing();
       if (text === null) {
-        if (opened) applying.delete(opened.lineId);
+        if (opened) {
+          applying.delete(opened.lineId);
+        }
         return void setEditing(null);
       }
-      if (!opened || applying.has(opened.lineId)) return;
-      if (text === opened.text) return void setEditing(null);
+      if (!opened || applying.has(opened.lineId)) {
+        return;
+      }
+      if (text === opened.text) {
+        return void setEditing(null);
+      }
       const mine: EditedLine = { lineId: opened.lineId, text };
       applying.set(mine.lineId, mine);
       try {
         const words = wordsToSplit(text);
         const splits = words.length > 0 ? await options.syllabify(words) : [];
-        if (applying.get(mine.lineId) !== mine) return;
+        if (applying.get(mine.lineId) !== mine) {
+          return;
+        }
         const known = new Map(words.map((word, i) => [word, splits[i] ?? [word]]));
         const chart = options.chart();
         const problem = options
@@ -68,14 +78,22 @@ export function createLineTextEditing<Selection>(options: {
           .tryEdit("Edit line lyrics", (tx) =>
             applyLineText(tx, chart, mine.lineId, text, (word) => known.get(word) ?? [word]),
           );
-        if (problem) options.onRefused(problem);
+        if (problem) {
+          options.onRefused(problem);
+        }
         // Another line's field opened meanwhile stays open.
-        if (editing() === opened) setEditing(problem && fromKey ? mine : null);
+        if (editing() === opened) {
+          setEditing(problem && fromKey ? mine : null);
+        }
       } catch (error) {
         options.onError(error);
-        if (editing() === opened) setEditing(null);
+        if (editing() === opened) {
+          setEditing(null);
+        }
       } finally {
-        if (applying.get(mine.lineId) === mine) applying.delete(mine.lineId);
+        if (applying.get(mine.lineId) === mine) {
+          applying.delete(mine.lineId);
+        }
       }
     },
   };

@@ -9,7 +9,9 @@ const isUserError = Schema.is(UserError);
  * classes in `src/lib/errors.ts`); anything else is a bug, described generically.
  */
 export function errorMessage(error: unknown): string {
-  if (isUserError(error)) return error.message;
+  if (isUserError(error)) {
+    return error.message;
+  }
   return "Something went wrong. The details are in the log file.";
 }
 

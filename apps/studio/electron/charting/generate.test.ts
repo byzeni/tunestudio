@@ -17,9 +17,11 @@ import { importSong, inspectSong } from "../ultrastar/song-import";
 import { chartLanguage, chartLanguageOf } from "./generate";
 import { autoPitchNotes } from "./project-auto-pitch";
 
-let cleanups: (() => void)[] = [];
+let cleanups: Array<() => void> = [];
 afterEach(() => {
-  for (const cleanup of cleanups.toReversed()) cleanup();
+  for (const cleanup of cleanups.toReversed()) {
+    cleanup();
+  }
   cleanups = [];
 });
 
@@ -87,7 +89,7 @@ describe("sungPitch", () => {
         includeVideo: false,
         target: path.join(dir, "Night.tunestudio"),
       });
-      const steps: string[] = [];
+      const steps: Array<string> = [];
       const pitch = yield* sungPitch(session, (progress) => Effect.sync(() => void steps.push(progress.step)));
       // Five seconds every 10 ms; the fake model hears A4 throughout.
       expect(pitch?.hop).toBe(0.01);
@@ -114,7 +116,7 @@ describe("autoPitchNotes", () => {
       });
       const [first] = (yield* readEditorChart(session.db)).singers[0]!.lines;
       const ids = first!.notes.map((note) => note.id);
-      const steps: string[] = [];
+      const steps: Array<string> = [];
       const pitches = yield* autoPitchNotes(session, ids, (progress) =>
         Effect.sync(() => void steps.push(progress.step)),
       );

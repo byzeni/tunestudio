@@ -8,15 +8,8 @@ import { findCovers } from "../../youtube/covers";
 import { findLyrics } from "../../youtube/lyrics";
 import { inspectVideo } from "../../youtube/youtube";
 import { downloadIntoDraft } from "../../youtube/youtube-draft";
-import {
-  allowedPath,
-  discardUndelivered,
-  grant,
-  type GroupHandlers,
-  notShown,
-  openedIn,
-  progressStream,
-} from "./shared";
+import { allowedPath, discardUndelivered, grant, notShown, openedIn, progressStream } from "./shared";
+import type { GroupHandlers } from "./shared";
 
 export const youtubeHandlers = {
   "youtube.inspect": (input) => inspectVideo(input.videoId),
@@ -64,7 +57,9 @@ export const draftHandlers = {
             : input.cover;
         const result = yield* exportDraftSong({ ...input, cover, folder }, onProgress);
         // The success toast offers to show the folder.
-        if (result.status === "exported") yield* grant(result.folder);
+        if (result.status === "exported") {
+          yield* grant(result.folder);
+        }
         return result;
       }),
     ),
