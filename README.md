@@ -17,7 +17,14 @@ in the editor and export it for your games or for USDB.
 
 ![The start screen with recent projects](docs/images/home.png)
 
-## Getting started
+## What you need
+
+- A Mac with Apple silicon, or a 64-bit Windows or Linux PC
+- On Windows and Linux, a processor with AVX2: most from Intel since 2013 and AMD since 2015
+
+Download the app from the [latest release](https://github.com/byzeni/tunestudio/releases/latest).
+
+## Building it yourself
 
 Prerequisites:
 
