@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.1](https://github.com/byzeni/tunestudio/compare/v0.6.0...v0.6.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **native:** name an old processor as a reason the audio engine won't load ([b434be3](https://github.com/byzeni/tunestudio/commit/b434be3bac5da0e10c9a0572462fd578cbc0cee0))
+* **native:** name an old processor as a reason the audio engine won't load ([1495f09](https://github.com/byzeni/tunestudio/commit/1495f0954239ad29ae6452803f92889f02e4c4b9))
+* **training:** drop old Japanese alignment caches and a repeated French song ([40a9c31](https://github.com/byzeni/tunestudio/commit/40a9c3134b29afc23e78466a94a66c388b33878f))
+
 ## [0.6.0](https://github.com/byzeni/tunestudio/compare/v0.5.0...v0.6.0) (2026-12-27)
 
 
