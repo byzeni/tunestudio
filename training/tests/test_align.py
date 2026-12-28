@@ -1,6 +1,11 @@
+import hashlib
+import json
+from dataclasses import asdict
+
 import numpy as np
 import pytest
 
+from tunestudio_training import pipeline
 from tunestudio_training.pipeline import align
 from tunestudio_training.pipeline.align import WordTiming
 
@@ -43,3 +48,32 @@ def test_snap_to_voice_moves_starts_to_loud_singing():
     align.snap_to_voice(words, midi, rms, hop)
     assert words[0].start == pytest.approx(1.2)
     assert words[1].start == 2.0  # already sung at its start
+
+
+def test_japanese_words_are_aligned_as_words():
+    # preprocess_text splits Japanese into characters, so word i would get the timing of character i.
+    tokens, text = align._word_tokens("Daijoubu ore ga ありがとう", "jpn")
+    assert text == ["<star>", "Daijoubu", "<star>", "ore", "<star>", "ga", "<star>", "ありがとう"]
+    assert tokens[1::2] == ["d a i j o u b u", "o r e", "g a", "a r i g a t o u"]
+
+
+def test_word_tokens_are_preprocess_texts_for_other_languages():
+    from ctc_forced_aligner import preprocess_text
+
+    for text, lang in (("Ça va, très bien!", "fra"), ("사랑해 you", "kor"), ("我爱你 ok", "cmn")):
+        assert align._word_tokens(text, lang) == preprocess_text(text, romanize=True, language=lang, split_size="word")
+
+
+def test_only_japanese_drops_the_alignments_cached_by_character(tmp_path, monkeypatch):
+    monkeypatch.setattr(align, "align", lambda *args, **kwargs: [[WordTiming("new", 1.0, 2.0, 0.0, [])]])
+    monkeypatch.setattr(align, "model_path", lambda: tmp_path / "aligner")
+    monkeypatch.setattr(pipeline.onnx_models, "folder", lambda: None)
+    requests = [align.Line(["la"])]
+    old = json.dumps([[asdict(WordTiming("old", 1.0, 2.0, 0.0, []))]])
+    for language, word in (("Japanese", "new"), ("French", "old")):
+        # The key as it was before Japanese was aligned by word.
+        parts = [asdict(r) for r in requests] + [language, "aligner", align.romanization(language)]
+        key = hashlib.sha1(json.dumps(parts).encode()).hexdigest()[:12]
+        (tmp_path / f"align-{key}.json").write_text(old)
+        aligned = pipeline._cached_align(tmp_path / "vocals.flac", requests, language, tmp_path, 0)
+        assert aligned[0][0].text == word
